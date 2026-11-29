@@ -21,6 +21,9 @@ static bool near(qreal a, qreal b, qreal tol = 1e-6)
 
 int main()
 {
+    // CI-1 临时失败验证：确认 CI 变红且日志能定位到用例名，验证后不合并。
+    CHECK(false && "CI-1 deliberate failure");
+
     // 1. 适配视口无溢出 → 隐藏
     {
         const auto l = MinimapMath::computeLayout(
