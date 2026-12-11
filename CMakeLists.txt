@@ -314,6 +314,7 @@ add_executable(soleview WIN32
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
     src/MainWindow.Smoke.cpp
+    src/MainWindow.Probe.cpp
     src/MainWindow.h
     # #52：另存为时把源文件 EXIF 写回新文件（方向归零、宽高改成实际尺寸）。
     src/SaveMetadata.h
