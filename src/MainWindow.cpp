@@ -2217,6 +2217,17 @@ void MainWindow::applyNativeFrameStyles()
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
                  SWP_FRAMECHANGED);
 }
+#else
+// 非 Windows：没有 DWM 帧可补，也没有 WM_NCHITTEST 可拦。
+// 这两个函数只做原生样式修补，非 Windows 上给空实现即可，
+// 关键是让下面的四个跨平台函数不再被条件编译圈住。
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qint64 *result)
+{
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+
+void MainWindow::applyNativeFrameStyles() {}
+#endif
 
 // 置顶真值只认原生 WS_EX_TOPMOST。运行期的置顶切换走 applyTopmost 的原生切带，
 // Qt 的 windowFlags() 缓存不随之回写；若再读 flags 就会出现「UI 勾着、窗口没置顶」。
@@ -2304,7 +2315,6 @@ void MainWindow::changeEvent(QEvent *event)
         applyWindowSizeLock();
     }
 }
-#endif
 
 // ---------------------------------------------------------------------------
 // 动作系统
