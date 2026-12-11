@@ -2134,7 +2134,7 @@ QComboBox[fluent="v2"]:pressed { background: @fbPress@; border-color: @GenDesc@;
 QComboBox[fluent="v2"][kbFocus="true"]:focus {
     border: 2px solid @GenAccent@; padding: 0 25px 0 8px; }
 /* 菜单展开不画焦点环：字段保持普通描边，环只在键盘导航进入时出现。 */
-QComboBox[fluent="v2"]:open { background: @GenCtrlBg@; border-color: @GenControlLine@; }
+QComboBox[fluent="v2"]:open { background: @GenCtrlBg@; border-color: @GenCtrlLine@; }
 /* 箭头由 PopupComboBox::paintEvent 自绘，QSS 不再画一份 */
 QComboBox[fluent="v2"]::drop-down { border: 0; width: 26px; }
 QComboBox[fluent="v2"]::down-arrow { image: none; width: 0; height: 0; }
