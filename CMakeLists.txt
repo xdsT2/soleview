@@ -271,6 +271,7 @@ add_executable(soleview WIN32
     # 容器后缀唯一判定表（2026-11-28 I4-1）：header-only，纯函数，便于单测
     src/ArchiveKinds.h
     src/SettingsDialog.cpp
+    src/SettingsDialog.Probe.cpp
     src/SettingsDialog.h
     src/PillToggle.cpp
     src/PillToggle.h
