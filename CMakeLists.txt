@@ -273,6 +273,7 @@ add_executable(soleview WIN32
     src/SettingsDialog.cpp
     src/SettingsDialog.Probe.cpp
     src/SettingsDialog.Pages.cpp
+    src/SettingsDialog.WindowsPage.cpp
     src/SettingsDialog.h
     src/PillToggle.cpp
     src/PillToggle.h
