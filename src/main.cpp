@@ -1,9 +1,12 @@
 #include <QApplication>
 #include "PerfProbe.h"
 #include <QCommandLineParser>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
@@ -369,22 +372,43 @@ window.resize(1280, 820);
         serverKey = singleInstanceKey();
         if (kListenLegacyInstance)
             legacyServerKey = legacySingleInstanceKey();
-        auto tryForward = [&parser](const QString &targetKey) -> bool {
-            QLocalSocket probe;
-            probe.connectToServer(targetKey);
-            if (!probe.waitForConnected(300))
-                return false;
+        // #107：两条管道并行探测、共用一个 300 ms 截止时间。
+        // 原来串行各等 300 ms，管道繁忙时冷启动最坏白等 600 ms；现在任意一条
+        // 管道无实例（Windows 下立刻报错）就立刻收手，有实例时也只等一次 300 ms。
+        // 优先级不变：主管道只要还在连接中就继续等它，连上才转发。
+        constexpr int kProbeTimeoutMs = 300;
+        QElapsedTimer probeClock;
+        probeClock.start();
+        QLocalSocket primaryProbe;
+        QLocalSocket legacyProbe;
+        primaryProbe.connectToServer(serverKey);
+        if (!legacyServerKey.isEmpty())
+            legacyProbe.connectToServer(legacyServerKey);
+        while (probeClock.elapsed() < kProbeTimeoutMs
+               && primaryProbe.state() != QLocalSocket::ConnectedState
+               && (primaryProbe.state() == QLocalSocket::ConnectingState
+                   || legacyProbe.state() == QLocalSocket::ConnectingState)) {
+            const int remain = kProbeTimeoutMs - int(probeClock.elapsed());
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, qMax(1, remain));
+        }
+        QLocalSocket *target = nullptr;
+        if (primaryProbe.state() == QLocalSocket::ConnectedState)
+            target = &primaryProbe;
+        else if (legacyProbe.state() == QLocalSocket::ConnectedState)
+            target = &legacyProbe;
+        PerfProbe::mark(PerfProbe::StartupSequence, "single-instance-probe",
+                        QByteArray(target ? "hit" : "miss")
+                            + " ms=" + QByteArray::number(int(probeClock.elapsed()))
+                            .constData());
+        if (target) {
             const QStringList args = parser.positionalArguments();
             if (!args.isEmpty()) {
-                probe.write(args.first().toUtf8());
+                target->write(args.first().toUtf8());
             }
-            probe.write("\n");
-            probe.flush();
-            probe.waitForBytesWritten(1000);
-            probe.disconnectFromServer();
-            return true;
-        };
-        if (tryForward(serverKey) || tryForward(legacyServerKey)) {
+            target->write("\n");
+            target->flush();
+            target->waitForBytesWritten(1000);
+            target->disconnectFromServer();
             return 0;
         }
     }
