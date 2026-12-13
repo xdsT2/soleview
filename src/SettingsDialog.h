@@ -127,6 +127,9 @@ public:
     // probeResetDefaults：点 footer「恢复默认」并自动确认，走 onReset 同一条链路。
     void probeKeyConflict();
     void probeResetDefaults();
+    // probeResetPage(page)：切到指定页后点页头「恢复本页默认」并自动确认，
+    // 走 onResetPage 同一条链路（页级重置的回归/取证入口）。
+    void probeResetPage(int page);
     // probeSavePrompt(out)：造一条待保存草稿（键盘页「删除」改绑到不冲突的
     // Ctrl+Alt+F12）后调真实 reject()，弹「保存更改？」三选一；在嵌套循环里把
     // 按钮的排版顺序 / 角色 / 默认钮 / 初始焦点 / 几何落盘到 out（第 4 批弹窗验收）。
@@ -239,6 +242,8 @@ private slots:
     // 校验 + 写盘；键盘冲突 / 写盘失败时不写盘并返回 false。
     bool onAccepted();
     void onReset();
+    // 页头「恢复本页默认」：只重置当前页登记过的配置键。
+    void onResetPage();
     // 杂项页「导出设置 / 导入设置」两个标准按钮的点击槽。
     void onExportSettings();
     void onImportSettings();
@@ -552,6 +557,19 @@ private:
     // 无意义，必须灰显并说明原因，不留「勾着但按键无效」的可操作假开关。
     bool keyRowHasEffectiveKey(int index) const;
     void refreshKeyRowAvail(int index);
+
+    // —— 页级「恢复本页默认」（2026-12-13）——
+    // 每页只重置本页登记的配置键：绑定表 / 键盘行 / 鼠标行在 ensurePageBuilt
+    // 构建后自动归集，页专属控件（语言、主题、缓存上限等）用 registerPageKey
+    // 单独补登。重置只删键，默认值仍由 Config 的读取口提供。
+    void resetPageToDefaults(int index);
+    void registerPageKey(const QString &key);
+    // 归集本页配置键：绑定表按「本次构建新增段」收集，页专属键由
+    // registerPageKey 在构建时补登。构造函数（通用页）与 ensurePageBuilt 共用。
+    void collectPageKeys(int index, int chkFrom, int comboFrom, int keyFrom, int mouseFrom);
+    QWidget *m_buildPage = nullptr;          // ensurePageBuilt 构建中的页（registerPageKey 定位用）
+    QList<QStringList> m_pageKeys;           // 与 m_pages 同下标：本页涉及的 config 键
+    QPushButton *m_btnResetPage = nullptr;   // 页头「恢复本页默认」
 
     QList<QWidget *> m_pages;              // 各页内容 widget（QScrollArea 的 widget）
     QList<QAbstractButton *> m_tabs;       // 左侧 navItem

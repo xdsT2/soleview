@@ -127,6 +127,12 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     // 九页重组（2026-11-21）：只改页面归属，不改配置键、默认值、正反开关语义与
     // 生效时机。原「一般」页保留窗口与应用级行为，吸收杂项页的「按图调窗 /
     // 禁用屏保」、语言整页与设置备份。
+    // 页级「恢复本页默认」：这几项是页专属控件，不在绑定表里，单独登记。
+    registerPageKey(QStringLiteral("language"));
+    registerPageKey(QStringLiteral("bookmark/max_bookmarks"));
+    registerPageKey(QStringLiteral("etc/photo_folder_1"));
+    registerPageKey(QStringLiteral("etc/photo_folder_2"));
+    registerPageKey(QStringLiteral("etc/image_editor"));
     QWidget *sec = beginSection(page, tr("窗口行为"));
     // 「图像编辑器」一行的控件列要单独放宽：输入框 + 浏览… + 预设 三个控件
     // 在 154/160 的统一控件列里放不下（英文下按钮文字会被截成 "owse"）。
@@ -341,7 +347,7 @@ void SettingsDialog::buildViewPage(QWidget *page)
     // 批次05 #30：注册为即时项——下一张换页当场按新档位过渡（首图、旋转、滑块
     // 跟手预览都不算换页，见 showImage 的 pageTurn 判定）。
     auto *pageFx = addComboRow(sec, tr("翻页效果"), QString(),
-                "imageproc/pageturn_fx", QStringLiteral("1"),
+                "imageproc/pageturn_fx", QStringLiteral("0"),
                 { { "0", tr("无") }, { "1", tr("淡入淡出") },
                   { "2", tr("Alpha 滑动") }, { "3", tr("滑动") } });
     pageDescToRowTip(pageFx, tr("只对「换到另一张图」生效：翻到下一张、缩略图跳转、幻灯片切页"));
@@ -472,6 +478,10 @@ void SettingsDialog::buildThemeMaterialPage(QWidget *page)
 {
     // 2026-12-10 拆分：原「外观与显示」的主题与材质两组独立成页。
     // 键、默认值与主题即时下发链路（applyThemePreview）全部不变。
+    // 页级「恢复本页默认」：主题下拉、磨砂开关、GIF 自定义颜色不在绑定表里。
+    registerPageKey(QStringLiteral("theme"));
+    registerPageKey(QStringLiteral("ui/blur_material"));
+    registerPageKey(QStringLiteral("imageproc/gif_custom_color"));
 
     // —— 主题 ——
     QWidget *sec = beginSection(page, tr("主题"));
@@ -668,6 +678,8 @@ void SettingsDialog::buildCacheLoadPage(QWidget *page)
 {
     // 2026-12-10 拆分：原「图像处理」的缓存与载入 + RAW 图片独立成页。
     // 键、默认值、即时下发链路保持原样。
+    // 页级「恢复本页默认」：缓存上限是数值框，不在绑定表里。
+    registerPageKey(QStringLiteral("imageproc/cache_size_mb"));
     QWidget *sec = beginSection(page, tr("缓存与载入"));
     // #96：四档性能预算。首次默认「自动」——按本机物理内存落档（<7 / 7~28 / ≥28 GiB）。
     // 切档会同步刷新下方「缓存大小」的建议上限；用户之后手改数值框则以手改值为准。

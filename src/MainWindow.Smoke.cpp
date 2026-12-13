@@ -2891,6 +2891,15 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         connect(dlg, &QObject::destroyed, this, [this]() { applyShortcutConfig(); });
         QTimer::singleShot(400, dlg, [dlg]() { dlg->probeResetDefaults(); });
     }
+    else if (c.startsWith(QLatin1String("pagereset:"))) {
+        // 页级「恢复本页默认」全链路（切页 → 点按钮 → 确认框自动答「是」），
+        // 用于取证「只删本页键、其它页不动」。参数为页序号。
+        auto *dlg = new SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->show();
+        const int page = c.mid(10).trimmed().toInt();
+        QTimer::singleShot(400, dlg, [dlg, page]() { dlg->probeResetPage(page); });
+    }
     else if (c == QLatin1String("convert")) {
         auto *dlg = new BatchConvertDialog(m_dir->files(), this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);

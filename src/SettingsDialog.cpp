@@ -569,12 +569,13 @@ QLineEdit#appMenuFind {
 QLineEdit#appMenuFind[kbFocus="true"]:focus {
     border: 2px solid @GenAccent@; padding: 0 6px; min-height: 28px; max-height: 28px;
 }
-QPushButton#btnResetAppMenu {
+QPushButton#btnResetAppMenu, QPushButton#btnResetPage {
     background: @GenCtrlBg@; color: @GenText@; border: 1px solid @GenCtrlLine@;
     border-radius: 7px; padding: 0 10px; font-size: 12px;
 }
-QPushButton#btnResetAppMenu:hover { background: @GenHover@; }
-QPushButton#btnResetAppMenu[kbFocus="true"]:focus { border: 2px solid @GenAccent@; }
+QPushButton#btnResetAppMenu:hover, QPushButton#btnResetPage:hover { background: @GenHover@; }
+QPushButton#btnResetAppMenu[kbFocus="true"]:focus,
+QPushButton#btnResetPage[kbFocus="true"]:focus { border: 2px solid @GenAccent@; }
 QFrame#appMenuSurface {
     background: @OutlineBg@; border-radius: 9px;
 }
@@ -914,8 +915,17 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_pageActionHost = new QWidget(headBox);
     auto *ha = new QHBoxLayout(m_pageActionHost);
     ha->setContentsMargins(0, 0, 0, 0);
-    ha->setSpacing(0);
+    ha->setSpacing(8);
     m_pageActionHost->setVisible(false);
+    // 页级恢复默认：每页只动本页登记的键，不再只能整库重置。
+    // 查看器右键菜单页已有语义更细的「恢复默认菜单」，该页不显示这枚。
+    m_btnResetPage = new QPushButton(tr("恢复本页默认"), m_pageActionHost);
+    m_btnResetPage->setObjectName(QStringLiteral("btnResetPage"));
+    m_btnResetPage->setFixedHeight(32);
+    m_btnResetPage->setMinimumWidth(118);
+    m_btnResetPage->setCursor(Qt::PointingHandCursor);
+    connect(m_btnResetPage, &QPushButton::clicked, this, &SettingsDialog::onResetPage);
+    ha->addWidget(m_btnResetPage);
     hb->addWidget(m_pageActionHost, 0, Qt::AlignTop | Qt::AlignRight);
     cvl->addWidget(headBox);
     // 页头分隔线（原型 .qv-page-head 的 border-bottom）。定稿的一般页无此线，
@@ -945,8 +955,18 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     // 画面信息 / 渲染与画质 / 缓存与载入 / 键盘 / 鼠标与滚轮 / 查看器右键菜单 /
     // Windows 集成 / 扩展 / 关于。配置键一律不变，只改页归属。
     // 首屏只建「通用」页：其余页登记构建器，首次进入（或首次搜索）时才构建。
-    buildGeneralPage(addPage(tr("通用"), QString()));
-    m_pageBuilt[0] = true;
+    {
+        QWidget *generalPage = addPage(tr("通用"), QString());
+        const int chkFrom = m_chkBinds.size();
+        const int comboFrom = m_comboBinds.size();
+        const int keyFrom = m_keyRows.size();
+        const int mouseFrom = m_mouseRows.size();
+        m_buildPage = generalPage;   // 页专属键的 registerPageKey 归宿
+        buildGeneralPage(generalPage);
+        m_buildPage = nullptr;
+        collectPageKeys(0, chkFrom, comboFrom, keyFrom, mouseFrom);
+        m_pageBuilt[0] = true;
+    }
     addLazyPage(tr("浏览"), QString(), &SettingsDialog::buildViewPage);
     // 原「外观与显示」拆三页：主题与材质 / 底栏与工具栏 / 画面信息。
     m_themePageIndex = m_pages.size();
@@ -1131,6 +1151,7 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     m_pageDescs.append(desc);
     m_pageBuilders.append(std::function<void()>());
     m_pageBuilt.append(false);
+    m_pageKeys.append(QStringList());
 
     auto *btn = new NavItemButton(title, navGlyphFor(index), m_navLayout->parentWidget(),
                                   false, index);
@@ -1189,8 +1210,14 @@ void SettingsDialog::ensurePageBuilt(int index)
 
     QElapsedTimer pageTimer;
     pageTimer.start();
+    m_buildPage = m_pages.at(index);
     if (m_pageBuilders.at(index))
         m_pageBuilders.at(index)();
+    m_buildPage = nullptr;
+
+    // 归集本页配置键（页级「恢复本页默认」用）：绑定表在本函数里按新增段
+    // 自动收集，页专属控件在 build 过程中用 registerPageKey 补登。
+    collectPageKeys(index, chkFrom, comboFrom, keyFrom, mouseFrom);
 
     QWidget *page = m_pages.at(index);
     loadBindingsFromConfig(chkFrom, comboFrom, keyFrom, mouseFrom);
@@ -1209,6 +1236,37 @@ void SettingsDialog::ensurePageBuilt(int index)
     updateContentColumnWidth();
     probeMark((QByteArrayLiteral("page") + QByteArray::number(index)).constData(),
               pageTimer.nsecsElapsed() / 1000);
+}
+
+void SettingsDialog::collectPageKeys(int index, int chkFrom, int comboFrom, int keyFrom,
+                                     int mouseFrom)
+{
+    if (index < 0 || index >= m_pageKeys.size())
+        return;
+    QStringList keys;
+    for (int i = qMax(0, chkFrom); i < m_chkBinds.size(); ++i)
+        keys << QString::fromUtf8(m_chkBinds.at(i).key);
+    for (int i = qMax(0, comboFrom); i < m_comboBinds.size(); ++i)
+        keys << QString::fromUtf8(m_comboBinds.at(i).key);
+    for (int i = qMax(0, mouseFrom); i < m_mouseRows.size(); ++i)
+        keys << m_mouseRows.at(i).key;
+    for (int i = qMax(0, keyFrom); i < m_keyRows.size(); ++i) {
+        const KeyRow &r = m_keyRows.at(i);
+        if (!r.action.isEmpty()) {
+            keys << QStringLiteral("keyboard/%1_key").arg(r.action)
+                 << QStringLiteral("keyboard/%1_enabled").arg(r.action);
+        }
+        if (!r.cmd.isEmpty()) {
+            keys << QStringLiteral("keyboard/%1_keys").arg(r.cmd)
+                 << QStringLiteral("keyboard/%1_keys_set").arg(r.cmd)
+                 << QStringLiteral("keyboard/%1_enabled").arg(r.cmd);
+        }
+    }
+    for (const QString &k : m_pageKeys.value(index)) {
+        if (!k.isEmpty() && !keys.contains(k))
+            keys << k;
+    }
+    m_pageKeys[index] = keys;
 }
 
 void SettingsDialog::ensureAllPagesBuilt()
@@ -1242,9 +1300,14 @@ void SettingsDialog::selectPage(int index)
     m_pageDesc->setContentsMargins(0, 0, 0, 0);
     updateContentColumnWidth();
 
-    // 页专属动作位（「恢复默认菜单」）只在查看器右键菜单页出现
+    // 页专属动作位：查看器右键菜单页保留「恢复默认菜单」，其余可配置页显示
+    // 「恢复本页默认」；关于页只读，两个都不显示。
     if (m_pageActionHost) {
-        m_pageActionHost->setVisible(m_appMenuPage && m_pages.at(index) == m_appMenuPage);
+        const bool appMenu = m_appMenuPage && m_pages.at(index) == m_appMenuPage;
+        const bool canReset = !appMenu && index != m_aboutPageIndex;
+        if (m_btnResetPage)
+            m_btnResetPage->setVisible(canReset);
+        m_pageActionHost->setVisible(appMenu || canReset);
     }
 }
 
@@ -4956,7 +5019,10 @@ void SettingsDialog::writeBridgeKeys()
         return QPair<QString, QVariant>();
     };
 
-    const QString interp = sGet("imageproc/interpolate", QStringLiteral("0"));
+    // 缺键（首次安装 / 全局恢复默认后）必须与设置页下拉的默认档一致：
+    // addComboRow("imageproc/interpolate", 默认 "1" = bicubic)。此前这里兜底
+    // 写 "0"（fast），重置后界面显示「平滑」、实际生效「最快」，插值被悄悄降档。
+    const QString interp = sGet("imageproc/interpolate", QStringLiteral("1"));
     const QPair<QString, QVariant> interpPair = writeIfChanged(
         QStringLiteral("interpolation"),
         interp == QStringLiteral("0") ? QStringLiteral("fast")
@@ -6244,8 +6310,12 @@ bool SettingsDialog::onAccepted()
 
 void SettingsDialog::onReset()
 {
-    const int r = QMessageBox::question(this, tr("设置"), tr("是否要初始化设置？"),
-                                        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    const int r = QMessageBox::question(
+        this, tr("设置"),
+        tr("是否要初始化所有设置？\n"
+           "所有页都会回到默认值，并立即写入配置（不能撤销）；"
+           "只想重置当前页请用页头的「恢复本页默认」。"),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (r != QMessageBox::Yes)
         return;
     // 恢复默认要覆盖所有页：延后构建的页尚未建控件，先补齐再回填，
@@ -6287,10 +6357,105 @@ void SettingsDialog::onReset()
         UiStyle::setBlurMaterial(m_blurMaterial->isChecked());
         refreshDialogStyle();
     }
+    writeBridgeKeys();
     updatePendingNote();
+    // 重置是即时操作：立即落盘，避免「点了取消又反悔」时仍把重置写进配置。
+    QString error;
+    if (!flushPendingWrites(&error))
+        warnSaveFailure(error);
+    // 热键表立即按默认键位重装，不等关闭设置。
+    if (MainWindow *host = qobject_cast<MainWindow *>(parentWidget()))
+        host->reapplyShortcuts();
 
     // 「背景」段的两个颜色钮已随第 18 期下线；其余直接读写 config 的控件
     // 均为绑定表/专项控件，loadFromConfig() 已覆盖。
+}
+
+// ---------------------------------------------------------------------------
+// 页级「恢复本页默认」
+// ---------------------------------------------------------------------------
+void SettingsDialog::registerPageKey(const QString &key)
+{
+    if (key.isEmpty() || !m_buildPage)
+        return;
+    const int idx = m_pages.indexOf(m_buildPage);
+    if (idx < 0)
+        return;
+    if (!m_pageKeys[idx].contains(key))
+        m_pageKeys[idx] << key;
+}
+
+void SettingsDialog::onResetPage()
+{
+    resetPageToDefaults(m_stack ? m_stack->currentIndex() : -1);
+}
+
+void SettingsDialog::resetPageToDefaults(int index)
+{
+    if (index < 0 || index >= m_pages.size())
+        return;
+    ensurePageBuilt(index);   // 懒加载页先建，保证 keys 已归集、控件可回填
+    const QString title = m_pageTitles.value(index);
+    QStringList keys = m_pageKeys.value(index);
+    keys.removeDuplicates();
+    if (keys.isEmpty()) {
+        QMessageBox::information(this, tr("设置"),
+                                 tr("「%1」页没有可恢复的默认设置。").arg(title));
+        return;
+    }
+    if (QMessageBox::question(this, tr("设置"),
+                              tr("是否把「%1」页恢复为默认设置？\n"
+                                 "只重置这一页，其它页保持不动；会立即写入配置。")
+                                  .arg(title),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes) {
+        return;
+    }
+
+    if (m_folderDebounce)
+        m_folderDebounce->stop();
+    m_pendingWrites.clear();
+    QSettings &s = Config::instance().settings();
+    // 只删本页登记的键：缺键即出厂默认，默认值由 Config 的读取口提供。
+    // 迁移标记（*_migrated）不在任何页的键表里，因此不会被页级重置清掉。
+    for (const QString &k : keys)
+        s.remove(QStringLiteral("config/") + k);
+    m_forceSync = true;   // 批量内存变更，下面统一 sync
+    loadFromConfig();
+    captureImgProcBaseline();
+    capturePendingBaseline(0);
+
+    // 与全局重置同一条即时链路：运行态按默认值重放，再立即落盘。
+    for (int i = 0; i < m_liveChecks.size(); ++i)
+        applyLiveCheck(i, m_liveChecks[i].cb->isChecked());
+    if (m_language)
+        applyLanguageSelection();
+    applyThemePreview();
+    if (m_blurMaterial) {
+        UiStyle::setBlurMaterial(m_blurMaterial->isChecked());
+        refreshDialogStyle();
+    }
+    // 兼容桥只重建本页涉及的旧键（降级回退用），不调用全量 writeBridgeKeys：
+    // 那会把其它页的插值键也凭空写成显式值，违背「只动本页」。
+    if (keys.contains(QStringLiteral("mouse/wheel_up"))) {
+        const bool zoom = Config::instance().wheelUpAction() == QLatin1String("zoom_in")
+                          && Config::instance().wheelDownAction() == QLatin1String("zoom_out");
+        s.setValue(QStringLiteral("config/wheel_zoom"), zoom);
+    }
+    if (keys.contains(QStringLiteral("mouse/btn_middle_drag"))) {
+        const bool pan = Config::instance().middleDragAction() == QLatin1String("pan");
+        s.setValue(QStringLiteral("config/middle_pan"), pan);
+    }
+    updatePendingNote();
+    QString error;
+    if (!flushPendingWrites(&error))
+        warnSaveFailure(error);
+
+    // 键盘页：恢复默认后立即重装热键表，不必等关闭设置。
+    if (index == m_keyboardPageIndex) {
+        if (MainWindow *host = qobject_cast<MainWindow *>(parentWidget()))
+            host->reapplyShortcuts();
+    }
 }
 
 // ===========================================================================
@@ -8080,6 +8245,18 @@ void SettingsDialog::probeResetDefaults()
         m_btnReset->click();
     onAccepted();
     accept();
+}
+
+void SettingsDialog::probeResetPage(int page)
+{
+    selectPage(page);
+    QTimer::singleShot(400, this, [this]() {
+        if (auto *mb = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            if (auto *yes = mb->button(QMessageBox::Yes))
+                yes->click();
+        }
+    });
+    onResetPage();
 }
 
 // —— 验收探针（--smoke settingsgeo:<page>:<W>x<H>[:bottom][:fold]）——
