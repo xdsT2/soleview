@@ -531,6 +531,39 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.2",
+      version: "0.9.2",
+      title: "SoleView 0.9.2",
+      subtitle: "HDR 曝光重写 · Ultra HDR JPEG · 设置页拆分 · 翻页无动画",
+      date: "2026-12-13",
+      url: REPO_URL + "/releases/tag/v0.9.2",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.2-setup.exe", size: 34326384, url: REPO_URL + "/releases/download/v0.9.2/SoleView-0.9.2-setup.exe" },
+        { name: "soleview-0.9.2-win64.zip", size: 48557574, url: REPO_URL + "/releases/download/v0.9.2/soleview-0.9.2-win64.zip" },
+        { name: "soleview-live-0.9.2.zip", size: 252217, url: REPO_URL + "/releases/download/v0.9.2/soleview-live-0.9.2.zip" },
+        { name: "soleview-pano-0.9.2.zip", size: 212199, url: REPO_URL + "/releases/download/v0.9.2/soleview-pano-0.9.2.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.2/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 本版聚合 HDR 显示链路重写、Ultra HDR JPEG 新格式、设置页大规模拆分与交互修正，以及翻页默认不再淡入淡出。",
+        "",
+        "### 新增格式",
+        "- **Ultra HDR JPEG（增益图）**：手机拍摄的 Ultra HDR JPEG 现在按 HDR 打开，普通 JPEG 行为完全不变。",
+        "",
+        "### 改进",
+        "- **HDR / EXR 自动曝光改为中灰锚定**，色调映射曲线可换（默认 AgX），8bit 输出加入抖动，渐变不再起色带。",
+        "- **设置页支持「恢复本页默认」**，只重置当前页配置，其它页保持不动。",
+        "- **翻页效果默认改为「无」**，不再淡入淡出。",
+        "",
+        "### 修复",
+        "- **恢复默认后插值算法被悄悄降档**：兼容桥缺键兜底改为与设置页默认档一致（bicubic）。",
+        "- **鼠标按键映射补全**：右键 / X / Y 可选「拖拽平移」，滚轮 / 中键动作补全。",
+        "- **HDR 曝光补偿串到下一次**：改为仅本次会话有效。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.1",
       version: "0.9.1",
       title: "SoleView 0.9.1",
