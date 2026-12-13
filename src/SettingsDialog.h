@@ -372,6 +372,8 @@ private:
     int pageGenFirstGap() const;
     int pageGenGroupGap() const;
     int pageGenRowH() const;
+    int pageGenRowPadX() const;
+    int pageRowPadY() const;
     const char *pageLanguagePageUrl() const;
     // v2 pop-up：互斥值字段（当前值 + 下箭头 + 勾选 + 禁用原因）。
     QComboBox *makePopupCombo(QWidget *parent);
