@@ -212,7 +212,8 @@ Options optionsFromConfig()
     Options o;
     o.imageIcc = Config::instance().imageIcc();
     o.hdrTonemap = Config::instance().hdrTonemap();
-    o.hdrEv = Config::instance().hdrExposureEv();
+    // 曝光补偿只在本会话内有效（主程序不再从配置恢复），预加载同样从 0 EV 起步。
+    o.hdrEv = 0.0f;
     o.noRaw = Config::instance().noRawLoad();
     return o;
 }

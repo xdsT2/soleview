@@ -608,7 +608,8 @@ bool PanoExt::Manager::launch(const QString &imagePath, const Pano::Info &view, 
         QStringLiteral("--pitch"), QString::number(view.pitch, 'f', 3),
         QStringLiteral("--fov"), QString::number(view.fov, 'f', 3),
         // H1-8：曝光与主程序顶栏 HDR 浮层同一语义（平面/全景方向一致）。
-        QStringLiteral("--ev"), QString::number(double(Config::instance().hdrExposureEv()), 'f', 2),
+        // 曝光补偿不再跨会话持久化：全景组件同样从自动曝光（0 EV）起步。
+        QStringLiteral("--ev"), QString::number(0.0, 'f', 2),
     };
     if (!QProcess::startDetached(s.path, args, QCoreApplication::applicationDirPath())) {
         if (error)

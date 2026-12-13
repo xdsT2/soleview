@@ -474,7 +474,9 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         m_canvas = new ImageCanvas(this);
     }
     m_cache = new ImageCache(this);
-    m_cache->setHdrExposureEv(Config::instance().hdrExposureEv());
+    // HDR 曝光补偿只在本会话内有效：自动曝光（中灰锚定）已经是基准，
+    // 再叠加一个跨会话持久化的 EV 会让每次打开 HDR 都偏（用户实测过曝）。
+    m_cache->setHdrExposureEv(0.0f);
     m_dir = new DirectoryLoader(this);
     connect(m_dir, &DirectoryLoader::directoryChangedDebounced, this,
             &MainWindow::onWatchedDirectoryChanged);
@@ -10430,7 +10432,8 @@ void MainWindow::syncHdrPanelState()
     if (!m_hdrPanel || !m_hdrPanel->isVisible()) {
         return;
     }
-    m_hdrPanel->setState(Config::instance().hdrMode(), Config::instance().hdrExposureEv(),
+    m_hdrPanel->setState(Config::instance().hdrMode(),
+                         m_cache ? m_cache->hdrExposureEv() : 0.0f,
                          currentIsHdrImage());
 }
 
@@ -10458,7 +10461,8 @@ void MainWindow::toggleHdrPanel()
         m_hdrPanel->hide();
         return;
     }
-    m_hdrPanel->setState(Config::instance().hdrMode(), Config::instance().hdrExposureEv(),
+    m_hdrPanel->setState(Config::instance().hdrMode(),
+                         m_cache ? m_cache->hdrExposureEv() : 0.0f,
                          currentIsHdrImage());
     placeHdrPanel();
     m_hdrPanel->show();
@@ -10486,7 +10490,8 @@ void MainWindow::applyHdrExposure(double ev)
         syncHdrPanelState();
         return;
     }
-    Config::instance().setHdrExposureEv(exposure);
+    // 曝光补偿只留在本会话：不写回配置（否则下次打开任何 HDR 都带着这个偏移，
+    // 探针/冒烟一旦拨过滑条就会把配置写脏）。
     m_cache->setHdrExposureEv(exposure);
     // 曝光刷新同一张图，不发可能带默认曝光的通用预览帧。
     m_hdrRefreshPath = m_currentPath;

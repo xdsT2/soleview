@@ -275,9 +275,8 @@ public:
                 const int sx = m_flipX ? (m_w - 1 - x) : x;
                 float rgb[3];
                 linearFromScan(src, m_w, sx, m_invExp, rgb);
-                dst[x * 3 + 0] = (*m_curve)(rgb[0]);
-                dst[x * 3 + 1] = (*m_curve)(rgb[1]);
-                dst[x * 3 + 2] = (*m_curve)(rgb[2]);
+                // RGB 域曲线 + 按目标坐标抖动（x/dstY 决定图案，分块并行仍逐像素一致）。
+                m_curve->map(rgb, dst + x * 3, x, dstY);
             }
         }
     }
@@ -585,7 +584,7 @@ QImage decodeRadiance(const QByteArray &data, QString *errOut, LoadErrorCategory
     for (const HdrPreview::Meter &part : meters) {
         meter.merge(part);
     }
-    const HdrPreview::Curve curve(meter.whitePoint(), exposureEv);
+    const HdrPreview::Curve curve(meter, exposureEv);
 
     // 第二遍：色调映射按行分块并行；曲线只读共享，QImage 各行写入互不重叠。
     uchar *const imgBase = img.bits();
@@ -714,9 +713,12 @@ public:
                     g = ng;
                     b = nb;
                 }
-                dst[x * 4 + 0] = (*m_curve)(r);
-                dst[x * 4 + 1] = (*m_curve)(g);
-                dst[x * 4 + 2] = (*m_curve)(b);
+                const float rgb[3] = {r, g, b};
+                uchar rgb8[3];
+                m_curve->map(rgb, rgb8, x, y);
+                dst[x * 4 + 0] = rgb8[0];
+                dst[x * 4 + 1] = rgb8[1];
+                dst[x * 4 + 2] = rgb8[2];
                 const float a = float(px.a);
                 dst[x * 4 + 3] = std::isfinite(a)
                     ? uchar(std::clamp(int(std::lround(a * 255.0f)), 0, 255))
@@ -806,7 +808,7 @@ QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *cat
                 meter.add(r, g, b);
             }
         }
-        const HdrPreview::Curve curve(meter.whitePoint(), exposureEv);
+        const HdrPreview::Curve curve(meter, exposureEv);
 
         QImage img(w, h, QImage::Format_RGBA8888);
         if (img.isNull()) return QImage();
