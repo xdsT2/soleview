@@ -277,7 +277,7 @@ private:
 // 两处共用同一份 key 顺序表（DockLayout），拖入 / 拖动换位 / 拖回移除都只改这份
 // 顺序；图标一律走 DockLayout → AppIcon 的同一映射，不在这里另存图标表。
 // ---------------------------------------------------------------------------
-QString dockKeyLabel(const QString &key)
+inline QString dockKeyLabel(const QString &key)
 {
     using namespace DockLayout;
     if (key == QLatin1String(Key::Open))         return QCoreApplication::translate("SettingsDialog", "打开");
@@ -309,7 +309,7 @@ QString dockKeyLabel(const QString &key)
 
 // #69：「适合 / 100%」是文字胶囊，不再和「无边框查看」共用 frame 图标。
 // 预览条与可用区共用同一段绘制，深浅主题都走 UiStyle::dockPreview 令牌。
-void drawDockZoomCapsule(QPainter &p, const QRectF &r, const QString &text)
+inline void drawDockZoomCapsule(QPainter &p, const QRectF &r, const QString &text)
 {
     p.save();
     p.setPen(Qt::NoPen);
@@ -321,7 +321,7 @@ void drawDockZoomCapsule(QPainter &p, const QRectF &r, const QString &text)
     p.restore();
 }
 
-QPixmap dockZoomCapsulePixmap(const QString &text)
+inline QPixmap dockZoomCapsulePixmap(const QString &text)
 {
     QPixmap pm(56, 20);
     pm.fill(Qt::transparent);
@@ -332,7 +332,7 @@ QPixmap dockZoomCapsulePixmap(const QString &text)
 }
 
 // 分隔线单独摆放：可用区里画成竖线，和普通功能按钮的方框图标明显区分。
-QPixmap dockSeparatorPixmap(const QColor &ink)
+inline QPixmap dockSeparatorPixmap(const QColor &ink)
 {
     QPixmap pm(20, 20);
     pm.fill(Qt::transparent);
@@ -361,15 +361,15 @@ DockLayout::DragPayload dockMimePayload(const QMimeData *m)
 }
 // 可信来源：预览条内拖动的 QDrag 源就是预览条本身；可用区拖动的源是设置对话框
 // （可用区的 QDrag 在 SettingsDialog 上创建）。外部伪造的 MIME 没有这两个 source。
-bool dockDragFromPalette(const QDropEvent *e)
+inline bool dockDragFromPalette(const QDropEvent *e)
 {
     return e && qobject_cast<SettingsDialog *>(e->source()) != nullptr;
 }
-bool dockDragFromPreview(const QDropEvent *e, const QWidget *preview)
+inline bool dockDragFromPreview(const QDropEvent *e, const QWidget *preview)
 {
     return e && e->source() == preview;
 }
-int dockEntryWidth(const QString &key)
+inline int dockEntryWidth(const QString &key)
 {
     if (key == QLatin1String(DockLayout::Key::Separator))
         return kDockSep;
@@ -994,7 +994,7 @@ enum class NavGlyph { Gear, Eye, Image, Dock, Picture, Doc, Cache, Link, Keyboar
                      Bookmark, ContextMenu, Menu, More, Globe, Info };
 
 // 语义 → AppIcon id。顺序沿用历史枚举，避免调用点大改。
-const char *navGlyphId(NavGlyph glyph)
+inline const char *navGlyphId(NavGlyph glyph)
 {
     switch (glyph) {
     case NavGlyph::Gear:        return "settings";        // 一般
@@ -1017,7 +1017,7 @@ const char *navGlyphId(NavGlyph glyph)
     return "settings";
 }
 
-void paintNavGlyph(QPainter &p, NavGlyph glyph, const QRect &box, const QColor &color,
+inline void paintNavGlyph(QPainter &p, NavGlyph glyph, const QRect &box, const QColor &color,
                    AppIcon::Style style)
 {
     AppIcon::paint(p, QLatin1String(navGlyphId(glyph)), QRectF(box), color, style);
