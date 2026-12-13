@@ -865,59 +865,30 @@ void SettingsDialog::buildMousePage(QWidget *page)
         for (const auto &opt : opts)
             combo->addItem(opt.second, opt.first);
         const QString key = QString::fromUtf8(b.key);
-        // 支持矩阵：右键 / X / Y 没有拖拽平移实现（按下即派发，无拖动阶段）；
-        // 中键单击是点击手势，pan 灰显；中键拖动只支持 none/pan；
-        // 滚轮支持 无/放大/缩小/翻下一张/翻上一张（连滚即连翻）。
-        QStringList allowed;
-        QString denyTip;
-        if (key == QLatin1String("mouse/btn_right")
-            || key == QLatin1String("mouse/btn_x")
-            || key == QLatin1String("mouse/btn_y")) {
-            for (int j = 0; j < opts.size(); ++j) {
-                if (opts[j].first == QLatin1String("pan")) {
-                    if (auto *model = qobject_cast<QStandardItemModel *>(combo->model())) {
-                        if (auto *item = model->item(j)) {
-                            const QString why = tr("该按键没有拖拽平移实现，灰显不可选");
-                            item->setEnabled(false);
-                            item->setToolTip(why);
-                            item->setData(why, Qt::UserRole + 1);
-                        }
-                    }
-                }
-            }
+        // 支持矩阵（2026-12-13 扩容）：动作表里除「拖拽平移」外，其余动作在
+        // 8 个键位上全部可选可用。平移是持续手势，只在带拖动阶段的入口有意义：
+        //   左键——拖动已内置平移，再选 pan 等于无操作，灰显；
+        //   中键单击 / 滚轮——没有拖动阶段，灰显。
+        // 右键 / X / Y 的 pan 走画布「按住拖动平移」；中键拖动选非 pan 档时
+        // 在松手且确实拖动过之后触发一次动作（见 ImageCanvas 鼠标事件实现）。
+        QString denyPanTip;
+        if (key == QLatin1String("mouse/btn_left")) {
+            denyPanTip = tr("左键拖动已内置平移，无需再映射「拖拽平移」");
         } else if (key == QLatin1String("mouse/btn_middle_click")) {
-            for (int j = 0; j < opts.size(); ++j) {
-                if (opts[j].first == QLatin1String("pan")) {
-                    if (auto *model = qobject_cast<QStandardItemModel *>(combo->model())) {
-                        if (auto *item = model->item(j)) {
-                            const QString why = tr("单击手势不支持拖拽平移；拖动请在「中键拖动」单独设置");
-                            item->setEnabled(false);
-                            item->setToolTip(why);
-                            item->setData(why, Qt::UserRole + 1);
-                        }
-                    }
-                }
-            }
-        } else if (key == QLatin1String("mouse/btn_middle_drag")) {
-            allowed << QStringLiteral("none") << QStringLiteral("pan");
-            denyTip = tr("拖动手势仅支持「无操作 / 拖拽平移」；点击动作请在「中键单击」单独设置");
+            denyPanTip = tr("单击手势没有拖动阶段；平移请用「中键拖动」设置");
         } else if (key == QLatin1String("mouse/wheel_up")
                    || key == QLatin1String("mouse/wheel_down")) {
-            allowed << QStringLiteral("none") << QStringLiteral("zoom_in")
-                    << QStringLiteral("zoom_out") << QStringLiteral("next")
-                    << QStringLiteral("prev");
-            denyTip = tr("滚轮仅支持「无操作 / 放大 / 缩小 / 翻下一张 / 翻上一张」；"
-                         "单向选「无」只停用该方向");
+            denyPanTip = tr("滚轮没有拖动阶段；平移请用鼠标拖动");
         }
-        if (!allowed.isEmpty()) {
+        if (!denyPanTip.isEmpty()) {
             for (int j = 0; j < opts.size(); ++j) {
-                if (allowed.contains(opts[j].first))
+                if (opts[j].first != QLatin1String("pan"))
                     continue;
                 if (auto *model = qobject_cast<QStandardItemModel *>(combo->model())) {
                     if (auto *item = model->item(j)) {
                         item->setEnabled(false);
-                        item->setToolTip(denyTip);
-                        item->setData(denyTip, Qt::UserRole + 1);
+                        item->setToolTip(denyPanTip);
+                        item->setData(denyPanTip, Qt::UserRole + 1);
                     }
                 }
             }
@@ -937,7 +908,8 @@ void SettingsDialog::buildMousePage(QWidget *page)
 
     addHint(sec, tr("「无」保留内置行为：左键拖拽平移、边缘单击翻页、右键菜单。"
                     "中键单击与拖动分别设置（默认单击全屏、拖动平移）；滚轮上下独立生效，"
-                    "单向选「无」只停用该方向。映射在下次触发该按键时生效。"));
+                    "单向选「无」只停用该方向。右键 / X / Y 选「拖拽平移」后按住拖动即可平移；"
+                    "中键拖动选其它动作时在松手后触发一次。映射在下次触发该按键时生效。"));
     applyPageRhythm(page);
 }
 

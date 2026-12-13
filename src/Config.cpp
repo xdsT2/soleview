@@ -557,15 +557,11 @@ QString Config::mouseLeftAction() const
 }
 
 namespace {
-// 右键 / X / Y 没有 "pan" 的 onMouseAction 分支（设置页该档已灰显）：旧配置里
-// 残留的 "pan" 按下只会吞掉事件——右键连内置菜单都不弹。读取时折算回内置
-// 行为 "none"，让运行态与设置页显示的安全值一致；配置原值不回写不删除，
-// 翻页批次 2 的独立映射迁移仍能看到用户存过的原始档位。
+// 右键 / X / Y 的映射值：pan 自 2026-12-13 起有真实实现（画布按住拖动平移），
+// 不再折算回 none；空值表示内置行为（右键弹菜单，X/Y 无操作）。
 QString mouseBtnAction(const QSettings &s, const char *key)
 {
-    const QString v = s.value(QStringLiteral("config/mouse/") + key,
-                              QStringLiteral("none")).toString();
-    return v == QLatin1String("pan") ? QStringLiteral("none") : v;
+    return s.value(QStringLiteral("config/mouse/") + key, QStringLiteral("none")).toString();
 }
 } // namespace
 
@@ -823,13 +819,24 @@ int Config::perfBudgetTier() const
     return (v < 0 || v > 3) ? -1 : v;
 }
 
-// 滚轮支持档（翻页批次 2）：无操作 / 放大 / 缩小 / 翻下一张 / 翻上一张。
-// 翻页走与点击动作同一个派发器（MainWindow::onMouseAction），连滚即连翻。
+// 滚轮 / 中键拖动支持档：除「拖拽平移」外的全部点击动作（2026-12-13 扩容，
+// 与设置页 actionOptions 同一张动作表）。pan 是持续手势，滚轮与点击没有拖动
+// 阶段，由设置页灰显；未知值仍按 none，避免旧配置里的拼写错误静默吞事件。
 static bool wheelActionSupported(const QString &v)
 {
-    return v == QLatin1String("none") || v == QLatin1String("zoom_in")
-           || v == QLatin1String("zoom_out") || v == QLatin1String("next")
-           || v == QLatin1String("prev");
+    static const char *kActions[] = {
+        "none",        "next",      "prev",          "next_frame", "prev_frame",
+        "zoom_in",     "zoom_out",  "actual_size",   "fit",        "slideshow",
+        "fullscreen",  "close",     "context_menu",  "open",       "openfolder",
+        "favorite",    "del",
+    };
+    if (v.isEmpty() || v == QLatin1String("pan"))
+        return false;
+    for (const char *a : kActions) {
+        if (v == QLatin1String(a))
+            return true;
+    }
+    return false;
 }
 
 bool Config::twoPageCover() const
@@ -875,10 +882,15 @@ QString Config::middleClickAction() const
 
 QString Config::middleDragAction() const
 {
-    // 拖动手势只支持平移；其余值（含旧配置残留）按 none。
+    // 拖动档：pan 是持续平移，其余动作用作「拖动一次触发一次」（松手时派发）。
+    // 未知值按 none，避免旧配置残留档位吞掉拖动。
     const QString v = m_settings.value(QStringLiteral("config/mouse/btn_middle_drag"),
                                         QStringLiteral("pan")).toString();
-    return v == QLatin1String("pan") ? QStringLiteral("pan") : QStringLiteral("none");
+    if (v.isEmpty())
+        return QStringLiteral("none");
+    if (v == QLatin1String("pan"))
+        return v;
+    return wheelActionSupported(v) ? v : QStringLiteral("none");
 }
 
 bool Config::sideClickPageturn() const

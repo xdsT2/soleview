@@ -2938,13 +2938,14 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c.startsWith(QLatin1String("clickb:"))) {
         // 冒烟：向画布投递真实鼠标按下/松开（走 ImageCanvas 的映射判定），
-        // 用法 clickb:left|right|x|y:<x>:<y>（画布视口坐标）
+        // 用法 clickb:left|right|middle|x|y:<x>:<y>（画布视口坐标）
         const QStringList parts = c.split(QLatin1Char(':'));
         const QString which = parts.value(1);
         const Qt::MouseButton btn = (which == QLatin1String("left")) ? Qt::LeftButton
                                    : (which == QLatin1String("right")) ? Qt::RightButton
+                                   : (which == QLatin1String("middle")) ? Qt::MiddleButton
                                    : (which == QLatin1String("x")) ? Qt::XButton1
-                                                                   : Qt::XButton2;
+                                                                    : Qt::XButton2;
         const QPoint pos(parts.value(2).toInt(), parts.value(3).toInt());
         if (m_canvas) {
             QMouseEvent pr(QEvent::MouseButtonPress, pos,
@@ -2982,12 +2983,13 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c.startsWith(QLatin1String("dragb:"))) {
         // 冒烟：投递 press → 若干 move → release，位移超过 isClick 的 3px 阈值，
-        // 用来验「中央拖动不翻页、不最大化」。用法 dragb:left:<x1>:<y1>:<x2>:<y2>
+        // 用来验「中央拖动不翻页、不最大化」。用法 dragb:left|right|middle:<x1>:<y1>:<x2>:<y2>
         const QStringList parts = c.split(QLatin1Char(':'));
         const QString which = parts.value(1);
         const Qt::MouseButton btn = (which == QLatin1String("left")) ? Qt::LeftButton
                                    : (which == QLatin1String("right")) ? Qt::RightButton
-                                                                      : Qt::XButton1;
+                                   : (which == QLatin1String("middle")) ? Qt::MiddleButton
+                                                                       : Qt::XButton1;
         const QPoint from(parts.value(2).toInt(), parts.value(3).toInt());
         const QPoint to(parts.value(4).toInt(), parts.value(5).toInt());
         if (m_canvas) {
@@ -3006,6 +3008,21 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             QMouseEvent rl(QEvent::MouseButtonRelease, to, vp->mapToGlobal(to), btn, Qt::NoButton,
                            Qt::NoModifier);
             QApplication::sendEvent(vp, &rl);
+        }
+    }
+    else if (c.startsWith(QLatin1String("wheelb:"))) {
+        // 冒烟：向画布视口投递一个真实滚轮刻度（走 ImageCanvas::wheelEvent 的
+        // 映射派发）。用法 wheelb:<up|down>[:<x>:<y>]，默认视口中心。
+        const QStringList parts = c.split(QLatin1Char(':'));
+        const int delta = parts.value(1) == QLatin1String("down") ? -120 : 120;
+        if (m_canvas) {
+            QWidget *vp = m_canvas->viewport();
+            const QPoint pos(parts.size() >= 4 ? parts.value(2).toInt() : vp->width() / 2,
+                             parts.size() >= 4 ? parts.value(3).toInt() : vp->height() / 2);
+            QWheelEvent ev(QPointF(pos), QPointF(vp->mapToGlobal(pos)), QPoint(0, 0),
+                           QPoint(0, delta), Qt::NoButton, Qt::NoModifier,
+                           Qt::NoScrollPhase, false);
+            QApplication::sendEvent(vp, &ev);
         }
     }
     else if (c == QLatin1String("filter")) {

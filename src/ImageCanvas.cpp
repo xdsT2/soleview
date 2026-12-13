@@ -2894,6 +2894,8 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
     }
     // 鼠标按键映射（C10~C12）：右键 / X / Y 按下即派发。none 保留内置行为
     // （右键仍弹上下文菜单，X/Y 无操作）；映射成动作时吞掉按下，避免拖动/菜单。
+    // pan 档例外：按下只记账，位移过阈值后进入持续平移（见 mouseMoveEvent），
+    // 松手即结束，不做点击派发。
     if (event->button() == Qt::RightButton || event->button() == Qt::XButton1
         || event->button() == Qt::XButton2) {
         const QString act = (event->button() == Qt::RightButton)
@@ -2901,6 +2903,17 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
                                 : (event->button() == Qt::XButton1)
                                       ? Config::instance().mouseXAction()
                                       : Config::instance().mouseYAction();
+        if (act == QLatin1String("pan")) {
+            m_btnPanTracking = m_item != nullptr && !m_cropMode;
+            m_btnPanActive = false;
+            m_btnPanButton = event->button();
+            m_btnPanStart = event->pos();
+            m_lastPan = event->pos();
+            if (m_btnPanTracking)
+                viewport()->setCursor(Qt::OpenHandCursor);
+            event->accept();
+            return;
+        }
         if (act != QLatin1String("none") && !act.isEmpty()) {
             emit mouseActionRequested(act);
             event->accept();
@@ -2943,6 +2956,33 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent *event)
         event->accept();
         return;
     }
+    if (m_btnPanTracking && (event->buttons() & m_btnPanButton)) {
+        // 右键 / X / Y 平移档：先过 3px 阈值再真正开始，避免“按一下没动”
+        // 就把光标切成握拳；一旦开始就与中键拖动同一套滚动逻辑。
+        if (!m_btnPanActive
+            && (event->pos() - m_btnPanStart).manhattanLength() >= 3) {
+            m_btnPanActive = true;
+            m_lastPan = m_btnPanStart;
+            noteZoomMode(ZoomMode::Manual);
+            viewport()->setCursor(Qt::ClosedHandCursor);
+            if (!m_panSignalActive) {
+                m_panSignalActive = true;
+                emit panStateChanged(true);
+            }
+        }
+        if (m_btnPanActive) {
+            const QPoint delta = event->pos() - m_lastPan;
+            m_lastPan = event->pos();
+            verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
+            if (longStripLock()) {
+                pinHorizontalCenter();
+            } else {
+                horizontalScrollBar()->setValue(horizontalScrollBar()->value() - delta.x());
+            }
+        }
+        event->accept();
+        return;
+    }
     // 悬停（无按键）：箭头光标 + 箭头显隐（viewport 开了 mouse tracking）。
     // 统一走真实光标口径，鼠标不动时的其它刷新也走同一条路。
     if (event->buttons() == Qt::NoButton) {
@@ -2978,6 +3018,20 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent *event)
         event->accept();
         return;
     }
+    if (m_btnPanTracking && event->button() == m_btnPanButton) {
+        // 右键 / X / Y 平移档收尾：pan 是持续手势，松手不派发点击动作；
+        // 未移动的按下同样什么都不做（这些键没有点击语义）。
+        m_btnPanTracking = false;
+        m_btnPanActive = false;
+        m_btnPanButton = Qt::NoButton;
+        viewport()->unsetCursor();
+        if (m_panSignalActive) {
+            m_panSignalActive = false;
+            emit panStateChanged(false);
+        }
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::MiddleButton) {
         stopZoomAnimation();
         if (m_panning) {
@@ -2993,11 +3047,20 @@ void ImageCanvas::mouseReleaseEvent(QMouseEvent *event)
                              && m_midPressClock.isValid()
                              && m_midPressClock.elapsed() < 300
                              && (event->pos() - m_midPressPos).manhattanLength() < 3;
+        const bool dragged = (event->pos() - m_midPressPos).manhattanLength() >= 3;
         m_midPressTracked = false;
         event->accept();
         if (isClick) {
             // 派发映射动作（默认 fullscreen）；与左键/右键/X/Y 共用派发器。
             emit mouseActionRequested(Config::instance().middleClickAction());
+        } else if (dragged && !m_cropMode) {
+            // 拖动档扩容：pan 已在拖动过程中实时平移，其余动作在松手后触发
+            // 一次；「无操作」不派发。
+            const QString drag = Config::instance().middleDragAction();
+            if (drag != QLatin1String("pan") && drag != QLatin1String("none")
+                && !drag.isEmpty()) {
+                emit mouseActionRequested(drag);
+            }
         }
         return;
     }

@@ -454,6 +454,12 @@ private:
     QElapsedTimer m_midPressClock;
     QPoint m_midPressPos;
     bool m_midPressTracked = false;
+    // 右键 / X / Y 的「拖拽平移」档：按下只记账，位移达到 3px 才进入持续平移，
+    // 松手结束；这些键没有点击语义，未移动的按下不做任何事。
+    bool m_btnPanTracking = false;
+    bool m_btnPanActive = false;
+    Qt::MouseButton m_btnPanButton = Qt::NoButton;
+    QPoint m_btnPanStart;
     bool m_panSignalActive = false;   // 已发 panStateChanged(true)，保证成对发出 false
     bool m_dblClickMaximize = false;    // 双击最大化开关（applyRuntimeSettings 下发）
     // 中央单击「待判」：当左键映射为翻页类动作且双击最大化开启时，中央单击不立即派发，
