@@ -70,6 +70,22 @@ LGPL 组件的义务要点（以各组件许可证原文为准）：保留版权
 以动态链接方式使用；允许最终用户用修改后的库替换原库；
 随附许可证全文与获取源码的途径。
 
+  libultrahdr（随仓源码，third_party/libultrahdr/）
+      许可证：MIT + Apache-2.0（双许可，可选其一）
+      上游：https://github.com/google/libultrahdr
+      用途：Ultra HDR JPEG（增益图）探测与解码
+      分发方式：静态链接进 soleview.exe（关闭 GLES，不引入 libEGL / libGLESv2）
+      许可证全文：third_party/libultrahdr/LICENSE、LICENSE-APACHE、LICENSE-MIT
+      随附子集：ultrahdr_api.h、lib/include/ultrahdr/*.h、lib/src/*.cpp
+                （不含 lib/src/gpu/ 与 lib/src/dsp/arm/），
+                以及其自带的 third_party/image_io（Apache-2.0，许可证随目录）
+
+  色调映射曲线（按公开公式自行实现，未拷贝上游源码文件）
+      ACES Fitted：Stephen Hill 的拟合，参考 TheRealMJP/BakingLab（MIT）
+      AgX：Troy Sobotka AgX 的最小实现，参考 Benjamin Wrensch 的公开实现（MIT）
+      Khronos PBR Neutral：KhronosGroup/ToneMapping 规范（Apache-2.0）
+      实现位置：src/HdrPreview.cpp
+
 ===============================================================================
 四、商标与关联声明
 ===============================================================================

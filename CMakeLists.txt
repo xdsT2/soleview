@@ -14,6 +14,38 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Concurrent PrintSupport Network Svg
 # 只用它做二进制解析，渲染与可见性合成仍由本项目负责。
 add_subdirectory(third_party/psd_sdk)
 
+# ---------------------------------------------------------------------------
+# Ultra HDR JPEG（增益图）：google/libultrahdr（MIT + Apache-2.0）。
+#
+# 随仓源码 + 自编静态库，**不开 GLES**（UHDR_ENABLE_GLES 不定义）：
+#   · MSYS2 的 mingw-w64-libultrahdr 带 GPU 加速，导入表里挂着 libEGL.dll 与
+#     libGLESv2.dll（后者 11.6 MB），而本项目只走 CPU 解码 —— 打包会白多 12.5 MB；
+#   · 关掉 GLES 后整份源码只依赖 libjpeg（安装包已带）与线程，零新增 DLL。
+# 源码子集：lib/src/*.cpp（不含 gpu/ 与 dsp/arm/）+ third_party/image_io。
+# ---------------------------------------------------------------------------
+set(SOLEVIEW_UHDR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libultrahdr")
+set(SOLEVIEW_UHDR_AVAILABLE FALSE)
+if(EXISTS "${SOLEVIEW_UHDR_DIR}/lib/src/ultrahdr_api.cpp")
+    find_package(Threads REQUIRED)
+    file(GLOB SOLEVIEW_UHDR_SRCS "${SOLEVIEW_UHDR_DIR}/lib/src/*.cpp")
+    file(GLOB_RECURSE SOLEVIEW_UHDR_IMAGEIO_SRCS
+         "${SOLEVIEW_UHDR_DIR}/third_party/image_io/src/*.cc")
+    add_library(uhdr_static STATIC ${SOLEVIEW_UHDR_SRCS} ${SOLEVIEW_UHDR_IMAGEIO_SRCS})
+    target_include_directories(uhdr_static PUBLIC
+        "${SOLEVIEW_UHDR_DIR}"
+        "${SOLEVIEW_UHDR_DIR}/lib/include"
+        "${SOLEVIEW_UHDR_DIR}/third_party/image_io/includes"
+        # image_io 里 modp_b64 的头在 src/modp_b64/modp_b64/，源码按 "modp_b64/modp_b64.h" 包含
+        "${SOLEVIEW_UHDR_DIR}/third_party/image_io/src/modp_b64"
+        "${SOLEVIEW_UHDR_DIR}/third_party/image_io/src/modp_b64/modp_b64")
+    target_compile_options(uhdr_static PRIVATE -w)
+    # jpegr.cpp 有一道 static_assert：增益图元数据必须至少能写 XMP 或 ISO 21496-1 之一。
+    # 本项目只解码、不编码，但这两个宏同时决定相关代码是否编进来，缺一个就编不过。
+    target_compile_definitions(uhdr_static PRIVATE UHDR_WRITE_XMP UHDR_WRITE_ISO)
+    set_target_properties(uhdr_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set(SOLEVIEW_UHDR_AVAILABLE TRUE)
+endif()
+
 # 图标资源脚本（win32）：exe 里必须有 RT_GROUP_ICON，否则安装后快捷方式/任务栏全白板
 if(WIN32)
     enable_language(RC)
@@ -235,6 +267,9 @@ add_executable(soleview WIN32
     src/HdrPreview.h
     src/HdrExrDecode.cpp
     src/HdrExrDecode.h
+    # Ultra HDR JPEG（增益图）：探测到增益图才走 libultrahdr，普通 JPEG 不受影响。
+    src/UltraHdrLoader.cpp
+    src/UltraHdrLoader.h
     # 顶栏 HDR 浮层（H1-8）：三档显示模式 + 曝光 EV。
     src/HdrPanel.cpp
     src/HdrPanel.h
@@ -444,6 +479,11 @@ if(OPENEXR_FOUND)
     target_compile_definitions(soleview PRIVATE HAS_OPENEXR=1)
 endif()
 
+if(SOLEVIEW_UHDR_AVAILABLE)
+    target_link_libraries(soleview PRIVATE uhdr_static)
+    target_compile_definitions(soleview PRIVATE HAS_LIBULTRAHDR=1)
+endif()
+
 if(LIBTIFF_FOUND)
     target_link_libraries(soleview PRIVATE PkgConfig::LIBTIFF)
     target_compile_definitions(soleview PRIVATE HAS_LIBTIFF=1)
@@ -456,6 +496,11 @@ if(LIBJPEG_FOUND)
     target_compile_definitions(soleview PRIVATE HAS_LIBJPEG=1)
 else()
     message(FATAL_ERROR "D3-1 M2 requires libjpeg via pkg-config (MSYS2 mingw-w64-libjpeg-turbo)")
+endif()
+
+# libultrahdr 静态库只需要 libjpeg + 线程（GLES 已关）；PUBLIC 让上层目标自动带上。
+if(SOLEVIEW_UHDR_AVAILABLE)
+    target_link_libraries(uhdr_static PUBLIC PkgConfig::LIBJPEG Threads::Threads)
 endif()
 
 # Windows 需要子系统 GUI；Qt 应用建议加 high-DPI 属性
@@ -1052,6 +1097,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME hdr-chunk.pure COMMAND soleview-hdr-chunk-test)
     soleview_reset_integrity_label(soleview-hdr-chunk-test)
+
+    # Ultra HDR JPEG（增益图）探测/解码单测。样本走环境变量，缺失时只跑不依赖样本的断言。
+    add_executable(soleview-ultrahdr-test
+        tests/unit/ultrahdr_test.cpp
+        src/UltraHdrLoader.cpp
+        src/HdrPreview.cpp)
+    target_include_directories(soleview-ultrahdr-test PRIVATE src)
+    target_link_libraries(soleview-ultrahdr-test PRIVATE Qt6::Gui)
+    if(SOLEVIEW_UHDR_AVAILABLE)
+        target_link_libraries(soleview-ultrahdr-test PRIVATE uhdr_static)
+        target_compile_definitions(soleview-ultrahdr-test PRIVATE HAS_LIBULTRAHDR=1)
+    endif()
+    add_test(NAME ultrahdr.pure COMMAND soleview-ultrahdr-test)
+    soleview_reset_integrity_label(soleview-ultrahdr-test)
 
     add_executable(soleview-batchrename-test tests/unit/batch_rename_test.cpp src/BatchRename.cpp)
     target_include_directories(soleview-batchrename-test PRIVATE src)
@@ -1660,6 +1719,9 @@ if(BUILD_TESTING)
         # 测试目标同样要链上 libtiff 客户端读取层，口径与生产一致。
         src/TiffClientIo.cpp
         src/TiffClientIo.h
+        # Ultra HDR JPEG 探测/解码（ImageCache 全量车道会调）
+        src/UltraHdrLoader.cpp
+        src/UltraHdrLoader.h
     )
     target_include_directories(soleview-imagecache-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-imagecache-test PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
@@ -1702,6 +1764,10 @@ if(BUILD_TESTING)
     if(OPENEXR_FOUND)
         target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::OPENEXR)
         target_compile_definitions(soleview-imagecache-test PRIVATE HAS_OPENEXR=1)
+    endif()
+    if(SOLEVIEW_UHDR_AVAILABLE)
+        target_link_libraries(soleview-imagecache-test PRIVATE uhdr_static)
+        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBULTRAHDR=1)
     endif()
     add_test(NAME imagecache.pure COMMAND soleview-imagecache-test)
     soleview_reset_integrity_label(soleview-imagecache-test)

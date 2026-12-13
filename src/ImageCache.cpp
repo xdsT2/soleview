@@ -20,6 +20,7 @@
 #include "PsdLoader.h"
 #include "SvgLoader.h"      // 矢量 SVG：QSvgRenderer 栅格化（派单 2026-11-18）
 #include "ExtraImageLoader.h"
+#include "UltraHdrLoader.h"   // Ultra HDR JPEG（增益图）：扩展名与普通 JPEG 相同，需先探测
 #include <QtConcurrent/QtConcurrent>
 
 #include "Config.h"
@@ -1480,6 +1481,33 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
             }, Qt::QueuedConnection);
             return;
         }
+        // Ultra HDR JPEG：扩展名与普通 JPEG 相同，必须先于 QImageReader 探测。
+        // probeFile 先做头部嗅探（hdrgm: 标记），普通 JPEG 直接落到下面原路径，行为不变。
+        if (UltraHdrLoader::isCandidatePath(path) && UltraHdrLoader::probeFile(path)) {
+            if (!stillCurrent()) {
+                abandon();
+                return;
+            }
+            QFile uhFile(path);
+            QString uhErr;
+            LoadErrorCategory uhCat = LoadErrorCategory::None;
+            QImage decoded;
+            if (uhFile.open(QIODevice::ReadOnly)) {
+                const QByteArray uhData = uhFile.readAll();
+                uhFile.close();
+                decoded = UltraHdrLoader::decode(uhData, &uhErr, &uhCat, hdrEv);
+            } else {
+                uhErr = QStringLiteral("ultrahdr open failed");
+                uhCat = LoadErrorCategory::Corrupt;
+            }
+            PerfProbe::mark(seq, "read-decode-done", "ultrahdr");
+            const QImage img = prepareFrame(decoded);
+            QMetaObject::invokeMethod(guard, [this, path, img, uhErr, uhCat, generation, seq]() {
+                PerfProbe::mark(seq, "decode-full", "ultrahdr");
+                finishFullDecode(path, img, generation, uhErr, uhCat);
+            }, Qt::QueuedConnection);
+            return;
+        }
         if (ExtraImageLoader::isExtraPath(path)) {
             // 降采样快帧已由预览快车道负责（D2-1）：本车道只解全量，避免同一张图
             // 在两条线程里各读一遍。插件不支持缩放时预览池会静默无输出。
@@ -2068,7 +2096,7 @@ void ImageCache::startThumbJobs()
                 QString ignored;
                 return SvgLoader::render(path, size, false, &ignored);
             }
-            if (ExtraImageLoader::isExtraPath(path)) {
+        if (ExtraImageLoader::isExtraPath(path)) {
                 QString ignored;
                 // 缩略图并发任务多：HDR/EXR 按文件设 1 线程，避免抢 OpenEXR 进程级全局池
                 // 与 DecodeService 自己的线程池（前台大图仍走 decodeThreadCount()）。
