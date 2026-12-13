@@ -132,7 +132,7 @@ public:
     QString canvasBackdrop() const;    // 全画布背景材质 "checker"|"solid"（旧值一次性迁移，默认随主题着色）
     bool showTransparency() const;     // 「显示透明区域」（默认开：纯色背景下透明像素铺指示棋盘）
     bool canvasShadow() const;         // 图片阴影开关（默认 false，仅 32 位 alpha 非 GIF 图）
-    int pageTurnFx() const;            // 翻页效果 0 无 / 1 淡入淡出 / 2 Alpha 滑动 / 3 滑动（默认 1）
+    int pageTurnFx() const;            // 翻页效果 0 无 / 1 淡入淡出 / 2 Alpha 滑动 / 3 滑动（默认 0 无）
     bool cacheNextImage() const;       // 缓存下一张图片（翻页前预读，默认 true）
     // #25 K5：PNG 瓦片路径开关。持久键 imageproc/tile_store 默认开；
     // SOLEVIEW_TILE_STORE=0 过程级覆盖，回到 #73 整图行为供判据隔离。
