@@ -1698,6 +1698,14 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
     }
+    // settingsresize:<outDir> —— 拖动改尺寸成本 + 双击最大化/还原验收探针
+    // （2026-12-14 撕裂治理）：逐档计时拖边重排、停手补全，再走 toggleMaximized。
+    else if (c.startsWith(QLatin1String("settingsresize:"))) {
+        auto *dlg = new SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->show();
+        dlg->probeResizeZoom(c.mid(15).trimmed());
+    }
     // settingsctx:<leaf> —— 上下文菜单页开关联动探针：打开设置、切到上下文
     // 菜单页、点击 ctxmenu.<leaf> 开关（与真实点击同一条 writeValues 写盘
     // 链路）。资源管理器右键验收用它驱动设置页开关。
