@@ -1,19 +1,19 @@
 # SoleView 架构
 
-> 当前版本 **0.6.2**（2026-11-28 发布，tag `v0.6.2`；全项目已由 QuikView 统一更名为 SoleView）。`0.5.1` 从未发布、已跳过，其变更并入 0.5.2。本文按 `src/` 实际代码写，改动后请同步。
-> 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)。
+> 当前版本 **0.9.2**（2026-12-14 发布，tag `v0.9.2`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
+> 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
 ## 模块划分
 
-`src/` 共 41 个 `.cpp` + 49 个 `.h`，合计 44,274 行（`.cpp` 37,211 + `.h` 7,063），其中 `src/pano/` 的 3+3 个文件属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为模块规模快照，2026-11-22 实测，以文件实际内容为准）。
+`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、88,055 行（`.cpp` 74,414 + `.h` 13,641），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-14 实测快照，以文件实际内容为准）。
 
 **入口与外壳**
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `main.cpp` | 371 | 入口、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui`）、翻译装载 |
-| `MainWindow` | 8658 + 583 | 主窗口：菜单、状态栏、拖放、全屏、无边框贴图窗口、快捷键、翻页调度、打印、设壁纸入口；会话 / 窗口几何恢复、目录外部变更刷新也在这里收口 |
-| `Chrome` | 2702 + 440 | 界面外壳：顶部条、底部胶囊控制栏（宽/中/窄三档自适应 + 「更多」Fluent 菜单）、翻页滑块、两侧渐显箭头、信息浮层；图层按钮仅 PSD / PSB 显示 |
+| `main.cpp` | 572 | 入口、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
+| `MainWindow` | 11806+4582+483 + 1003 | 主窗口核心已拆分：`MainWindow.cpp`（主逻辑/交互/调度）、`MainWindow.Smoke.cpp`（无头冒烟入口）、`MainWindow.Probe.cpp`（探针/状态导出） |
+| `Chrome` | 3559 + 595 | 界面外壳：顶部条（含 HDR 入口）、底部胶囊/长胶囊/贴边三档控制栏（宽/中/窄自适应 + 拖拽排序按钮 + 「更多」菜单）、GIF/动图播放条、信息浮层 |
 | `PillToggle` | 254 + 61 | 胶囊式开关控件 |
 | `PanoChip` | 102 + 28 | 主窗「360° 查看」胶囊：高 30 / 半径 15 / 12px DemiBold、`Qt::NoFocus`、悬停提亮；只在**完整球形全景图**上出现，居中贴底岛上沿 10px |
 
@@ -21,14 +21,18 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `ImageCanvas` | 2006 + 293 | 画布：缩放 / 平移 / 适配 / 裁剪框 / 自绘渲染；手动缩放 0.01~64，长图纵向溢出时横向轴锁 |
-| `ImageCache` | 648 + 118 | 二级缓存，按字节计成本，空闲预读；显式跳转可抢占旧解码（代次隔离），全图解码走专用线程池（上限 2） |
-| `BootPreloader` | 261 + 53 | 启动预解码（#40）：命令行带图时在建窗前起后台解码，路径 / 图源 mtime+size / 成帧选项全一致才由 `ImageCache::requestFull` 或 worker 的 `takeBlocking` 消费一次；超 `DecodeLimits` 门限、RAW / PSD / SVG / 视口相关矢量直接跳过；token + `reset()` / `forget()` 保证退出、换图与等待超时后不常驻大图 |
+| `ImageCanvas` | 3040 + 456 | 画布：缩放 / 平移 / 适配 / 裁剪框 / 鸟瞰导航器 / 自绘与 RHI 桥接；手动缩放 0.01~64，长图纵向溢出时横向轴锁 |
+| `ZoomMotion` / `MinimapMath.h` | 113+27 / 90 | 对数空间平滑缩放动画状态机与鸟瞰导航器几何计算（含纯逻辑单元测试） |
+| `ImageCache` | 2256 + 274 | 多车道解码与二级缓存：前台导航单飞、快帧、拖动通道、预读与缩略图缓存；代次隔离 + `PerfBudget` 跨源预算淘汰 |
+| `BootPreloader` | 352 + 42 | 启动预解码（#40）：命令行带图时在建窗前起后台解码，路径 / 图源 mtime+size / 成帧选项全一致才由 `ImageCache` 消费一次；超 `DecodeLimits` 门限、RAW / PSD / SVG / 视口相关矢量直接跳过；token + `reset()` / `forget()` 保证不常驻大图 |
+| `PyramidEngine` / `RegionProvider` / `RhiCanvas` | 750+135 / 414+87 / 602+156 (+61) | 超大图瓦片金字塔（`tiles/v2`–`v3` 磁盘缓存、条带 TIFF 按需读盘、并发句柄池）、区域瓦片提供器与 Qt RHI / D3D11 硬件多瓦片渲染（`RhiTileMath.h`） |
+| `PerfBudget` | 69 + 50 | 设置页四档「性能预算」（低 / 中 / 高 / 无限制）：控制缓存上限与整图直出 / 流式加载回落阈值 |
 | `ImageEffects` | 102 + 18 | 像素处理：反色、裁剪、旋转等 |
-| `ToneMap` | 166 + 27 | HDR 色调映射 |
+| `ToneMap` / `HdrPreview` | 166+27 / 235+67 | `ToneMap` 基础曲线与 `HdrPreview` 统一 HDR 显示管线：中灰锚定自动曝光、AgX / ACES Fitted / Khronos PBR Neutral / Reinhard 四曲线、曝光 EV 会话态与 8bit 抖动 |
+| `CompareWindow` | 244 + 44 | 双图并排对比窗口（`Ctrl+Shift+D` / `--compare`）：左右对照画布、同步缩放与归一化中心同步平移 |
 | `GammaDialog` | 180 + 33 | Gamma 调节对话框 |
-| `OverviewPanel` | 447 + 83 | 底栏「图片总览」：全窗网格、按原始宽高比排布、单击选中 / 双击或 Enter 打开 / `Esc` 返回；打开时暂时接管快捷键 |
-| `RotateLossless` | 1178 + 61 | 无损方向元数据写回（不重编码像素）：格式 probe 放行 / 拦截口径、D4 方向合成表、原子临时文件 → fsync → 替换；JPEG / WebP / 单页 TIFF / 已有 irot 的 HEIC 原位改方向，其余格式跳过并保留预览 |
+| `OverviewPanel` | 447 + 83 | 底栏「图片总览」：全窗网格、五档缩放、按日期/大小分组、单击选中 / 双击或 Enter 打开 / `Esc` 返回 |
+| `RotateLossless` | 1170 + 52 | 无损方向元数据写回（不重编码像素）：格式 probe 放行 / 拦截口径、D4 方向合成表、原子临时文件 → fsync → 替换；JPEG / WebP / 单页 TIFF / 已有 irot 的 HEIC 原位改方向，其余格式跳过并保留预览 |
 
 **解码与数据**
 
@@ -37,12 +41,12 @@
 | `DirectoryLoader` | 587 + 140 | 目录扫描、文件序列与排序；`QFileSystemWatcher` 800ms 防抖重扫，同名重写作废缓存 |
 | `RawJpgGroup` | 162 + 53 | RAW+JPG（含 PSD+JPG）分组：目录列表构建层的纯函数，只做字符串与路径判断，可在后台线程调用 |
 | `RawImageLoader` | 181 + 19 | RAW 解码（libraw，可选） |
-| `HeifLoader` | 189 + 11 | HEIC / AVIF 解码（libheif，可选） |
-| `FrameNavigator` | 182 + 51 | 动图 GIF / 多页 TIFF 逐帧 |
-| `ExifParser` | 335 + 30 | 自研 EXIF / GPS 解析，无 GPL 依赖；提供打印尺寸用的 DPI |
+| `HeifLoader` / `UltraHdrLoader` | 189+11 / 202+24 | HEIC / AVIF 解码（libheif，可选）与 Ultra HDR JPEG 增益图解码（静态 `libultrahdr`，还原高光走统一 HDR 链路） |
+| `FrameNavigator` | 182 + 51 | 动图 GIF / WebP / APNG / ANI / AVIF / HEICS / JXL 及多页 TIFF 逐帧 |
+| `ExifParser` / `SaveMetadata` | 335+30 / 410+47 | 自研 EXIF / GPS 解析（无 GPL 依赖）与另存为元数据搬运/方向归 1 回写 |
 | `ImageFacts` | 201 + 26 | 只读文件头取像素尺寸与 EXIF 拍摄日期，供图片总览按日期 / 大小分组；读不到即「未知」，不拿文件修改时间冒充 |
-| `SvgLoader` | 179 + 36 | SVG 打开：头部嗅探 + `QSvgRenderer` 栅格化，8MB 读入上限、单边 4096px / 800 万像素栅格上限，不依赖 `imageformats/qsvg` 插件 |
-| `ZipArchive` | 495 + 102 | ZIP / CBZ 只读解析：自研 EOCD / 中央目录 / 局部头，解压复用 in-tree miniz 的 `tinfl` 与 `mz_crc32`；只认 store / deflate，不落盘、不解密、不支持分卷 |
+| `SvgLoader` | 179 + 36 | SVG / SVGZ 打开：头部嗅探 + `QSvgRenderer` 栅格化，8MB 读入上限、单边 4096px / 800 万像素栅格上限，100% 按原生尺寸且连续缩放落点重栅格化 |
+| `ZipArchive` / `RarArchive` | 495+102 / 454+48 | ZIP / CBZ / Office / EPUB / APK 及 RAR4 / RAR5 只读解析：内存映射或流式解压，不落盘、不解密、不支持分卷 |
 | `ArchiveStore` | 392 + 78 | 压缩包「虚拟目录」唯一入口：包注册表、虚拟路径拼装/拆分、条目解码；**包内条目路径 = 包路径 + `/` + 条目名** |
 | `PsdLoader` | 331 + 67 | PSD/PSB 解析：`psd_sdk`（BSD-2，vendor）适配层，只覆盖 8bit RGB / PSD v1；整图用文件内原始合成预览，逐层重合成不在范围内 |
 | `LoadError.h` | 16 | 解码失败类别枚举（`Corrupt` / `Unsupported` / `NoCompatPreview`），判定只在 loader 层，UI 只按类别取文案 |
@@ -52,8 +56,11 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `SettingsDialog` | 7480 + 525 | **10 页**（通用 / 浏览 / 外观与显示 / 图像处理 / 键盘 / 鼠标与滚轮 / 查看器右键菜单 / Windows 集成 / 扩展 / 关于）。**首屏只建「通用」，其余全部懒构建**，首次进入或首次搜索时才建；登记处 `SettingsDialog.cpp:1686-1706` |
-| `MetadataPanel` | 880 + 143 | 图片信息 HUD：标题栏 + 键值栅格 + 可折叠直方图（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
+| `SettingsDialog` | 8029+3706 + 731+1204 | **13 页设置**（支持每页独立「恢复本页默认」，非首屏懒构建），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
+| `MetadataPanel` | 880 + 143 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
+| `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
+| `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |
+| `PrintPreviewDialog` / `PrintLayout` / `PrintRender` | 224+45 / 118+50 / 75+28 | 独立打印预览对话框、纸张/边距排布计算与高分辨率打印渲染 |
 | `HudShell` | 397 + 107 | 画布浮层共用外壳：磨砂底板 `HudBackdrop`、缓存投影 `HudEffect`、28×28 标题栏按钮 `HudToolButton` 与 110/85ms 开合动效；底栏 / 信息面板 / 图层面板共用同一套柔和投影 |
 | `LayerPanel` | 428 + 75 | PSD 图层面板：右侧浮层，整图 / 图层预览 / 分组折叠 / 独立眼睛显隐；外壳走 `HudShell`，Esc 优先收起；高度 92 去掉常驻 2px 滚动条，长名省略 + tooltip |
 | `ThumbnailBrowser` | 469 + 79 | 底部胶片栏，绘制并异步解码可见项 |
@@ -74,14 +81,18 @@
 | `UiStyle.h` | 826 | **UI 令牌唯一来源**：颜色 / 间距 / 字号，79 条 `inline constexpr`（其中颜色 45 条） |
 | `Theme.h` | 148 | 深 / 浅主题切换 |
 | `FlipProbe.h` / `PerfProbe.h` / `ThemeProbe.h` | 77 / 111 / 77 | 验收计时探针（翻图 / 打开分段 / 主题切换），环境变量开启，未开启时首判即返回，零开销 |
-| `PanoExtension` | 482 + 72 | **可选组件管理单例**：状态只认文件事实（`applicationDirPath()/soleview-pano.exe` + `pano-version.txt` 首行版本），兼容性 = major.minor 与主程序版本一致；下载源 `SOLEVIEW_PANO_SOURCE`（兼容 `QUIKVIEW_PANO_SOURCE`）→ `config/ext/pano_source` → 安装包自带；网络下载取同址 `.sha256`（缺摘要即拒装）→ SHA-256 比对 → 解包 → 校验 MZ 头与版本 → 先写 `.new` 再替换；取消回 `NotInstalled` 且无错误，失败保留原状态并给中文原因 |
+| `PanoExtension` / `LivePhotoExtension` | 482+72 / 562+69 | **可选组件管理单例**：状态只认文件事实（`soleview-pano.exe` / `soleview-live.exe` + 对应版本文件），安装源优先级环境变量 → `config/ext/` → 安装目录 `components\` 本地兜底；网络下载走同址 `.sha256` 校验与原子替换 |
+| `NetworkIo` | 14 + 11 | 网络与 UNC 路径存在性/探测封装，与目录监听一起移出 GUI 线程防网络盘卡顿 |
 
 ## 子项目
 
 | 目录 | 说明 |
 |---|---|
 | `shell-ext/` | 资源管理器壳扩展：缩略图提供程序（`IThumbnailProvider`）+ 右键菜单（`IContextMenu`），纯 Win32 裸 COM，不依赖 Qt。64 位 MinGW 静态构建为主交付物（`solethumb.dll`） |
-| `src/pano/` | **360° 全景查看器**：独立可执行目标 `soleview-pano.exe`（`PanoGlobe` 每像素反投视线求经纬 + 双线性采样、横向环绕、纵向夹极；`PanoWindow` 拖动 / 滚轮 / 双击复位 / Esc 关闭 + 底部 HUD）。只链 `Qt6::Widgets`，**不引第三方全景库、不用 OpenGL**：软件光栅，交互期半分辨率、停手 120ms 补全分辨率。`main.cpp` 解析 `--image/--heading/--pitch/--fov/--bench/--bench-out/--bench-shot`，参数逐个传递不拼引号，退出码 2 表示参数或解码失败 |
+| `src/pano/` | **360° 全景查看器**：独立可执行目标 `soleview-pano.exe`（`PanoGlobe` 每像素反投视线求经纬 + 双线性采样、`PanoWindow` 交互 + 底部 HUD），支持标准等距柱状图及 `.hdr`/`.exr` 全景与 16K（2GB）大图。只链 `Qt6::Widgets`，**不引第三方全景库、不用 OpenGL**：软件光栅，交互期半分辨率、停手 120ms 补全分辨率 |
+| `src/live/` | **实况照片查看器**：独立可执行目标 `soleview-live.exe`（`LiveVideoDecoder`、`LiveWindow`），支持苹果 Live Photo 与安卓 Motion Photo 的播放控制、逐帧浏览与按帧选存 |
+| `shared/` | 跨目标共享头（`sole_config_keys.h`），统一主程序与辅助工具配置键口径 |
+| `tests/` | 纯逻辑单元测试与契约/集成测试套件（共 62 个测试源码文件） |
 | `shell/` | 早期壳扩展实现（缩略图 + 预览窗格），保留备查，不再是主交付物 |
 | `packaging/` | NSIS 安装包脚本（`soleview.nsi`） |
 | `translations/` | 9 种语言的 `.ts`（简繁中文、英、日、韩、法、德、西、俄） |
@@ -117,9 +128,9 @@
 - 构建：CMake ≥ 3.16 + Ninja；Qt 6（Widgets / Concurrent / PrintSupport / Network / Svg / LinguistTools）
 - `Qt6::Svg`（2026-11-18 起）：功能图标全部由 `QSvgRenderer` 渲染，`find_package(Qt6 ... Svg)` 是硬依赖（构建机必须补上这一模块）。运行期若安装目录缺 `Qt6Svg.dll`，`AppIcon::available()` 变 false，图标整体缺席但界面照常可用、不黑块不崩溃；打包时 `tools/package.sh` 硬校验 `Qt6Svg.dll` 在 staging 里，缺了直接失败。
 - 可选解码：libraw、libheif（都走 `pkg_check_modules`，缺失时降级而非编译失败）
-- 内嵌第三方（`third_party/`，随源码编译、不额外装 DLL）：`psd_sdk`（BSD-2，PSD/PSB 二进制解析，`PsdLoader` 只做适配）、`nanosvg`（zlib，壳扩展的 SVG 缩略图软渲染）、以及 psd_sdk 自带的 miniz（public domain，只编 `tinfl` 与 `mz_crc32`，供 `ZipArchive` 解压与校验）
+- 内嵌第三方（`third_party/`，随源码编译、不额外装 DLL）：`libultrahdr`（MIT / Apache-2.0，静态库，关闭 GLES 以支持 Ultra HDR JPEG 增益图）、`zlib-ng`（zlib 许可，加速 PNG 与瓦片压缩读解）、`psd_sdk`（BSD-2，PSD/PSB 二进制解析，`PsdLoader` 只做适配）、`nanosvg`（zlib，壳扩展的 SVG 缩略图软渲染）、miniz（public domain，供 `ZipArchive` 解压与校验），以及参考 `qlementine` Switch 绘制结构的 `PillToggle`（MIT）
 - Windows 专有：`winmm`（翻页音效，运行时合成 WAV 走 `PlaySoundW` 异步播放）
-- 打包期约定（0.5.6 起）：360° 组件**不进 staging**——`tools/package.sh` 把它放在输出目录的 `_pano-payload/`，`tools/package-installer.sh` 用 `/DEXTSRC` 指给 NSIS 的可选节；主安装节递归 `staging\*` 时目录里没有它，「不勾选就不装」由目录布局保证（早期 `/x "extensions\*.*"` 实测拦不住，已弃用）。
+- 打包期约定（0.9.1 起更新）：360° 全景与实况照片两个可选组件在 NSIS 安装向导中**默认勾选**；组件 zip 随构建 `staging\components\` 一并打包（供便携版与安装版在设置页离线安装），安装向导可选节直接引用对应载荷，不再在脚本内重复拷贝。
 - 说明：Honeyview 用到的 libbpg 生态已停更，BPG 支持列为可选、不阻塞主线
 
 ## 冒烟入口
