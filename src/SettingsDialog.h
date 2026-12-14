@@ -155,6 +155,10 @@ public:
     // 整行点击、空格、右键菜单父关子灰联动）与两张键盘焦点环截图；同时按当前
     // 主题落盘一般页与右键菜单页整窗截图。w/h > 0 时先把窗口摆到该尺寸。
     void probeSwitchAcceptance(const QString &outDir, int w = 0, int h = 0);
+    // probeResizeZoom(outDir)：拖动改尺寸成本 + 双击最大化/还原验收（--smoke
+    // settingsresize:<outDir>）。逐档计时拖边重排，再走真实 toggleMaximized()
+    // 记录几何并落 maximized.png / restored.png。
+    void probeResizeZoom(const QString &outDir);
     // probeCtxToggle：切到上下文菜单页并点击 ctxmenu.<leaf> 开关（--smoke
     // settingsctx:<leaf>）。与真实鼠标点击同一条 PillToggle::toggled →
     // writeValues 链路，供资源管理器右键验收驱动设置页开关。
@@ -229,6 +233,9 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    // 双击标题栏 / 底栏空白处 → 最大化 / 还原（无边框窗没有系统标题栏，
+    // 原生 WM_NCLBUTTONDBLCLK 到不了，必须自己接）。
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     // 无边框窗口的边缘缩放：在非客户区命中测试里把四边/四角交回系统处理，
     // 光标与拖动改大小都由 Windows 原生完成（Qt 只负责后续布局重排）。
@@ -277,7 +284,12 @@ private:
     void selectPage(int index);
     // 按当前窗口宽度算「通用」页内容列的左右边界：最大 660，超出时居中；
     // 其余页回到 0 边距（column 自带 28 内边距），与改前一致。
-    void updateContentColumnWidth();
+    // fullLayout=false 只刷外壳宽度，跳过档位相关的重活（2026-12-14 撕裂治理）。
+    void updateContentColumnWidth(bool fullLayout = true);
+    // 拖动改尺寸：WM_SIZE 期间按 60Hz 刷外壳宽度，停手后 finishResize 一次补全。
+    void scheduleResizeFinish();
+    void finishResize();
+    void toggleMaximized();
     // 一般页页头「标题—说明—内容」间距：标准 8+8，紧凑 6+6；其余页 13/15。
     void updateGeneralHeaderSpacing();
     // v2 紧凑档（窗口宽 < 1000）：左栏 180、导航行 34 / 行距 2、标题 40 /
@@ -601,6 +613,11 @@ private:
     QWidget *m_titleBar = nullptr;
     QWidget *m_footer = nullptr;
     bool m_compact = false;
+    // 拖动改尺寸的状态机（2026-12-14）：m_liveResize 由 WM_ENTERSIZEMOVE /
+    // WM_EXITSIZEMOVE 置位；两个单发定时器分别负责「每帧外壳宽度」与「停手后补全」。
+    bool m_liveResize = false;
+    QTimer *m_frameTimer = nullptr;
+    QTimer *m_settleTimer = nullptr;
     // 输入来源追踪：只有键盘导航才让控件显示焦点环（v2 焦点规则）。
     friend class InputModeWatcher;
     InputModeWatcher *m_inputMode = nullptr;

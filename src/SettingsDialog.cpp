@@ -1323,9 +1323,11 @@ void SettingsDialog::updateGeneralHeaderSpacing()
         m_contentColumn->layout()->invalidate();
 }
 
-void SettingsDialog::updateContentColumnWidth()
+void SettingsDialog::updateContentColumnWidth(bool fullLayout)
 {
-    if (!m_contentLay)
+    // 构造中途可能已经收到 resize（resize() 在控件齐备前就调过），缺件直接跳过，
+    // 由构造末尾与 showEvent 后的那次重排兜住。
+    if (!m_contentLay || !m_navRail || !m_titleBar || !m_footer)
         return;
     // 内容列：宽度封顶到 kGenContentMaxW，靠 QBoxLayout 的居中把多出来的
     // 空间均分到两侧（align=AlignHCenter 已在外壳上设好）。窗口继续拉宽时
@@ -1377,7 +1379,10 @@ void SettingsDialog::updateContentColumnWidth()
                                       : nullptr) {
             cap->setVisible(height() >= 720);
         }
-        m_layoutAppMenuOutline(qMax(240, colW - kPreviewTableGap - previewW));
+        // 大纲列宽重建会重算整张树（13 页里最贵的一页）：拖动中跳过，
+        // 等停手后 finishResize 用 fullLayout=true 补一次。
+        if (fullLayout)
+            m_layoutAppMenuOutline(qMax(240, colW - kPreviewTableGap - previewW));
     }
     m_contentColumn->setFixedWidth(colW);
     m_contentLay->setContentsMargins(0, m_compact ? kGenCompactPaneTop : kGenPaneTop,
@@ -1509,18 +1514,74 @@ QSize SettingsDialog::minimumSizeHint() const
 
 void SettingsDialog::resizeEvent(QResizeEvent *event)
 {
-    const auto restore = m_saveAppMenuScroll && m_appMenuPage->isVisible()
-                             ? m_saveAppMenuScroll() : std::function<void()>();
     QDialog::resizeEvent(event);
-    // 窗口大小变化时即时重排：先切标准/紧凑档，再算内容列宽度。
+    if (m_toast)
+        m_toast->reposition();
+    // 2026-12-14 撕裂治理：无边框半透明窗在拖动改尺寸时，Windows 先把窗口矩形
+    // 改掉、Qt 后补绘制，单帧越重露底越明显。旧实现每个 WM_SIZE 都同步跑
+    // applyCompactLayout（逐行改最小高）+ 两次 updateContentColumnWidth，
+    // 拖动时每帧整页重排，肉眼就是边缘撕裂。
+    // 现在分两段：拖动中（WM_ENTERSIZEMOVE 置位）只按 60Hz 刷外壳宽度；
+    // 档位切换 / 大纲列宽 / 滚动锚点统一等停手后由 finishResize 补一次。
+    if (m_liveResize) {
+        if (!m_frameTimer) {
+            m_frameTimer = new QTimer(this);
+            m_frameTimer->setSingleShot(true);
+            m_frameTimer->setTimerType(Qt::PreciseTimer);
+            connect(m_frameTimer, &QTimer::timeout, this,
+                    [this]() { updateContentColumnWidth(false); });
+        }
+        if (!m_frameTimer->isActive())
+            m_frameTimer->start(16);
+        scheduleResizeFinish();
+        return;
+    }
+    // 程序化改尺寸（最大化 / 还原 / 跨屏 DPI / 首窗定尺）不走拖动窗口，
+    // 一次到位重排，避免看到半成品。
+    finishResize();
+}
+
+void SettingsDialog::scheduleResizeFinish()
+{
+    if (!m_settleTimer) {
+        m_settleTimer = new QTimer(this);
+        m_settleTimer->setSingleShot(true);
+        connect(m_settleTimer, &QTimer::timeout, this, &SettingsDialog::finishResize);
+    }
+    // 拖动中只要还有新的 WM_SIZE 就一直顺延；真正停手由 WM_EXITSIZEMOVE
+    // 立刻触发，这里只是兜底（比如拖动被系统打断没有收到 EXITSIZEMOVE）。
+    m_settleTimer->start(200);
+}
+
+void SettingsDialog::finishResize()
+{
+    if (m_frameTimer && m_frameTimer->isActive())
+        m_frameTimer->stop();
+    if (m_settleTimer && m_settleTimer->isActive())
+        m_settleTimer->stop();
+    // 右键菜单页大纲滚动锚点：拖动时不动，停手后一次保存/恢复。
+    std::function<void()> restore;
+    if (m_saveAppMenuScroll && m_appMenuPage && m_appMenuPage->isVisible())
+        restore = m_saveAppMenuScroll();
     applyCompactLayout(width() < kGenCompactThreshold);
-    updateContentColumnWidth();
+    updateContentColumnWidth(true);
     if (restore) {
         restore();
         QTimer::singleShot(0, this, restore);
     }
     if (m_toast)
         m_toast->reposition();
+}
+
+void SettingsDialog::toggleMaximized()
+{
+    if (isMaximized())
+        showNormal();
+    else
+        showMaximized();
+    // 最大化/还原本身也触发 resizeEvent，这里立刻补一次完整重排，
+    // 不等 200ms 去抖（否则会看到先旧后新的二次跳）。
+    finishResize();
 }
 
 // ===========================================================================
@@ -8328,6 +8389,11 @@ void SettingsDialog::showEvent(QShowEvent *event)
 void SettingsDialog::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
+    // 最大化时贴满工作区，四角不该再有圆角缺口（分层窗的透明角会露出桌面）。
+    if (isMaximized()) {
+        p.fillRect(rect(), UiStyle::color(UiStyle::fluent::contentBg()));
+        return;
+    }
     p.setRenderHint(QPainter::Antialiasing, true);
     const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     QPainterPath path;
@@ -8351,8 +8417,22 @@ void SettingsDialog::mousePressEvent(QMouseEvent *event)
 
 void SettingsDialog::mouseMoveEvent(QMouseEvent *event)
 {
-    if (m_dragging && (event->buttons() & Qt::LeftButton))
+    if (m_dragging && (event->buttons() & Qt::LeftButton)) {
+        if (isMaximized()) {
+            // 与 Windows 原生一致：最大化状态下拖标题栏先还原，再按光标在标题栏
+            // 里的横向比例接管拖动，避免窗口「跳」到一边。
+            const QRect normal = normalGeometry();
+            const int normalW = normal.width() > 0 ? normal.width() : kDlgW;
+            const qreal ratio = width() > 0 ? event->position().x() / qreal(width()) : 0.5;
+            const QPoint g = event->globalPosition().toPoint();
+            showNormal();
+            move(g.x() - qRound(ratio * normalW), g.y() - kTitleBarH / 2);
+            m_dragOffset = g - frameGeometry().topLeft();
+            finishResize();
+            return;
+        }
         move(event->globalPosition().toPoint() - m_dragOffset);
+    }
     QDialog::mouseMoveEvent(event);
 }
 
@@ -8360,6 +8440,23 @@ void SettingsDialog::mouseReleaseEvent(QMouseEvent *event)
 {
     m_dragging = false;
     QDialog::mouseReleaseEvent(event);
+}
+
+void SettingsDialog::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    // 无边框窗收不到 WM_NCLBUTTONDBLCLK，双击最大化/还原要自己判区域：
+    // 标题栏整条 + 底栏（按钮 / 输入控件会自己吃掉事件，不会冒泡到这里）。
+    if (event->button() == Qt::LeftButton) {
+        const qreal y = event->position().y();
+        const bool onTitle = y < kTitleBarH;
+        const bool onFooter = m_footer && y >= height() - m_footer->height();
+        if (onTitle || onFooter) {
+            toggleMaximized();
+            event->accept();
+            return;
+        }
+    }
+    QDialog::mouseDoubleClickEvent(event);
 }
 
 bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
@@ -8381,6 +8478,11 @@ bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qin
                 bounds->ptMinTrackSize = {minW, minH};
                 bounds->ptMaxTrackSize = {qMax(minW, int(area.right - area.left)),
                                           qMax(minH, int(area.bottom - area.top))};
+                // 无边框窗的「最大化」默认按整块屏幕算，会盖住任务栏；这里
+                // 把它钉到工作区（rcWork），并给出相对显示器的左上偏移。
+                bounds->ptMaxPosition = {area.left - monitor.rcMonitor.left,
+                                         area.top - monitor.rcMonitor.top};
+                bounds->ptMaxSize = {area.right - area.left, area.bottom - area.top};
                 *result = 0;
                 return true;
             }
@@ -8391,6 +8493,12 @@ bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qin
             POINT point{gx, gy};
             ScreenToClient(msg->hwnd, &point);
             const QPointF local = QPointF(point.x, point.y) / devicePixelRatioF();
+            // 最大化后四边贴着工作区，若还返回缩放命中区，边缘会留一圈
+            // 「可拖大小」光标，且拖边会先还原再改尺寸，手感很怪。
+            if (IsZoomed(msg->hwnd)) {
+                *result = HTCLIENT;
+                return true;
+            }
             constexpr int kEdge = 6;
             const bool left = local.x() < kEdge;
             const bool right = local.x() >= width() - kEdge;
@@ -8417,6 +8525,15 @@ bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qin
                 *result = ht;
                 return true;
             }
+        }
+        // 拖动改尺寸的起止：只有系统进入尺寸调整循环（拖边/拖角）才算 live，
+        // 程序化 resize 与最大化走 resizeEvent 的一次性重排。
+        if (msg && msg->message == WM_ENTERSIZEMOVE) {
+            m_liveResize = true;
+        } else if (msg && msg->message == WM_EXITSIZEMOVE) {
+            m_liveResize = false;
+            // 松手立刻补全，不等 200ms 兜底定时器。
+            QTimer::singleShot(0, this, &SettingsDialog::finishResize);
         }
     }
     return QDialog::nativeEvent(eventType, message, result);

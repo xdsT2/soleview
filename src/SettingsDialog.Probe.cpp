@@ -1037,3 +1037,81 @@ void SettingsDialog::probeSwitchAcceptance(const QString &outDir, int w, int h)
     f.close();
     QTimer::singleShot(0, qApp, &QCoreApplication::quit);
 }
+
+
+// ---------------------------------------------------------------------------
+// probeResizeZoom：拖动改尺寸的成本 + 双击最大化/还原验收（2026-12-14 撕裂治理）。
+// 1) 置 m_liveResize（等价 WM_ENTERSIZEMOVE）后连续变宽，逐档计时：只走廉价外壳重排；
+// 2) 停手走一次 finishResize，计时（档位 / 大纲列宽 / 滚动锚点都在这一次）；
+// 3) 走真实 toggleMaximized()（双击顶栏 / 底栏同一条路径），记录几何与最大化态并截图。
+// 输出：<outDir>/resize-probe.txt + maximized.png + restored.png
+// ---------------------------------------------------------------------------
+void SettingsDialog::probeResizeZoom(const QString &outDir)
+{
+    QDir().mkpath(outDir);
+    const auto settle = [](int ms) {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < ms)
+            QApplication::processEvents(QEventLoop::AllEvents, 10);
+    };
+    QFile f(outDir + QStringLiteral("/resize-probe.txt"));
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text))
+        return;
+    QTextStream ts(&f);
+
+    resize(1068, 784);
+    settle(250);
+    ts << "# base=" << width() << "x" << height()
+       << " dpr=" << QString::number(devicePixelRatioF(), 'f', 2) << "\n";
+
+    // —— A. 拖动中的逐档成本 ——
+    m_liveResize = true;
+    qint64 totalMs = 0;
+    qint64 worstMs = 0;
+    int steps = 0;
+    const QList<int> widths{1040, 1010, 980, 950, 930, 920, 910, 900, 950, 1000, 1030, 1068};
+    for (int w : widths) {
+        QElapsedTimer t;
+        t.start();
+        resize(w, 784);
+        // 让 16ms 合并定时器与布局跑完，这一段就是用户拖动时每一档的实际开销
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+        const qint64 ms = t.elapsed();
+        totalMs += ms;
+        worstMs = qMax(worstMs, ms);
+        ++steps;
+        ts << "drag w=" << w << " cost=" << ms << "ms\n";
+    }
+    m_liveResize = false;
+
+    // —— B. 停手补全一次 ——
+    QElapsedTimer settleTimer;
+    settleTimer.start();
+    finishResize();
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+    ts << "settle cost=" << settleTimer.elapsed() << "ms\n";
+    ts << "drag: steps=" << steps << " avg=" << (steps ? totalMs / steps : 0)
+       << "ms worst=" << worstMs << "ms\n";
+
+    // —— C. 最大化 / 还原（双击顶栏、底栏空白同一条路径）——
+    const QRect before = geometry();
+    toggleMaximized();
+    settle(400);
+    ts << "maximized=" << (isMaximized() ? 1 : 0)
+       << " geo=" << geometry().x() << "," << geometry().y() << " "
+       << geometry().width() << "x" << geometry().height() << "\n";
+    grab().save(outDir + QStringLiteral("/maximized.png"));
+
+    toggleMaximized();
+    settle(400);
+    ts << "restored=" << (isMaximized() ? 0 : 1)
+       << " geo=" << geometry().x() << "," << geometry().y() << " "
+       << geometry().width() << "x" << geometry().height()
+       << " expect=" << before.width() << "x" << before.height() << "\n";
+    grab().save(outDir + QStringLiteral("/restored.png"));
+
+    ts.flush();
+    f.close();
+    QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+}
