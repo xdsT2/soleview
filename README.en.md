@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.1** is now available: side-by-side two-image comparison with synchronized zoom/pan; narrower menus (submenu 400→280 px); 360° panorama and Live Photo components installed by default, with local packages shipped in the install folder for offline installation from Settings; file associations extended to all 110 supported formats; further giant-image cold-open improvements (JPEG/BMP early frames, early strip-TIFF source attach, row-band packing v3, and more). See the [changelog](CHANGELOG.md) and [v0.9.1 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.1).
+> **0.9.2** is now available: **Ultra HDR JPEG (gain map)** decoding via bundled static `libultrahdr`; mid-gray anchored HDR/EXR auto-exposure with four selectable tone-mapping curves (**AgX default**, ACES Fitted, Khronos PBR Neutral, Reinhard) and 8-bit debanding dithering, plus session-only exposure offset; per-page "Reset this page" in Settings, complete 8-input mouse/wheel bindings (right/X/Y drag-to-pan), and transition effect defaulting to None; alongside 0.9.1's side-by-side comparison, 110 format associations, and default-checked offline components. See the [changelog](CHANGELOG.md) and [v0.9.2 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.2).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 
@@ -46,40 +46,43 @@ full size.
 
 **Viewing core**
 
-- Zoom / pan / fit to window / actual size / full screen
-- Rotate 90° / flip horizontally and vertically / interactive crop (drag a box, press Enter) / proportional resize
+- Zoom (with log-space smooth zoom animation) / pan / fit to window / actual size / full screen / frameless pin mode / interactive minimap
+- Rotate 90° / flip horizontally and vertically (lossless orientation metadata write-back in preview-only, manual, or auto mode) / interactive crop / proportional resize
+- **Side-by-side comparison** (`Ctrl+Shift+D` / `--compare`) with synchronized zoom and normalized-center pan
 - Slideshow with configurable interval, set as wallpaper
 
-**Browsing**
+**Browsing & file workflow**
 
-- Directory sequence navigation (arrow keys / Page Up-Down / Space)
-- Bottom filmstrip with asynchronously decoded thumbnails
-- Animated GIF and multi-page TIFF frame stepping (Ctrl+←/→)
-- Favorites and recent files
+- Directory sequence navigation (arrow keys / Page Up-Down / Space), Photo Folders 1–20 (`Alt+P` panel, `Insert` / `Ctrl+Insert` copy or move)
+- Bottom filmstrip with asynchronously decoded thumbnails, overview grid (5 zoom steps and date/size grouping)
+- Animated image playback bar (GIF / WebP / APNG / ANI / AVIF / HEICS / JXL) and multi-page TIFF frame stepping with one-click copy current frame
+- Direct in-memory browsing of ZIP / CBZ / RAR (RAR4/5) and `.docx` / `.pptx` / `.xlsx` / `.epub` / `.apk` / `.jar` image containers
+- F6 single/batch rename with live template preview and collision guard, favorites and recent files
 
-**Formats** (Qt6 plugins plus optional libraries)
+**Formats & color** (110 supported extensions)
 
-- Common: PNG / JPEG / BMP / GIF / WebP / TIFF / ICO and more
-- RAW: DNG / NEF / CR2 / ARW / RW2 and more (libraw)
-- Modern: HEIC / AVIF (libheif)
+- Standard & pro: PNG / JPEG / BMP / GIF / WebP / TIFF / ICO / PSD / PSB / SVG / SVGZ / QOI / JXL / Netpbm / XBM / XPM and more
+- HDR & color management: **Ultra HDR JPEG (gain map)**, Radiance `.hdr`, OpenEXR `.exr` (mid-gray auto-exposure + AgX / ACES Fitted / Khronos PBR Neutral / Reinhard curves), display ICC transform (ACM-aware)
+- RAW & modern: 39 camera RAW extensions (`libraw`) with RAW+JPG pairing; HEIC / AVIF (`libheif`)
+- Giant-image pipeline: disk tile pyramid (`tiles/v2`–`v3`), on-demand streaming decode, and 4-tier performance budgets
 
-**Metadata**
+**Optional components** (selected by default in installer, shipped locally under `components\` for offline install)
 
-- EXIF / GPS panel with a hand-written parser (no GPL dependency), one-click jump to a map
-- Histogram
+- **360° Panorama Viewer** (`soleview-pano.exe`) and **Live Photo Viewer** (`soleview-live.exe` with playback and per-frame export)
 
-**File operations**
+**Metadata & file operations**
 
-- Save as (PNG / JPEG / BMP / WebP / TIFF), batch format conversion, printing
+- EXIF / GPS panel with a hand-written parser (no GPL dependency), one-click jump to map, histogram, and Performance tab
+- Save as, batch format conversion, built-in print preview and layout
 
 **Product details**
 
-- Dark and light themes, settings dialog, 9 UI languages (Simplified/Traditional Chinese, English, Japanese, Korean, French, German, Spanish, Russian), portable mode
-- No telemetry, no promotion
+- 13-page categorized Settings dialog (per-page reset to defaults, config export/import), 3 bottom-bar styles (floating / capsule / edge) with drag-reorderable buttons
+- Dark and light themes, 9 UI languages (Simplified/Traditional Chinese, English, Japanese, Korean, French, German, Spanish, Russian), portable mode, no telemetry, no promotion
 
 **Explorer integration** (`shell-ext/`, bare Win32 COM + WIC, no Qt dependency)
 
-- File Explorer thumbnails for files with embedded PSD / PSB previews, plus context-menu commands for browsing, conversion, preview, and image info
+- File Explorer thumbnails (including embedded PSD / PSB previews and SVG) plus context-menu commands for browsing, conversion, preview, and image info across 110 registered extensions
 
 ## Build
 
@@ -114,13 +117,16 @@ cmake --build build
 ## Layout
 
 ```
-src/          application sources (21 modules, ~17.6k lines of C++)
+src/          application sources (94 .cpp + 108 .h, ~88k lines of C++, incl. pano/ and live/)
+shared/       shared config key definitions
 shell-ext/    Explorer shell extension: thumbnail + context menu (COM)
 shell/        earlier shell extension: thumbnail + preview pane (kept for reference)
+tests/        unit and integration test suite (62 test source files)
+third_party/  vendored libraries (psd_sdk, nanosvg, qlementine, zlib-ng, libultrahdr)
 translations/ .ts language files (9 languages)
 resources/    icons and UI artwork, all drawn for this project (see docs/ATTRIBUTION.md)
 config/       portable configuration (config.ini, not tracked)
-docs/         screenshots, asset provenance, design guidelines
+docs/         screenshots, pipeline notes, asset provenance, design guidelines
 website/      official static website source (https://xdst2.github.io/soleview/)
 packaging/    NSIS installer script
 ```
