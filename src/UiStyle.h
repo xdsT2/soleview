@@ -315,6 +315,62 @@ inline QColor categoryColor(int index)
 }
 } // namespace fluent
 
+// —— 设置窗 Apple HIG 语义层（#110，2026-12-15）——
+// 取值唯一真源：定稿原型 docs/design/prototype/soleview-settings-apple-hig-v3.html
+// 的 CSS 变量块（--window / --panel / --accent / --menu-* 等）。只服务设置窗，
+// 主窗口与其它对话框仍走 namespace fluent / 全局 QSS，零回归。
+// 与 fluent 的差别：中性色改成 Apple 的「窗口灰 + 白色卡片」，强调色由青换蓝
+// （浅 #007AFF / 深 #0A84FF），开关开启态同样取强调蓝（单内锁定，不用原型 CSS
+// 里那版绿色 #34C759）。
+namespace apple {
+inline const char *windowBg()   { return pick("#2c2c2e", "#f5f5f7"); }  // 内容区底
+inline const char *sidebarBg()  { return pick("#232325", "#ececee"); }  // 左栏 + 标题栏 + 底栏
+inline const char *panelBg()    { return pick("#3a3a3c", "#ffffff"); }  // 分组卡片
+inline const char *panelSub()   { return pick("#333335", "#f7f7f8"); }  // 卡片内次级面
+inline const char *text()       { return pick("#f5f5f7", "#1d1d1f"); }
+inline const char *body()       { return pick("#e5e5ea", "#3a3a3c"); }
+inline const char *muted()      { return pick("#98989e", "#86868b"); }
+inline const char *dim()        { return pick("#6d6d72", "#aeaeb2"); }
+// 极淡描边 / 强描边：Apple 用半透明黑（浅）/ 半透明白（深），不是实色灰。
+inline const char *line()       { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.09)"); }
+inline const char *lineStrong() { return pick("rgba(255,255,255,0.16)", "rgba(0,0,0,0.16)"); }
+inline const char *fieldBg()    { return pick("rgba(255,255,255,0.08)", "rgba(0,0,0,0.055)"); }
+inline const char *hoverBg()    { return pick("rgba(255,255,255,0.08)", "rgba(0,0,0,0.05)"); }
+inline const char *pressedBg()  { return pick("rgba(255,255,255,0.13)", "rgba(0,0,0,0.09)"); }
+inline const char *accent()     { return pick("#0a84ff", "#007aff"); }
+inline const char *accentOn()   { return "#ffffff"; }
+// 侧栏选中胶囊：柔和蓝底（不是整行实心蓝），图标再用 accent 提亮。
+inline const char *navCapsule() { return pick("rgba(10,132,255,0.22)", "rgba(0,122,255,0.14)"); }
+inline const char *switchOn()   { return pick("#0a84ff", "#007aff"); }
+inline const char *switchOff()  { return pick("rgba(255,255,255,0.16)", "rgba(0,0,0,0.16)"); }
+inline const char *knob()       { return "#ffffff"; }
+inline const char *danger()     { return pick("#ff453a", "#ff3b30"); }
+inline const char *ok()         { return pick("#30d158", "#248a3d"); }
+inline const char *warn()       { return pick("#ff9f0a", "#b25000"); }
+inline const char *link()       { return pick("#0a84ff", "#0066cc"); }
+// 下拉弹层：毛玻璃底（半透明 + 描边 + 大阴影）。100% 不透明时也好看，所以
+// 没有真实模糊能力时折回 --menu-solid 的近似值。
+inline const char *menuBg()     { return pick("rgba(44,44,46,0.90)", "rgba(251,251,253,0.88)"); }
+inline const char *menuSolid()  { return pick("#2c2c2e", "#fbfbfd"); }
+inline const char *menuBorder() { return pick("rgba(255,255,255,0.12)", "rgba(0,0,0,0.10)"); }
+inline const char *keycap()     { return pick("#48484a", "#ffffff"); }
+inline const char *track()      { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.07)"); }
+inline const char *disabled()   { return pick("#6d6d72", "#aeaeb2"); }
+
+inline QColor accentColor()    { return color(accent()); }
+inline QColor textColor()      { return color(text()); }
+inline QColor mutedColor()     { return color(muted()); }
+// 半透明令牌不能走 color()（QColor 的字符串构造不认 CSS rgba()，会得到无效色
+// 而被画成黑色），QColor 形态一律在这里显式给 alpha。
+inline QColor navCapsuleColor(){ return isLight() ? QColor(0, 122, 255, 36)
+                                                  : QColor(10, 132, 255, 56); }
+inline QColor panelBgColor()   { return color(panelBg()); }
+inline QColor switchOnColor()  { return color(switchOn()); }
+inline QColor switchOffColor() { return isLight() ? QColor(0, 0, 0, 41)
+                                                 : QColor(255, 255, 255, 41); }
+inline QColor knobColor()      { return color(knob()); }
+} // namespace apple
+
 // —— 图片信息 HUD 材质（Tab-HUD 设计定稿 2026-11-13）——
 // HUD 是固定深色材质，不随主题翻转；颜色只在这里登记，绘制在 MetadataPanel。
 // 底 #212121@91%（磨砂开=背板采样真实模糊），无模糊路径回退 #242424 实底；

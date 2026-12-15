@@ -37,20 +37,30 @@ public:
             ? (opt.state & QStyle::State_Selected) != 0 : idx == hoverIndex);
         const bool isCurrent = idx.row() == currentRow;
         const QString reason = idx.data(Qt::UserRole + 1).toString();
+        // #110 只换设置窗这一套（顶层窗口带 appleHig 标记）：图片转换等其它
+        // 对话框的同一个控件保持原有中性悬停，避免半套换肤。
+        const auto *combo = qobject_cast<const QComboBox *>(parent());
+        const bool apple = combo && combo->window()
+                           && combo->window()->property("appleHig").toBool();
+        const QColor hotText = apple ? QColor(Qt::white) : UiStyle::fluent::textColor();
 
         QRect r = opt.rect.adjusted(2, 1, -2, -1);
         if (hot) {
+            // #110：悬停/键盘命中项是 Apple Blue 蓝底白字圆角条（10px 弹层内 7px 条）。
             p->setPen(Qt::NoPen);
-            p->setBrush(UiStyle::feedback::hover());
-            p->drawRoundedRect(r, 6, 6);
+            p->setBrush(apple ? UiStyle::apple::accentColor()
+                              : UiStyle::feedback::hover());
+            p->drawRoundedRect(r, apple ? 7 : 6, apple ? 7 : 6);
         }
         if (!enabled)
             p->setOpacity(0.45);
 
         // 勾：当前值左侧 18px 区域，用两条线段画，不依赖位图。
         if (isCurrent) {
-            QPen pen(UiStyle::fluent::textColor(), 1.6, Qt::SolidLine,
-                     Qt::RoundCap, Qt::RoundJoin);
+            QPen pen(hot ? hotText
+                         : (apple ? UiStyle::apple::textColor()
+                                  : UiStyle::fluent::textColor()),
+                     1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
             p->setPen(pen);
             const qreal cx = r.left() + 12;
             const qreal cy = r.top() + (reason.isEmpty() ? r.height() / 2.0
@@ -63,8 +73,11 @@ public:
         f.setPixelSize(14);
         f.setWeight(QFont::Normal);
         p->setFont(f);
-        p->setPen(enabled ? UiStyle::fluent::textColor()
-                          : UiStyle::fluent::descColor());
+        p->setPen(hot ? hotText
+                      : (enabled ? (apple ? UiStyle::apple::textColor()
+                                          : UiStyle::fluent::textColor())
+                                 : (apple ? UiStyle::apple::mutedColor()
+                                          : UiStyle::fluent::descColor())));
         const QRect textRect = reason.isEmpty()
             ? r.adjusted(24, 0, -10, 0)
             : QRect(r.left() + 24, r.top() + 3, r.width() - 34, 20);
@@ -77,7 +90,7 @@ public:
             QFont rf = opt.font;
             rf.setPixelSize(12);
             p->setFont(rf);
-            p->setPen(UiStyle::fluent::descColor());
+            p->setPen(UiStyle::apple::mutedColor());
             const QRect rr(r.left() + 24, r.top() + 23, r.width() - 34, 18);
             p->drawText(rr, Qt::AlignLeft | Qt::AlignVCenter,
                         p->fontMetrics().elidedText(reason, Qt::ElideRight, rr.width()));
@@ -113,6 +126,9 @@ public:
         });
         setCursor(Qt::PointingHandCursor);
         setProperty("fluent", QStringLiteral("v2"));
+        // #110 毛玻璃弹层：顶层弹窗必须自身透明，10px 圆角才不会被方形窗口底吃掉。
+        view()->window()->setAttribute(Qt::WA_TranslucentBackground, true);
+        view()->setFrameShape(QFrame::NoFrame);
     }
 
     // 弹出前按最长值 + 原因算宽度：最小与按钮同宽，最大 290，屏幕边缘交给 Qt。
@@ -175,7 +191,7 @@ protected:
         p.drawComplexControl(QStyle::CC_ComboBox, option);
         p.drawControl(QStyle::CE_ComboBoxLabel, option);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(UiStyle::fluent::descColor(), 1.5, Qt::SolidLine,
+        p.setPen(QPen(UiStyle::apple::mutedColor(), 1.5, Qt::SolidLine,
                       Qt::RoundCap, Qt::RoundJoin));
         const qreal cx = width() - 15;
         const qreal cy = height() / 2.0;

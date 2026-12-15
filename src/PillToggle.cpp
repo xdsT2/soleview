@@ -60,38 +60,40 @@ QColor mixColor(const QColor &from, const QColor &to, qreal t)
                   qRound(from.alpha() + (to.alpha() - from.alpha()) * k));
 }
 
-// 轨道填色（对应上游 switchGrooveColor）：开=绿、关=中性灰，悬停/按下只做加减
-// 明度，禁用向卡片底混色但保留色相与对比，保证「禁用 + 开」仍读得出是开。
+// 轨道填色（对应上游 switchGrooveColor）：开=主题强调蓝（#110 Apple HIG 定稿）、
+// 关=中性灰，悬停/按下只做加减明度，禁用向卡片底混色但保留色相与对比，
+// 保证「禁用 + 开」仍读得出是开。
 QColor grooveColor(bool on, bool hover, bool pressed, bool disabled)
 {
-    const QColor base = on ? UiStyle::fluent::switchOnColor()
-                           : UiStyle::fluent::switchOffColor();
+    const QColor base = on ? UiStyle::apple::switchOnColor()
+                           : UiStyle::apple::switchOffColor();
     if (disabled)
-        return mixColor(base, UiStyle::fluent::cardBgColor(), on ? 0.42 : 0.52);
+        return mixColor(base, UiStyle::apple::panelBgColor(), on ? 0.42 : 0.52);
     if (pressed)
         return mixColor(base, QColor(0, 0, 0), on ? 0.14 : 0.10);
     if (hover)
         return on ? mixColor(base, QColor(255, 255, 255), 0.12)
-                  : mixColor(base, UiStyle::fluent::textColor(), 0.14);
+                  : mixColor(base, UiStyle::apple::textColor(), 0.14);
     return base;
 }
 
-// 轨道描边（对应上游 switchGrooveBorderColor）。开启态在浅色主题沿用
-// #218941 内描边，其余按轨道色压暗 1 档，深浅两套都保证轨道边界清晰。
+// 轨道描边（对应上游 switchGrooveBorderColor）。开启态按强调蓝压暗一档做内描边，
+// 其余按轨道色压暗，深浅两套都保证轨道边界清晰。
 QColor grooveBorderColor(bool on, bool disabled)
 {
     if (disabled) {
-        const QColor offBase = UiStyle::fluent::switchOffColor();
-        const QColor onBase = UiStyle::fluent::switchOnColor();
-        return on ? mixColor(onBase, UiStyle::fluent::cardBgColor(), 0.42)
-                  : mixColor(offBase, UiStyle::fluent::cardBgColor(), 0.52);
+        const QColor offBase = UiStyle::apple::switchOffColor();
+        const QColor onBase = UiStyle::apple::switchOnColor();
+        return on ? mixColor(onBase, UiStyle::apple::panelBgColor(), 0.42)
+                  : mixColor(offBase, UiStyle::apple::panelBgColor(), 0.52);
     }
     if (on) {
-        return UiStyle::isLight() ? UiStyle::fluent::switchEdgeColor()
-                                  : mixColor(UiStyle::fluent::switchOnColor(),
+        return UiStyle::isLight() ? mixColor(UiStyle::apple::switchOnColor(),
+                                             QColor(0, 0, 0), 0.20)
+                                  : mixColor(UiStyle::apple::switchOnColor(),
                                              QColor(0, 0, 0), 0.18);
     }
-    return mixColor(UiStyle::fluent::switchOffColor(), QColor(0, 0, 0),
+    return mixColor(UiStyle::apple::switchOffColor(), QColor(0, 0, 0),
                     UiStyle::isLight() ? 0.18 : 0.10);
 }
 
@@ -99,9 +101,9 @@ QColor grooveBorderColor(bool on, bool disabled)
 // 禁用向卡片底混色但保持正圆与位置。
 QColor handleColor(bool on, bool hover, bool pressed, bool disabled)
 {
-    const QColor knob = UiStyle::fluent::knobColor();
+    const QColor knob = UiStyle::apple::knobColor();
     if (disabled)
-        return mixColor(knob, UiStyle::fluent::cardBgColor(), 0.35);
+        return mixColor(knob, UiStyle::apple::panelBgColor(), 0.35);
     const QColor groove = grooveColor(on, false, false, false);
     if (pressed)
         return mixColor(knob, groove, 0.12);

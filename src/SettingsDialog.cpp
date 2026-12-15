@@ -256,12 +256,12 @@ constexpr int kGenGroupGap = 12;
 constexpr int kGenRowH = 47;
 constexpr int kGenRowPadX = 14;
 constexpr int kGenTextGap = 16;
-constexpr int kGenNavRowH = 36;
+constexpr int kGenNavRowH = 32;
 constexpr int kGenCtrlH = 30;
-constexpr int kGenNavSpacing = 4;
+constexpr int kGenNavSpacing = 3;
 // 紧凑档（窗口宽 < 1000 时启用）
 constexpr int kGenCompactNavW = 180;
-constexpr int kGenCompactNavRowH = 34;
+constexpr int kGenCompactNavRowH = 30;
 constexpr int kGenCompactNavSpacing = 2;
 constexpr int kGenCompactTitleH = 40;
 constexpr int kGenCompactFooterH = 43;
@@ -271,6 +271,9 @@ constexpr int kGenCompactFirstGap = 8;
 constexpr int kGenCompactPaneTop = 12;
 constexpr int kGenCompactHeadGap = 4;
 constexpr int kGenCompactThreshold = 920;   // 小于默认宽度才进紧凑档
+// 侧栏 5 组之间的留白（#110 定稿：只用留白区隔，不画分隔线、不写组标题）
+constexpr int kGenNavGroupGap = 9;
+constexpr int kGenCompactNavGroupGap = 6;
 
 // ---------------------------------------------------------------------------
 // QSettings 便捷读写（统一 config/ 前缀）
@@ -362,42 +365,47 @@ QString withColorTokens(QString qss)
         { "@DisabledText@",    []{ return UiStyle::pick("#6f747a", "#a0a0a0"); } },
         { "@PureWhite@",       []{ return UiStyle::pick("#ffffff", "#101113"); } },
         { "@DangerBg@",        []{ return UiStyle::pick("rgba(196,43,28,0.20)", "rgba(196,43,28,0.12)"); } },
-        { "@SetGroupBg@",      []{ return UiStyle::setGroupBg(); } },
-        { "@SetGroupLine@",    []{ return UiStyle::setGroupLine(); } },
-        { "@RowHover@",        []{ return UiStyle::setRowHover(); } },
+        { "@SetGroupBg@",      []{ return UiStyle::apple::panelBg(); } },
+        { "@SetGroupLine@",    []{ return UiStyle::apple::line(); } },
+        { "@RowHover@",        []{ return UiStyle::apple::hoverBg(); } },
         { "@RowTag@",          []{ return UiStyle::setRowTag(); } },
-        // 「一般」v2 母版定稿的语义角色，全部映射到 UiStyle::fluent 令牌，
-        // 设置页内部不另存色值。旧版蓝灰色值已全部作废。
-        { "@GenTitleBg@",      []{ return UiStyle::fluent::titleBarBg(); } },
-        { "@GenNavBg@",        []{ return UiStyle::fluent::navBg(); } },
-        { "@OutlineBg@",       []{ return UiStyle::fluent::outlineBg(); } },
-        { "@OutlineHeader@",   []{ return UiStyle::fluent::outlineAlt(); } },
-        { "@OutlineDisabled@", []{ return UiStyle::fluent::outlineDisabled(); } },
-        { "@GenContentBg@",    []{ return UiStyle::fluent::contentBg(); } },
-        { "@GenCardBg@",       []{ return UiStyle::fluent::cardBg(); } },
-        { "@GenCardLine@",     []{ return UiStyle::fluent::cardLine(); } },
-        { "@GenRowLine@",      []{ return UiStyle::fluent::rowLine(); } },
-        { "@GenFrameLine@",    []{ return UiStyle::fluent::frameLine(); } },
-        { "@GenFooterLine@",   []{ return UiStyle::fluent::footerLine(); } },
-        { "@GenText@",         []{ return UiStyle::fluent::text(); } },
-        { "@GenDesc@",         []{ return UiStyle::fluent::desc(); } },
-        { "@GenLink@",         []{ return UiStyle::fluent::link(); } },
-        { "@GenAccent@",       []{ return UiStyle::fluent::focus(); } },
-        { "@GenOnAccent@",     []{ return UiStyle::fluent::navSelText(); } },
-        { "@GenNavSel@",       []{ return UiStyle::fluent::navSelected(); } },
-        { "@ComboPressed@",    []{ return UiStyle::feedback::pressHex(); } },
-        { "@GenHover@",        []{ return UiStyle::feedback::hoverHex(); } },
-        { "@fbHover@",         []{ return UiStyle::feedback::hoverHex(); } },
-        { "@fbPress@",         []{ return UiStyle::feedback::pressHex(); } },
-        { "@GenCtrlBg@",       []{ return UiStyle::fluent::controlBg(); } },
-        { "@GenCtrlLine@",     []{ return UiStyle::fluent::controlLine(); } },
-        { "@GenDisabled@",     []{ return UiStyle::fluent::disabled(); } },
-        { "@GenStatusOk@",     []{ return UiStyle::fluent::statusOk(); } },
-        { "@GenStatusWarn@",   []{ return UiStyle::fluent::statusWarn(); } },
-        { "@GenError@",        []{ return UiStyle::fluent::error(); } },
-        { "@GenDangerBg@",     []{ return UiStyle::fluent::dangerBg(); } },
-        { "@GenDangerLine@",   []{ return UiStyle::fluent::dangerLine(); } },
-        { "@GenDangerIconText@", []{ return UiStyle::fluent::dangerIconText(); } },
+        // #110 Apple HIG：设置页语义角色整体换到 UiStyle::apple（只影响设置窗，
+        // 其它对话框仍走 UiStyle::resolveQss 的 fluent 取值）。
+        { "@GenTitleBg@",      []{ return UiStyle::apple::sidebarBg(); } },
+        { "@GenNavBg@",        []{ return UiStyle::apple::sidebarBg(); } },
+        { "@OutlineBg@",       []{ return UiStyle::apple::panelBg(); } },
+        { "@OutlineHeader@",   []{ return UiStyle::apple::panelSub(); } },
+        { "@OutlineDisabled@", []{ return UiStyle::apple::dim(); } },
+        { "@GenContentBg@",    []{ return UiStyle::apple::windowBg(); } },
+        { "@GenCardBg@",       []{ return UiStyle::apple::panelBg(); } },
+        { "@GenCardLine@",     []{ return UiStyle::apple::line(); } },
+        { "@GenRowLine@",      []{ return UiStyle::apple::line(); } },
+        { "@GenFrameLine@",    []{ return UiStyle::apple::lineStrong(); } },
+        { "@GenFooterLine@",   []{ return UiStyle::apple::line(); } },
+        { "@GenText@",         []{ return UiStyle::apple::text(); } },
+        { "@GenDesc@",         []{ return UiStyle::apple::muted(); } },
+        { "@GenLink@",         []{ return UiStyle::apple::link(); } },
+        { "@GenAccent@",       []{ return UiStyle::apple::accent(); } },
+        { "@GenOnAccent@",     []{ return UiStyle::apple::accentOn(); } },
+        { "@GenNavSel@",       []{ return UiStyle::apple::accent(); } },
+        { "@GenNavCapsule@",   []{ return UiStyle::apple::navCapsule(); } },
+        { "@ComboPressed@",    []{ return UiStyle::apple::pressedBg(); } },
+        { "@GenHover@",        []{ return UiStyle::apple::hoverBg(); } },
+        { "@fbHover@",         []{ return UiStyle::apple::hoverBg(); } },
+        { "@fbPress@",         []{ return UiStyle::apple::pressedBg(); } },
+        { "@GenCtrlBg@",       []{ return UiStyle::apple::fieldBg(); } },
+        { "@GenCtrlLine@",     []{ return UiStyle::apple::line(); } },
+        { "@GenDisabled@",     []{ return UiStyle::apple::disabled(); } },
+        { "@GenStatusOk@",     []{ return UiStyle::apple::ok(); } },
+        { "@GenStatusWarn@",   []{ return UiStyle::apple::warn(); } },
+        { "@GenError@",        []{ return UiStyle::apple::danger(); } },
+        { "@GenDangerBg@",     []{ return UiStyle::pick("#4a2422", "#fdecec"); } },
+        { "@GenDangerLine@",   []{ return UiStyle::pick("#6b3230", "#f3c9c7"); } },
+        { "@GenDangerIconText@", []{ return UiStyle::pick("#1a1b1d", "#ffffff"); } },
+        { "@GenMenuBg@",       []{ return UiStyle::apple::menuBg(); } },
+        { "@GenMenuBorder@",   []{ return UiStyle::apple::menuBorder(); } },
+        { "@GenKeycap@",       []{ return UiStyle::apple::keycap(); } },
+        { "@GenTrack@",        []{ return UiStyle::apple::track(); } },
     };
     for (const auto &t : tokens)
         qss.replace(QLatin1String(t.key), QLatin1String(t.fn()));
@@ -543,20 +551,27 @@ QWidget#contentPane { background: @GenContentBg@; }
 QWidget#dlgFooter { background: @GenTitleBg@; border-top: 1px solid @GenFooterLine@; }
 QLabel#footerNote { color: @GenDesc@; font-size: 11px; }
 QLabel#navCaption { color: @GenDesc@; font-size: 11px; }
+/* 高度：QSS 的 min/max-height 算的是内容盒，外面还有 1px 上下边框，所以这里写
+   28 才等于 kGenCtrlH=30 的总高（写 30 会变 32）。也不能只靠 setFixedHeight：
+   样式每次重装都会按 QSS 重新定高，裸固定值会被顶掉。 */
 QLineEdit#navSearch { background: @GenCtrlBg@; color: @GenText@;
-    border: 1px solid @GenCtrlLine@; border-radius: 7px;
-    min-height: 30px; max-height: 30px; padding: 0 10px; font-size: 11px; }
+    border: 1px solid transparent; border-radius: 8px;
+    min-height: 28px; max-height: 28px; padding: 0 10px; font-size: 11px; }
 QLineEdit#navSearch[kbFocus="true"]:focus { border: 2px solid @GenAccent@; padding: 0 9px; }
 QFrame#hLine { background: @GenCardLine@; }
 QPushButton#closeBtn { color: @GenDesc@; }
 QPushButton#closeBtn:hover { background: @GenHover@; color: @GenText@; }
 
-/* 11 项导航：整行选中 #1688F8（圆角 8），彩色图标底板见自绘 */
+/* 13 项导航：定稿「苹果极简线标」——单色细线图标 + 柔和圆角胶囊选中态，
+   选中项图标高亮为主题蓝，不画彩色方块底板、不画 Win11 左侧竖条。 */
+/* 行高由 setFixedHeight(kGenNavRowH / kGenCompactNavRowH) 独占：这里不能再写
+   min-height，否则主题重装样式（refreshDialogStyle）时 QSS 的最小高会在
+   1px 边框之外再撑 2px，导航行 36→38、整套左栏跟着变高（浅/深色切换可见）。 */
 QPushButton#navItem { background: transparent; border: 1px solid transparent;
-    border-radius: 8px; color: @GenText@; font-size: 13px; text-align: left;
-    padding: 0 10px; min-height: 36px; }
+    border-radius: 7px; color: @GenText@; font-size: 13px; text-align: left;
+    padding: 0 10px; min-height: 0; }
 QPushButton#navItem:hover { background: @GenHover@; }
-QPushButton#navItem:checked { background: @GenNavSel@; color: @GenOnAccent@;
+QPushButton#navItem:checked { background: @GenNavCapsule@; color: @GenText@;
     font-weight: 600; }
 QPushButton#navItem[kbFocus="true"]:focus { border: 2px solid @GenAccent@; padding: 0 9px; }
 QPushButton#navItem:disabled { color: @GenDisabled@; }
@@ -592,6 +607,16 @@ QScrollArea#appMenuScroll QScrollBar::handle:vertical {
     background: @OutlineDisabled@; border-radius: 2px; margin: 0 3px;
 }
 QScrollArea#appMenuScroll QScrollBar::handle:vertical:disabled { background: transparent; }
+/* 稳定滚动条占位：#110 起每页滚动条常驻（见 addPage），内容不满一屏时把
+   handle 画成全透明，只保留占位宽度，不出现一条灰条压着右边缘。 */
+QScrollArea QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollArea QScrollBar::handle:vertical { background: @GenFrameLine@; border-radius: 3px;
+    min-height: 28px; }
+QScrollArea QScrollBar::handle:vertical:disabled { background: transparent; }
+QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical {
+    height: 0; }
+QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical {
+    background: transparent; }
 QLabel#appMenuName, QLabel#appMenuBranchName { color: @GenText@; font-size: 13px; }
 QLabel#appMenuBranchName { font-weight: 600; }
 QLabel#appMenuDescription, QLabel#appMenuMatch { color: @GenDesc@; font-size: 11px; }
@@ -603,24 +628,27 @@ QLabel#pageTitle { font-size: 23px; font-weight: 600; color: @GenText@; }
 QLabel#pageDesc { font-size: 11px; color: @GenDesc@; }
 
 /* 底栏全部中性：恢复默认 / 取消为文字钮，保存设置为中性描边钮 */
+/* 按钮高度同样按内容盒写：+1px 上下边框 = kGenCtrlH 30 的总高。焦点态描边加粗
+   到 2px，内容盒同步减到 26，保证聚焦前后总高不变。 */
 QPushButton#btnSubtle, QPushButton#genNeutral {
     background: transparent; color: @GenText@; border: 1px solid transparent;
-    border-radius: 7px; min-height: 30px; padding: 0 12px; font-size: 13px; }
+    border-radius: 7px; min-height: 28px; max-height: 28px; padding: 0 12px; font-size: 13px; }
 QPushButton#btnSubtle:hover, QPushButton#genNeutral:hover { background: @GenHover@; }
 QPushButton#btnPrimary { background: @GenCtrlBg@; color: @GenText@;
-    border: 1px solid @GenCtrlLine@; border-radius: 7px; min-height: 30px;
+    border: 1px solid @GenCtrlLine@; border-radius: 7px; min-height: 28px; max-height: 28px;
     padding: 0 12px; font-size: 13px; font-weight: 600; }
 QPushButton#btnPrimary:hover { background: @fbHover@; }
 QPushButton#btnPrimary[kbFocus="true"]:focus, QPushButton#btnSubtle[kbFocus="true"]:focus,
-QPushButton#genNeutral[kbFocus="true"]:focus { border: 2px solid @GenAccent@; padding: 0 9px; }
+QPushButton#genNeutral[kbFocus="true"]:focus { border: 2px solid @GenAccent@; padding: 0 9px;
+    min-height: 26px; max-height: 26px; }
 
-/* —— 一般页：中性灰卡片，靠底色 / 间距 / 轻阴影分层，不再套装饰外圈 —— */
+/* —— 一般页：Apple 分组内缩卡片（10px 圆角 + 极淡 1px 描边），靠底色 / 间距分层 —— */
 QFrame#setGroup[fluent="v2"] { background: @GenCardBg@;
-    border: 0; border-radius: 11px; }
+    border: 1px solid @GenCardLine@; border-radius: 10px; }
 /* genEdge="none" 路径：与基类规则一致的无外圈卡片；组内多行仍用
    @GenRowLine@ 的淡分隔线，单行组（首尾翻页）只剩圆角底色。 */
 QFrame#setGroup[fluent="v2"][genEdge="none"] { background: @GenCardBg@;
-    border: 0; border-radius: 11px; }
+    border: 1px solid @GenCardLine@; border-radius: 10px; }
 QFrame#rowLine[fluent="v2"] { background: @GenRowLine@;
     margin-left: 14px; margin-right: 14px; }
 QWidget#settingRow[fluent="v2"] { background: transparent; }
@@ -637,17 +665,18 @@ QLabel#setNote[fluent="v2"] { font-size: 11px; color: @GenDesc@; }
 
 QPushButton[fluent="v2"] { background: @GenCtrlBg@; color: @GenText@;
     border: 1px solid @GenCtrlLine@; border-radius: 7px;
-    min-height: 30px; max-height: 30px; padding: 0 12px; font-size: 13px; }
+    min-height: 28px; max-height: 28px; padding: 0 12px; font-size: 13px; }
 QPushButton[fluent="v2"]:hover { background: @fbHover@; }
 QPushButton[fluent="v2"]:pressed { background: @fbPress@; }
 QPushButton[fluent="v2"][kbFocus="true"]:focus { border: 2px solid @GenAccent@;
-    padding: 0 9px; }
+    padding: 0 9px; min-height: 26px; max-height: 26px; }
 QPushButton[fluent="v2"]:disabled { color: @GenDisabled@;
     border-color: @GenCtrlLine@; background: @GenCtrlBg@; }
 
+/* 高度同样按内容盒写：+1px 上下边框 = kComboH 30 的总高（写 30 会变 32）。 */
 QComboBox[fluent="v2"] { background: @GenCtrlBg@; color: @GenText@;
     border: 1px solid @GenCtrlLine@; border-radius: 7px;
-    min-height: 30px; max-height: 30px; font-size: 13px;
+    min-height: 28px; max-height: 28px; font-size: 13px;
     padding: 0 26px 0 9px; }
 QComboBox[fluent="v2"]:focus { border-color: @GenCtrlLine@; }
 QComboBox[fluent="v2"]:hover { background: @fbHover@; border-color: @GenDesc@; }
@@ -661,9 +690,11 @@ QComboBox[fluent="v2"]::drop-down { border: 0; width: 26px; }
 QComboBox[fluent="v2"]::down-arrow { image: none; width: 0; height: 0; }
 QComboBox[fluent="v2"]:disabled { color: @GenDisabled@;
     border-color: @GenCtrlLine@; background: @GenCtrlBg@; }
-QComboBox[fluent="v2"] QAbstractItemView { background: @GenCardBg@;
-    color: @GenText@; border: 0; border-radius: 8px;
-    padding: 4px; outline: 0; selection-background-color: @GenNavSel@;
+/* 下拉弹层：macOS 毛玻璃 Pop-Up——10px 圆角 + 半透明磨砂底 + 极淡描边；
+   当前选中项左侧对勾与悬停蓝底白字条由 PopupChoiceDelegate 自绘。 */
+QComboBox[fluent="v2"] QAbstractItemView { background: @GenMenuBg@;
+    color: @GenText@; border: 1px solid @GenMenuBorder@; border-radius: 10px;
+    padding: 5px; outline: 0; selection-background-color: @GenNavSel@;
     selection-color: @GenOnAccent@; }
 QComboBox[fluent="v2"] QAbstractItemView::item { min-height: 26px;
     padding: 0 8px; }
@@ -680,7 +711,7 @@ QCheckBox::indicator:checked { background: @GenAccent@; border-color: @GenAccent
     image: url(:/ui/check-light.png); }
 QCheckBox::indicator:disabled { border-color: @GenDisabled@; background: @GenCtrlBg@; }
 QFrame#keyTable { background: @GenCardBg@; border: 1px solid @GenCardLine@;
-    border-radius: 11px; }
+    border-radius: 10px; }
 /* 表头与行同底色，只靠下分隔线与 600 字重区分；分组头压到内容色，形成
    「表头 → 组 → 行」三级层次（设计图 04/07 实测 #303133 / #252628 / #303133）。 */
 QWidget#keyHead { background: @GenCardBg@; border-bottom: 1px solid @GenRowLine@; }
@@ -792,6 +823,9 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     setMinimumSize(kDlgMinW, kDlgMinH);
     setFont(UiStyle::font(12));
     setStyleSheet(UiStyle::dialogQss() + extraQss());
+    // #110 标记：设置窗是唯一走 Apple HIG 语义层（UiStyle::apple）的窗口，
+    // 共用控件（如 PopupComboBox 的弹层绘制）按这枚属性决定用苹果配色还是原样式。
+    setProperty("appleHig", true);
 
     // Qt's Windows geometry check consults height-for-width even with SetNoConstraint.
     // Scrollable pages can fit in the configured minimum without growing the window.
@@ -1136,6 +1170,9 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // 稳定滚动条占位：竖向滚动条常驻（不需要时 handle 透明），长页与短页切换
+    // 时内容列可用宽度一致，等效 CSS scrollbar-gutter: stable，不产生横向跳动。
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
 
     auto *page = new QWidget;
     // 所有页面共用 v2 外壳：卡片 / 行 / 字号 / 控件列都由这枚标记命中。
@@ -1153,6 +1190,15 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     m_pageBuilt.append(false);
     m_pageKeys.append(QStringList());
 
+    // 侧栏 5 组：组首之前插一枚可隐藏的留白（基础 / 外观 / 图像与性能 / 交互 /
+    // 系统与关于），不画分隔线也不写组标题，靠留白区隔（#110 定稿）。
+    if (index == 2 || index == 5 || index == 7 || index == 10) {
+        auto *gap = new QWidget(m_navLayout->parentWidget());
+        gap->setObjectName(QStringLiteral("navGroupGap"));
+        gap->setFixedHeight(kGenNavGroupGap);
+        m_navLayout->addWidget(gap);
+        m_navGroupGaps.insert(index, gap);
+    }
     auto *btn = new NavItemButton(title, navGlyphFor(index), m_navLayout->parentWidget(),
                                   false, index);
     btn->setObjectName(QStringLiteral("navItem"));
@@ -1350,6 +1396,9 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
     m_navLayout->setSpacing(shortNav ? kGenCompactNavSpacing : kGenNavSpacing);
     for (QAbstractButton *button : m_tabs) {
         button->setFixedHeight(navRowH);
+    }
+    for (QWidget *gap : m_navGroupGaps) {
+        gap->setFixedHeight(shortNav ? kGenCompactNavGroupGap : kGenNavGroupGap);
     }
     const int padX = m_compact ? kGenCompactPadX : kGenColumnPadX;
     int colW = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
@@ -2378,6 +2427,9 @@ void SettingsDialog::refreshDialogStyle()
     // 设置页构造时把 dialogQss() 编译进了局部表；主题切换后必须按新令牌重装，
     // 否则设置页（用户正在看的这一面）会停在旧主题。
     setStyleSheet(UiStyle::dialogQss() + extraQss());
+    // 重装样式会把子控件重新抛光一遍，控件的最小尺寸回到 QSS 口径；这里立刻按
+    // 当前档位再压一次固定尺寸，避免左栏导航行高在换肤后多出 2px。
+    updateContentColumnWidth();
     if (m_refreshAppMenuStyle) {
         m_refreshAppMenuStyle();
     }
@@ -5638,6 +5690,19 @@ void SettingsDialog::filterNavigation(const QString &text)
     }
     if (m_searchEmpty)
         m_searchEmpty->setVisible(!term.isEmpty() && !any);
+    // 5 组留白跟着组一起隐藏：整组都被过滤掉时不再留一段空白。
+    static const struct { int first; int last; } kGroups[] = {
+        { 0, 1 }, { 2, 4 }, { 5, 6 }, { 7, 9 }, { 10, 12 }
+    };
+    for (const auto &g : kGroups) {
+        const auto it = m_navGroupGaps.find(g.first);
+        if (it == m_navGroupGaps.end())
+            continue;
+        bool groupVisible = false;
+        for (int i = g.first; i <= g.last && i < m_tabs.size(); ++i)
+            groupVisible = groupVisible || !m_tabs.at(i)->isHidden();
+        it.value()->setVisible(groupVisible);
+    }
     // 当前页被过滤掉时跳到第一个命中页，避免右侧停在「无匹配」的旧页。
     if (!term.isEmpty() && any) {
         const int cur = m_stack ? m_stack->currentIndex() : 0;

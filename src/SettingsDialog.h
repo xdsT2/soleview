@@ -585,6 +585,9 @@ private:
 
     QList<QWidget *> m_pages;              // 各页内容 widget（QScrollArea 的 widget）
     QList<QAbstractButton *> m_tabs;       // 左侧 navItem
+    // #110 侧栏 5 组（基础 / 外观 / 图像与性能 / 交互 / 系统与关于）：组间用一枚
+    // 可隐藏的留白控件区隔。key = 该组的首个页下标，过滤搜索时整组隐藏连同留白一起隐藏。
+    QHash<int, QWidget *> m_navGroupGaps;
     QStringList m_pageTitles;
     QStringList m_pageDescs;
     // 延后构建状态：与 m_pages 同下标。只建了壳、未建内容的页为 false。

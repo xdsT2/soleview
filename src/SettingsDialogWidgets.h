@@ -1046,41 +1046,29 @@ protected:
         // 整行选中 / 悬停底色由 QSS 的 #navItem:checked / :hover 绘制。
         p.drawControl(QStyle::CE_PushButton, opt);
 
-        // 定稿：20×20 实色圆角底板（半径 5）+ 16×16 网格白色线性图形。
-        // 主题切换保留类别色，选中只用整行底色与 600 字重表达。
-        const int plateSize = 22;   // v2：底板 22×22、圆角 6
-        const int pad = 10;
-        const QRect plate(pad, (height() - plateSize) / 2, plateSize, plateSize);
-        QColor plateColor = m_muted ? UiStyle::color(UiStyle::fluent::neutralIcon())
-                                    : UiStyle::fluent::categoryColor(m_category);
-        if (!isEnabled())
-            plateColor.setAlpha(140);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(Qt::NoPen);
-        p.setBrush(plateColor);
-        p.drawRoundedRect(plate, 6, 6);
-
+        // #110 定稿「苹果极简线标」：不画彩色方块底板，只画单色细线图标；
+        // 选中项图标提亮为主题蓝，未选中用次要文字色，禁用再压一档。
         const int glyphSize = 16;
-        // 设置导航：选中项 Filled，其余 Regular（2026-11-19 定稿状态规则）。
-        paintNavGlyph(p, m_glyph,
-                      QRect(plate.x() + (plateSize - glyphSize) / 2,
-                            plate.y() + (plateSize - glyphSize) / 2,
-                            glyphSize, glyphSize),
-                      QColor(255, 255, 255),
-                      isChecked() ? AppIcon::Style::Filled : AppIcon::Style::Regular);
+        const int pad = 11;
+        const QRect glyphBox(pad, (height() - glyphSize) / 2, glyphSize, glyphSize);
+        QColor glyphColor = UiStyle::apple::mutedColor();
+        if (!isEnabled())
+            glyphColor = UiStyle::color(UiStyle::apple::disabled());
+        else if (isChecked())
+            glyphColor = UiStyle::apple::accentColor();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        paintNavGlyph(p, m_glyph, glyphBox, glyphColor, AppIcon::Style::Regular);
 
         QFont f = font();
         if (isChecked())
             f.setWeight(QFont::DemiBold);
         p.setFont(f);
-        QColor labelColor = UiStyle::fluent::textColor();
+        QColor labelColor = UiStyle::apple::textColor();
         if (!isEnabled())
-            labelColor = UiStyle::fluent::descColor();
-        else if (isChecked())
-            labelColor = UiStyle::fluent::navSelTextColor();
+            labelColor = UiStyle::apple::mutedColor();
         p.setPen(labelColor);
         const int gap = 9;
-        const int textX = plate.right() + gap;
+        const int textX = glyphBox.right() + 1 + gap;
         p.drawText(QRect(textX, 0, width() - textX - 8, height()),
                    Qt::AlignVCenter | Qt::AlignLeft, label);
     }
