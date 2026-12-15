@@ -316,58 +316,60 @@ inline QColor categoryColor(int index)
 } // namespace fluent
 
 // —— 设置窗 Apple HIG 语义层（#110，2026-12-15）——
-// 取值唯一真源：定稿原型 docs/design/prototype/soleview-settings-apple-hig-v3.html
-// 的 CSS 变量块（--window / --panel / --accent / --menu-* 等）。只服务设置窗，
-// 主窗口与其它对话框仍走 namespace fluent / 全局 QSS，零回归。
-// 与 fluent 的差别：中性色改成 Apple 的「窗口灰 + 白色卡片」，强调色由青换蓝
-// （浅 #007AFF / 深 #0A84FF），开关开启态同样取强调蓝（单内锁定，不用原型 CSS
-// 里那版绿色 #34C759）。
+// 取值唯一真源：定稿原型
+//   E:\A1\XiaoMiFeng\资料与设计\设计\SoleView-设置界面Apple风格全量重设计-原型-20261215.html
+// 的 `--ap-*` CSS 变量块（深色在第 25–78 行，浅色在第 86–139 行），数值逐条照抄，
+// 不做主观微调。只服务设置窗，主窗口与其它对话框仍走 namespace fluent / 全局
+// QSS，零回归。强调色浅 #007AFF / 深 #0A84FF；开关开启态取强调蓝（单内锁定）。
 namespace apple {
-inline const char *windowBg()   { return pick("#2c2c2e", "#f5f5f7"); }  // 内容区底
-inline const char *sidebarBg()  { return pick("#232325", "#ececee"); }  // 左栏 + 标题栏 + 底栏
-inline const char *panelBg()    { return pick("#3a3a3c", "#ffffff"); }  // 分组卡片
-inline const char *panelSub()   { return pick("#333335", "#f7f7f8"); }  // 卡片内次级面
-inline const char *text()       { return pick("#f5f5f7", "#1d1d1f"); }
-inline const char *body()       { return pick("#e5e5ea", "#3a3a3c"); }
-inline const char *muted()      { return pick("#98989e", "#86868b"); }
-inline const char *dim()        { return pick("#6d6d72", "#aeaeb2"); }
-// 极淡描边 / 强描边：Apple 用半透明黑（浅）/ 半透明白（深），不是实色灰。
-inline const char *line()       { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.09)"); }
-inline const char *lineStrong() { return pick("rgba(255,255,255,0.16)", "rgba(0,0,0,0.16)"); }
-inline const char *fieldBg()    { return pick("rgba(255,255,255,0.08)", "rgba(0,0,0,0.055)"); }
-inline const char *hoverBg()    { return pick("rgba(255,255,255,0.08)", "rgba(0,0,0,0.05)"); }
-inline const char *pressedBg()  { return pick("rgba(255,255,255,0.13)", "rgba(0,0,0,0.09)"); }
-inline const char *accent()     { return pick("#0a84ff", "#007aff"); }
-inline const char *accentOn()   { return "#ffffff"; }
-// 侧栏选中胶囊：柔和蓝底（不是整行实心蓝），图标再用 accent 提亮。
-inline const char *navCapsule() { return pick("rgba(10,132,255,0.22)", "rgba(0,122,255,0.14)"); }
+inline const char *windowBg()   { return pick("#1e1e20", "#f5f5f7"); }  // --ap-win-bg
+inline const char *sidebarBg()  { return pick("#252528", "#eaeaef"); }  // --ap-sidebar
+// 深色卡片是半透明白 4.8%（压在窗口底上≈#282828），不是实色，浅色才是纯白。
+inline const char *panelBg()    { return pick("rgba(255,255,255,0.048)", "#ffffff"); }  // --ap-card
+inline const char *panelSub()   { return pick("rgba(255,255,255,0.032)", "#f6f6f9"); } // --ap-card-sub
+inline const char *text()       { return pick("#f5f5f7", "#1d1d1f"); }  // --ap-text
+inline const char *body()       { return pick("#e5e5ea", "#2c2c2e"); }  // --ap-body
+inline const char *muted()      { return pick("#98989d", "#6e6e73"); }  // --ap-muted
+inline const char *dim()        { return pick("#6e6e73", "#8e8e93"); }  // --ap-dim
+// 描边全是半透明：深色半透明白 / 浅色半透明黑，不是实色灰。
+inline const char *line()       { return pick("rgba(255,255,255,0.075)", "rgba(0,0,0,0.065)"); } // --ap-card-border / --ap-sep
+inline const char *lineStrong() { return pick("rgba(255,255,255,0.13)", "rgba(0,0,0,0.12)"); }   // --ap-sep-strong
+inline const char *fieldBg()    { return pick("rgba(255,255,255,0.075)", "rgba(0,0,0,0.055)"); } // --ap-input-bg
+inline const char *hoverBg()    { return pick("rgba(255,255,255,0.06)", "rgba(0,0,0,0.042)"); }  // --ap-hover
+inline const char *pressedBg()  { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.075)"); }  // --ap-press
+inline const char *accent()     { return pick("#0a84ff", "#007aff"); }  // --ap-accent
+inline const char *accentOn()   { return "#ffffff"; }                   // --ap-accent-text
+inline const char *accentSoft() { return pick("rgba(10,132,255,0.16)", "rgba(0,122,255,0.12)"); } // --ap-accent-soft
+// 侧栏选中胶囊（定稿 nav-pro）：中性胶囊 = 文字色 11%（color-mix），不是蓝底；
+// 蓝色只出现在选中项的线标上。
+inline const char *navCapsule() { return pick("rgba(245,245,247,0.11)", "rgba(29,29,31,0.11)"); }
 inline const char *switchOn()   { return pick("#0a84ff", "#007aff"); }
-inline const char *switchOff()  { return pick("rgba(255,255,255,0.16)", "rgba(0,0,0,0.16)"); }
-inline const char *knob()       { return "#ffffff"; }
-inline const char *danger()     { return pick("#ff453a", "#ff3b30"); }
-inline const char *ok()         { return pick("#30d158", "#248a3d"); }
-inline const char *warn()       { return pick("#ff9f0a", "#b25000"); }
+inline const char *switchOff()  { return pick("rgba(255,255,255,0.18)", "rgba(0,0,0,0.16)"); } // --ap-switch-off
+inline const char *knob()       { return "#ffffff"; }                   // --ap-switch-thumb
+inline const char *danger()     { return pick("#ff453a", "#ff3b30"); }  // --ap-red
+inline const char *ok()         { return pick("#30d158", "#28cd41"); }  // --ap-green
+inline const char *warn()       { return pick("#ff9f0a", "#ff9500"); }  // --ap-amber
 inline const char *link()       { return pick("#0a84ff", "#0066cc"); }
-// 下拉弹层：毛玻璃底（半透明 + 描边 + 大阴影）。100% 不透明时也好看，所以
-// 没有真实模糊能力时折回 --menu-solid 的近似值。
-inline const char *menuBg()     { return pick("rgba(44,44,46,0.90)", "rgba(251,251,253,0.88)"); }
-inline const char *menuSolid()  { return pick("#2c2c2e", "#fbfbfd"); }
-inline const char *menuBorder() { return pick("rgba(255,255,255,0.12)", "rgba(0,0,0,0.10)"); }
+// 下拉弹层：毛玻璃底（半透明 + 描边 + 大阴影），没有真实模糊时也读得出层次。
+inline const char *menuBg()     { return pick("rgba(38,38,42,0.88)", "rgba(252,252,254,0.88)"); } // --ap-menu-bg
+inline const char *menuSolid()  { return pick("#26262a", "#fcfcfe"); }
+inline const char *menuBorder() { return pick("rgba(255,255,255,0.15)", "rgba(0,0,0,0.12)"); }   // --ap-menu-border
 inline const char *keycap()     { return pick("#48484a", "#ffffff"); }
 inline const char *track()      { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.07)"); }
-inline const char *disabled()   { return pick("#6d6d72", "#aeaeb2"); }
+inline const char *disabled()   { return pick("#6e6e73", "#8e8e93"); }  // --ap-dim
 
 inline QColor accentColor()    { return color(accent()); }
 inline QColor textColor()      { return color(text()); }
 inline QColor mutedColor()     { return color(muted()); }
 // 半透明令牌不能走 color()（QColor 的字符串构造不认 CSS rgba()，会得到无效色
 // 而被画成黑色），QColor 形态一律在这里显式给 alpha。
-inline QColor navCapsuleColor(){ return isLight() ? QColor(0, 122, 255, 36)
-                                                  : QColor(10, 132, 255, 56); }
-inline QColor panelBgColor()   { return color(panelBg()); }
+inline QColor navCapsuleColor(){ return isLight() ? QColor(29, 29, 31, 28)
+                                                  : QColor(245, 245, 247, 28); }
+inline QColor panelBgColor()   { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 12); }
 inline QColor switchOnColor()  { return color(switchOn()); }
 inline QColor switchOffColor() { return isLight() ? QColor(0, 0, 0, 41)
-                                                 : QColor(255, 255, 255, 41); }
+                                                 : QColor(255, 255, 255, 46); }
 inline QColor knobColor()      { return color(knob()); }
 } // namespace apple
 

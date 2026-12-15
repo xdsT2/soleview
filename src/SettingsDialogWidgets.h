@@ -1046,11 +1046,13 @@ protected:
         // 整行选中 / 悬停底色由 QSS 的 #navItem:checked / :hover 绘制。
         p.drawControl(QStyle::CE_PushButton, opt);
 
-        // #110 定稿「苹果极简线标」：不画彩色方块底板，只画单色细线图标；
-        // 选中项图标提亮为主题蓝，未选中用次要文字色，禁用再压一档。
-        const int glyphSize = 16;
-        const int pad = 11;
-        const QRect glyphBox(pad, (height() - glyphSize) / 2, glyphSize, glyphSize);
+        // #110 定稿「苹果极简线标」（原型 .ap-stage.nav-pro）：18×18 图标位、
+        // 线标本体 15×15、左内缩 9px、图标与文字间距 9px；不画彩色方块底板。
+        const int glyphSize = 15;
+        const int iconBox = 18;
+        const int pad = 9;
+        const QRect glyphBox(pad + (iconBox - glyphSize) / 2,
+                             (height() - glyphSize) / 2, glyphSize, glyphSize);
         QColor glyphColor = UiStyle::apple::mutedColor();
         if (!isEnabled())
             glyphColor = UiStyle::color(UiStyle::apple::disabled());
@@ -1068,7 +1070,7 @@ protected:
             labelColor = UiStyle::apple::mutedColor();
         p.setPen(labelColor);
         const int gap = 9;
-        const int textX = glyphBox.right() + 1 + gap;
+        const int textX = pad + iconBox + gap;
         p.drawText(QRect(textX, 0, width() - textX - 8, height()),
                    Qt::AlignVCenter | Qt::AlignLeft, label);
     }

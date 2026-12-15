@@ -271,9 +271,9 @@ constexpr int kGenCompactFirstGap = 8;
 constexpr int kGenCompactPaneTop = 12;
 constexpr int kGenCompactHeadGap = 4;
 constexpr int kGenCompactThreshold = 920;   // 小于默认宽度才进紧凑档
-// 侧栏 5 组之间的留白（#110 定稿：只用留白区隔，不画分隔线、不写组标题）
-constexpr int kGenNavGroupGap = 9;
-constexpr int kGenCompactNavGroupGap = 6;
+// 侧栏 5 组之间的留白高度（原型 .ap-nav-gap = 10px，正中一条 1px 发丝线；紧凑档
+// 也保持 10px，压到 6px 会把 1px 线挤没，5 组就变成一片留白）
+constexpr int kGenNavGroupGap = 10;
 
 // ---------------------------------------------------------------------------
 // QSettings 便捷读写（统一 config/ 前缀）
@@ -569,12 +569,15 @@ QPushButton#closeBtn:hover { background: @GenHover@; color: @GenText@; }
    1px 边框之外再撑 2px，导航行 36→38、整套左栏跟着变高（浅/深色切换可见）。 */
 QPushButton#navItem { background: transparent; border: 1px solid transparent;
     border-radius: 7px; color: @GenText@; font-size: 13px; text-align: left;
-    padding: 0 10px; min-height: 0; }
+    padding: 0 9px; min-height: 0; }
 QPushButton#navItem:hover { background: @GenHover@; }
 QPushButton#navItem:checked { background: @GenNavCapsule@; color: @GenText@;
     font-weight: 600; }
 QPushButton#navItem[kbFocus="true"]:focus { border: 2px solid @GenAccent@; padding: 0 9px; }
 QPushButton#navItem:disabled { color: @GenDisabled@; }
+/* 5 组之间：10px 留白 + 正中一条 1px 发丝线（左右各内缩 10px），原型 .ap-nav-gap */
+QFrame#navGroupGap { background: @GenCardLine@; border: 0;
+    margin: 4px 10px 5px 10px; }
 
 QLineEdit#appMenuFind {
     background: @GenCtrlBg@; color: @GenText@;
@@ -1190,10 +1193,10 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     m_pageBuilt.append(false);
     m_pageKeys.append(QStringList());
 
-    // 侧栏 5 组：组首之前插一枚可隐藏的留白（基础 / 外观 / 图像与性能 / 交互 /
-    // 系统与关于），不画分隔线也不写组标题，靠留白区隔（#110 定稿）。
+    // 侧栏 5 组：组首之前插一枚可隐藏的 10px 留白，留白正中画 1px 发丝线
+    // （基础 / 外观 / 图像与性能 / 交互 / 系统与关于），不写组标题（#110 定稿）。
     if (index == 2 || index == 5 || index == 7 || index == 10) {
-        auto *gap = new QWidget(m_navLayout->parentWidget());
+        auto *gap = new QFrame(m_navLayout->parentWidget());
         gap->setObjectName(QStringLiteral("navGroupGap"));
         gap->setFixedHeight(kGenNavGroupGap);
         m_navLayout->addWidget(gap);
@@ -1398,7 +1401,7 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
         button->setFixedHeight(navRowH);
     }
     for (QWidget *gap : m_navGroupGaps) {
-        gap->setFixedHeight(shortNav ? kGenCompactNavGroupGap : kGenNavGroupGap);
+        gap->setFixedHeight(kGenNavGroupGap);
     }
     const int padX = m_compact ? kGenCompactPadX : kGenColumnPadX;
     int colW = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));

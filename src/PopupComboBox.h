@@ -23,7 +23,13 @@ public:
     QSize sizeHint(const QStyleOptionViewItem &opt, const QModelIndex &idx) const override
     {
         const QString reason = idx.data(Qt::UserRole + 1).toString();
-        return QSize(opt.rect.width(), reason.isEmpty() ? 30 : 46);
+        // #110：设置窗按原型 .ap-pop-item 的 26px 行高；带禁用原因的行仍留两行。
+        const auto *combo = qobject_cast<const QComboBox *>(parent());
+        const bool apple = combo && combo->window()
+                           && combo->window()->property("appleHig").toBool();
+        if (!reason.isEmpty())
+            return QSize(opt.rect.width(), 46);
+        return QSize(opt.rect.width(), apple ? 26 : 30);
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &opt,
@@ -44,13 +50,15 @@ public:
                            && combo->window()->property("appleHig").toBool();
         const QColor hotText = apple ? QColor(Qt::white) : UiStyle::fluent::textColor();
 
-        QRect r = opt.rect.adjusted(2, 1, -2, -1);
+        // 原型弹层内边距 5px 已由 QSS 给到，苹果档不再二次内缩；其它对话框保持原样。
+        const int insetX = apple ? 0 : 2;
+        QRect r = opt.rect.adjusted(insetX, 1, -insetX, -1);
         if (hot) {
-            // #110：悬停/键盘命中项是 Apple Blue 蓝底白字圆角条（10px 弹层内 7px 条）。
+            // #110：悬停/键盘命中项是 Apple Blue 蓝底白字圆角条（10px 弹层内 6px 条）。
             p->setPen(Qt::NoPen);
             p->setBrush(apple ? UiStyle::apple::accentColor()
                               : UiStyle::feedback::hover());
-            p->drawRoundedRect(r, apple ? 7 : 6, apple ? 7 : 6);
+            p->drawRoundedRect(r, apple ? 6 : 6, apple ? 6 : 6);
         }
         if (!enabled)
             p->setOpacity(0.45);
@@ -62,7 +70,7 @@ public:
                                   : UiStyle::fluent::textColor()),
                      1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
             p->setPen(pen);
-            const qreal cx = r.left() + 12;
+            const qreal cx = r.left() + (apple ? 13 : 12);
             const qreal cy = r.top() + (reason.isEmpty() ? r.height() / 2.0
                                                           : 14.0);
             p->drawLine(QPointF(cx - 3, cy), QPointF(cx - 0.5, cy + 3));
@@ -70,7 +78,7 @@ public:
         }
 
         QFont f = opt.font;
-        f.setPixelSize(14);
+        f.setPixelSize(apple ? 13 : 14);
         f.setWeight(QFont::Normal);
         p->setFont(f);
         p->setPen(hot ? hotText
@@ -78,9 +86,11 @@ public:
                                           : UiStyle::fluent::textColor())
                                  : (apple ? UiStyle::apple::mutedColor()
                                           : UiStyle::fluent::descColor())));
+        // 原型 .ap-pop-item：左内缩 6 + 勾选槽 14 + 间距 6 → 文字起点 26。
+        const int textLeft = apple ? 26 : 24;
         const QRect textRect = reason.isEmpty()
-            ? r.adjusted(24, 0, -10, 0)
-            : QRect(r.left() + 24, r.top() + 3, r.width() - 34, 20);
+            ? r.adjusted(textLeft, 0, -10, 0)
+            : QRect(r.left() + textLeft, r.top() + 3, r.width() - textLeft - 10, 20);
         const QString text = p->fontMetrics().elidedText(
             idx.data(Qt::DisplayRole).toString(), Qt::ElideRight, textRect.width());
         p->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, text);
@@ -91,7 +101,7 @@ public:
             rf.setPixelSize(12);
             p->setFont(rf);
             p->setPen(UiStyle::apple::mutedColor());
-            const QRect rr(r.left() + 24, r.top() + 23, r.width() - 34, 18);
+            const QRect rr(r.left() + textLeft, r.top() + 23, r.width() - textLeft - 10, 18);
             p->drawText(rr, Qt::AlignLeft | Qt::AlignVCenter,
                         p->fontMetrics().elidedText(reason, Qt::ElideRight, rr.width()));
         }
@@ -191,11 +201,29 @@ protected:
         p.drawComplexControl(QStyle::CC_ComboBox, option);
         p.drawControl(QStyle::CE_ComboBoxLabel, option);
         p.setRenderHint(QPainter::Antialiasing, true);
+        // 原型 .ap-select-chev：设置窗是右侧 16×16 的 Apple Blue 圆角徽章 + 白色小箭头，
+        // 其它对话框仍是原来的灰色细箭头（同一个控件，不半套换肤）。
+        const bool apple = window() && window()->property("appleHig").toBool();
+        const qreal cy = height() / 2.0;
+        const qreal direction = m_popupOpen ? -1.0 : 1.0;
+        if (apple) {
+            const QRectF badge(width() - 5 - 16, cy - 8, 16, 16);
+            p.setPen(Qt::NoPen);
+            p.setBrush(UiStyle::apple::accentColor());
+            p.drawRoundedRect(badge, 4.5, 4.5);
+            p.setPen(QPen(QColor(Qt::white), 1.5, Qt::SolidLine,
+                          Qt::RoundCap, Qt::RoundJoin));
+            const qreal bx = badge.center().x();
+            const qreal by = badge.center().y();
+            p.drawLine(QPointF(bx - 3.5, by - 1.5 * direction),
+                       QPointF(bx, by + 2.0 * direction));
+            p.drawLine(QPointF(bx, by + 2.0 * direction),
+                       QPointF(bx + 3.5, by - 1.5 * direction));
+            return;
+        }
         p.setPen(QPen(UiStyle::apple::mutedColor(), 1.5, Qt::SolidLine,
                       Qt::RoundCap, Qt::RoundJoin));
         const qreal cx = width() - 15;
-        const qreal cy = height() / 2.0;
-        const qreal direction = m_popupOpen ? -1.0 : 1.0;
         p.drawLine(QPointF(cx - 3.5, cy - 1.5 * direction),
                    QPointF(cx, cy + 2.0 * direction));
         p.drawLine(QPointF(cx, cy + 2.0 * direction),
