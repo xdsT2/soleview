@@ -171,7 +171,7 @@
     if (!lightbox || !lbImg || !filteredShots.length) return;
     lbMode = "gallery";
     var shot = filteredShots[currentShotIdx] || filteredShots[0];
-    lbImg.src = "assets/img/v0.9.1/" + shot.file;
+    lbImg.src = "assets/img/v0.9.3/" + shot.file;
     lbImg.alt = shot.title;
     if (lbCap) lbCap.textContent = shot.title + " — " + shot.desc;
     var multi = filteredShots.length > 1;
@@ -231,9 +231,9 @@
   var heroZoomBtn = document.getElementById("hero-zoom-btn");
   var heroTabs = document.getElementById("hero-tabs");
   var currentHeroShot = {
-    src: "assets/img/v0.9.1/01-main.webp",
+    src: "assets/img/v0.9.3/01-main.webp",
     title: "主窗口",
-    desc: "精简顶栏与画布同色融合，搭配底部悬浮控制胶囊"
+    desc: "Apple HIG 沉浸式顶栏与悬浮胶囊，毛玻璃浮于照片之上"
   };
 
   function swapImage(imgEl, src, alt, onDone) {
@@ -260,7 +260,7 @@
       var title = btn.getAttribute("data-title") || "";
       var desc = btn.getAttribute("data-desc") || "";
       if (!file) return;
-      var src = "assets/img/v0.9.1/" + file;
+      var src = "assets/img/v0.9.3/" + file;
       currentHeroShot = { src: src, title: title, desc: desc };
 
       Array.prototype.forEach.call(heroTabs.querySelectorAll(".hero-tab"), function (tab) {
@@ -327,16 +327,16 @@
      19-Shot Filterable Gallery
      ========================================================================== */
   var allShots = [
-    { file: "01-main.webp", title: "主窗口", desc: "精简顶栏与画布同色融合，搭配底部控制胶囊", cat: "view" },
+    { file: "01-main.webp", title: "主窗口", desc: "Apple HIG 沉浸式顶栏与悬浮胶囊，毛玻璃浮于照片之上", cat: "view" },
     { file: "02-thumbnails.webp", title: "缩略图浏览", desc: "底部横向胶片栏，按需异步生成缩略图", cat: "view" },
     { file: "03-info.webp", title: "图片信息", desc: "EXIF / GPS / 直方图，Tab 呼出", cat: "tools" },
     { file: "04-spread.webp", title: "双页阅览", desc: "画册、漫画相邻两页并排查看", cat: "view" },
     { file: "05-zoom.webp", title: "1:1 看像素", desc: "滚轮缩放、拖拽平移，原图细节不抹平", cat: "view" },
     { file: "06-effects.webp", title: "图像效果", desc: "反色 / Gamma / 旋转 / 插值算法切换", cat: "tools" },
-    { file: "07-context-menu.webp", title: "右键菜单", desc: "Fluent 统一样式，图标与快捷键右省略对齐", cat: "settings" },
+    { file: "07-context-menu.webp", title: "右键菜单", desc: "Apple HIG 圆角毛玻璃，快捷区 + 分组 + 二级菜单 5px 贴合", cat: "settings" },
     { file: "08-convert.webp", title: "批量转换", desc: "PNG / JPEG / BMP / WebP / TIFF 与裁剪缩放", cat: "tools" },
-    { file: "09-settings.webp", title: "设置中心", desc: "十大分类、72 个 40×22 统一开关，十余项即时生效", cat: "settings" },
-    { file: "10-context-menu-settings.webp", title: "查看器右键菜单", desc: "按组大纲管理可见性与右侧实时预览", cat: "settings" },
+    { file: "09-settings.webp", title: "Apple HIG 设置", desc: "13 页分组卡片、统一蓝开关、搜索高亮与毛玻璃弹层", cat: "settings" },
+    { file: "10-context-menu-settings.webp", title: "查看器右键菜单", desc: "自由布局、顶部快捷区与右侧实时预览", cat: "settings" },
     { file: "11-start.webp", title: "启动画面", desc: "拖入图片，或点「打开」调用原生对话框选图 / 文件夹", cat: "view" },
     { file: "12-overview.webp", title: "图片总览", desc: "自适应列数网格，支持五档缩略图缩放与缓存", cat: "view" },
     { file: "13-svg.webp", title: "SVG 矢量查看", desc: "直接打开并栅格化渲染 SVG 矢量图", cat: "view" },
@@ -344,8 +344,8 @@
     { file: "15-performance.webp", title: "性能面板", desc: "解码链路耗时、缓存命中与内存占用实时可见", cat: "tools" },
     { file: "16-print-preview.webp", title: "打印预览", desc: "纸张方向、打印模式与页边距实时预览", cat: "tools" },
     { file: "17-archive.webp", title: "压缩包直读", desc: "ZIP / CBZ 压缩包内直接翻页，无需解压", cat: "view" },
-    { file: "18-live-photo.webp", title: "实况照片", desc: "自动识别动图照片，一键播放原始片段", cat: "view" },
-    { file: "19-perf-budget.webp", title: "性能预算", desc: "四档性能预算与缓存上限，按设备自由调节", cat: "settings" }
+    { file: "18-hdr-panel.webp", title: "HDR 调光面板", desc: "HDR / EXR 色调映射与曝光补偿，毛玻璃浮层", cat: "tools" },
+    { file: "19-perf-budget.webp", title: "性能预算", desc: "性能预算与缓存上限，按设备自由调节", cat: "settings" }
   ];
 
   var galleryStageImg = document.getElementById("gallery-img");
@@ -378,7 +378,7 @@
       btn.setAttribute("aria-selected", i === currentShotIdx ? "true" : "false");
 
       var img = document.createElement("img");
-      img.src = "assets/img/v0.9.1/" + shot.file;
+      img.src = "assets/img/v0.9.3/" + shot.file;
       img.alt = shot.title;
       img.loading = "lazy";
       img.width = 320;
@@ -399,7 +399,7 @@
     if (!filteredShots.length || !galleryStageImg) return;
     currentShotIdx = (index + filteredShots.length) % filteredShots.length;
     var shot = filteredShots[currentShotIdx];
-    var src = "assets/img/v0.9.1/" + shot.file;
+    var src = "assets/img/v0.9.3/" + shot.file;
 
     swapImage(galleryStageImg, src, shot.title);
     if (galleryTitle) galleryTitle.textContent = shot.title;
@@ -530,6 +530,36 @@
   var changelogMoreBtn = document.getElementById("changelog-more-btn");
 
   var FALLBACK_RELEASES = [
+    {
+      tag: "v0.9.3",
+      version: "0.9.3",
+      title: "SoleView 0.9.3",
+      subtitle: "Apple HIG 界面重构 · 玻璃菜单 · 设置 13 页",
+      date: "2026-12-17",
+      url: REPO_URL + "/releases/tag/v0.9.3",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.3-setup.exe", size: 34418946, url: REPO_URL + "/releases/download/v0.9.3/SoleView-0.9.3-setup.exe" },
+        { name: "soleview-0.9.3-win64.zip", size: 48683677, url: REPO_URL + "/releases/download/v0.9.3/soleview-0.9.3-win64.zip" },
+        { name: "soleview-live-0.9.3.zip", size: 252216, url: REPO_URL + "/releases/download/v0.9.3/soleview-live-0.9.3.zip" },
+        { name: "soleview-pano-0.9.3.zip", size: 212201, url: REPO_URL + "/releases/download/v0.9.3/soleview-pano-0.9.3.zip" },
+        { name: "SHA256SUMS.txt", size: 366, url: REPO_URL + "/releases/download/v0.9.3/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 本版将设置中心、主窗口顶底栏、左右 HUD / HDR 面板与右键、汉堡、顶栏菜单统一重构为 Apple HIG 风格。",
+        "",
+        "### 界面重构",
+        "- **设置中心 13 页重做**：Apple HIG 侧栏、分组卡片、统一蓝开关、搜索高亮与每页恢复默认；右键菜单页支持自由布局和实时预览。",
+        "- **主窗口沉浸式铬件**：单图默认纯画布，顶栏 / 底栏热区呼出并可锁定常驻；底栏新增长胶囊凹槽轨道 + 白色滑块。",
+        "- **HUD / HDR 面板与菜单统一**：圆角毛玻璃实底、四角无白边、一二级配色一致；二级菜单按父菜单实际宽度贴 5px。",
+        "",
+        "### 修复",
+        "- 修复图片放大后缩小丢失缩放。",
+        "- 点击图片区可关闭 HDR 浮层并归还画布焦点。",
+        "- 优化右键菜单响应，修复顶栏悬停白块、快捷键裁切与 Windows 集成页首行暗条。"
+      ].join("\n")
+    },
     {
       tag: "v0.9.2",
       version: "0.9.2",
