@@ -74,7 +74,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 
 ## 构建
 
-前置：CMake ≥ 3.16、Qt 6（Widgets / Concurrent / PrintSupport / LinguistTools）、可选 libraw / libheif（pkg-config）。
+前置：CMake ≥ 3.16、Qt 6（Widgets / Concurrent / PrintSupport / Network / Svg / LinguistTools，Windows 另需 `Qt6::GuiPrivate`）、必需解码库 `libtiff` / `libjpeg`（pkg-config），以及可选 `libraw` / `libheif` / `libpng` / `libjxl` / `libopenjp2` / `libwebpdemux` / `OpenEXR` / `libarchive`（pkg-config）。
 
 主程序：
 
@@ -96,7 +96,8 @@ cmake --build build-shell64
 MSYS2 一键：
 
 ```bash
-pacman -S --needed mingw-w64-x86_64-{toolchain,cmake,ninja,qt6-base,qt6-imageformats,qt6-tools,libraw,libheif}
+pacman -S --needed mingw-w64-x86_64-{toolchain,cmake,ninja,qt6-base,qt6-svg,qt6-imageformats,qt6-tools,libtiff,libjpeg-turbo,libraw,libheif}
+# 可选扩展格式与容器支持：mingw-w64-x86_64-{libpng,libjxl,openjpeg2,libwebp,openexr,libarchive}
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/mingw64
 cmake --build build
 ```

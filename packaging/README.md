@@ -52,7 +52,8 @@ Git Bash 下 `/D...` 参数会被 MSYS 当成路径改写，需 `MSYS2_ARG_CONV_
 
 - **Qt SVG 模块（2026-11-18 起必须）**：功能图标由 `QSvgRenderer` 渲染，程序 import `Qt6Svg.dll`。`package.sh` 里 `windeployqt` 会按 import 自动收这一枚，并在收完后硬校验 `$STAGE/Qt6Svg.dll` 是否存在，缺了直接 `exit 1`——干净机器上少这一枚就是整屏缺图标，不能放进发布包。构建机的 Qt 套件也必须含 Svg 模块（本机是 MSYS2 `mingw-w64-x86_64-qt6-svg` 的 6.11.2 拷进官方套件，包含 `bin/Qt6Svg.dll`、`lib/libQt6Svg.dll.a`、`lib/cmake/Qt6Svg/`、`include/qt6/QtSvg/`）。
 - 安装向导为简体中文，默认安装到 `D:\Entertainment\SoleView`（可在目录页修改），带开始菜单组、桌面快捷方式（可勾选）与标准卸载器。
-- 安装器将 SoleView 登记为 PSD 的可选打开程序，并在勾选资源管理器集成时注册 PSD/PSB 内嵌缩略图处理器；不会静默抢占系统默认应用。
+- 安装器将 SoleView 登记为 110 种图片扩展名的可选打开程序（不会静默抢占系统默认应用），并在勾选资源管理器集成时注册 `.webp` / `.psd` / `.psb`（及未被其他程序占用的 `.svg`）缩略图处理器。
+- 安装向导默认勾选「360° 全景查看器」（`SEC_PANO`，载荷来自 `EXTSRC`，默认 `${SRC}\..\_pano-payload`）与「实况照片查看器」（`SEC_LIVE`，载荷来自 `EXTSRC_LIVE`，默认 `${SRC}\..\_live-payload`），同时随 `staging\components\` 分发两者的离线 zip 与 `.sha256` 供设置页离线安装。
 - 程序翻译在编译期嵌入资源 `:/i18n`，payload 无需 `.qm` 文件。
 - `usp10.dll` 为系统组件，无需收集。
 - 安装 / 升级 / 卸载**不会结束或重启 `explorer.exe`**，也**不会要求重启电脑**：壳扩展 DLL 用带版本号的文件名（`solethumb-<版本>.dll` / `solethumb32-<版本>.dll`），升级时新文件是全新路径，旧文件即使仍被资源管理器映射也不冲突，因此不需要「改名让路」，也**一律不用 `Delete /REBOOTOK`**（它删不掉就会置上重启标志，完成页随即变成「需要重启计算机」——0.5.3 那次就是它）。旧命名的 DLL、`.bak` 与更早安装器的重试残留会在安装时尽力删除，删不掉的留到下一次安装或卸载。安装与卸载各只调用一次 `SHChangeNotify(SHCNE_ASSOCCHANGED)` 通知 Shell 刷新。
