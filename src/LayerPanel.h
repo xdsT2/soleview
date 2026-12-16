@@ -5,6 +5,7 @@
 #include <QWidget>
 
 #include "PsdLoader.h"
+#include "UiStyle.h"
 
 class QLabel;
 class QScrollArea;
@@ -23,7 +24,7 @@ class LayerPanel : public QWidget
 {
     Q_OBJECT
 public:
-    static constexpr int PanelWidth = 254;
+    static constexpr int PanelWidth = UiStyle::apple::main::LayerPanelWidth;
 
     explicit LayerPanel(QWidget *parent = nullptr);
 

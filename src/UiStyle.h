@@ -405,6 +405,90 @@ inline QColor segThumbColor()  { return isLight() ? QColor(255, 255, 255)
                                                   : QColor(0x3a, 0x3a, 0x3e); }    // --ap-seg-thumb
 inline QColor menuBgColor()    { return isLight() ? QColor(252, 252, 254, 224)
                                                   : QColor(38, 38, 42, 224); }     // --ap-menu-bg
+
+// —— 主界面 Apple HIG 融合层（#115，2026-12-16 定稿原型 --sv-* 唯一真源）——
+// 取值来自《SoleView-主界面Apple风格融合重设计-定稿原型-20261216.html》的深/浅
+// 两套 --sv-* 变量：顶底栏、左右 HUD、HDR 弹层、右键/汉堡菜单共享同一张色表。
+// 所有函数都带默认参数 light = isLight()，既可显式传主题（Chrome::HIG::xxx(light)），
+// 也可无参直取当前主题（HudStyle::xxx()），两套调用点从此不再各自维护色值。
+namespace main {
+inline bool light() { return isLight(); }
+inline QColor rgba(int r, int g, int b, qreal a)
+{
+    return QColor(r, g, b, qRound(qBound(0.0, a, 1.0) * 255.0));
+}
+// HudStyle 历史令牌使用 0..255 整数 alpha，保留同等语义避免透明度被钳成 1。
+inline QColor rgba8(int r, int g, int b, int a)
+{
+    return QColor(r, g, b, qBound(0, a, 255));
+}
+
+// 画布 / 顶底栏 / 表面 / 交互反馈
+inline QColor canvasBg(bool l = isLight())     { return l ? QColor(0xEF, 0xEF, 0xF2) : QColor(0x14, 0x14, 0x16); }
+inline QColor fg(bool l = isLight())           { return l ? rgba(24, 24, 28, 0.92) : rgba(255, 255, 255, 0.92); }
+inline QColor fg2(bool l = isLight())          { return l ? rgba(24, 24, 28, 0.58) : rgba(255, 255, 255, 0.62); }
+inline QColor fg3(bool l = isLight())          { return l ? rgba(24, 24, 28, 0.38) : rgba(255, 255, 255, 0.40); }
+inline QColor topbarBg(bool l = isLight())     { return l ? rgba(246, 246, 249, 0.80) : rgba(24, 24, 27, 0.74); }
+inline QColor topbarSolid(bool l = isLight())  { return l ? rgba(247, 247, 250, 0.95) : rgba(26, 26, 29, 0.94); }
+inline QColor glass(bool l = isLight())        { return l ? rgba(251, 251, 253, 0.84) : rgba(30, 30, 34, 0.78); }
+inline QColor glassStrong(bool l = isLight())  { return l ? rgba(252, 252, 254, 0.93) : rgba(32, 32, 37, 0.88); }
+inline QColor popover(bool l = isLight())      { return l ? rgba(252, 252, 254, 0.95) : rgba(34, 34, 39, 0.92); }
+inline QColor card(bool l = isLight())         { return l ? rgba(0, 0, 0, 0.032) : rgba(255, 255, 255, 0.048); }
+inline QColor cardBorder(bool l = isLight())   { return l ? rgba(0, 0, 0, 0.07) : rgba(255, 255, 255, 0.075); }
+inline QColor hover(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.065) : rgba(255, 255, 255, 0.09); }
+inline QColor press(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.11) : rgba(255, 255, 255, 0.15); }
+inline QColor hairline(bool l = isLight())     { return l ? rgba(0, 0, 0, 0.085) : rgba(255, 255, 255, 0.09); }
+inline QColor spec(bool l = isLight())         { return l ? rgba(255, 255, 255, 0.88) : rgba(255, 255, 255, 0.16); }
+inline QColor winBorder(bool l = isLight())    { return l ? rgba(0, 0, 0, 0.14) : rgba(255, 255, 255, 0.13); }
+inline QColor track(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.16) : rgba(255, 255, 255, 0.20); }
+inline QColor thumb(bool l = isLight())        { return QColor(0xFF, 0xFF, 0xFF); }
+inline QColor statusShadow(bool l = isLight()) { return l ? rgba(255, 255, 255, 0.75) : rgba(0, 0, 0, 0.88); }
+
+// 强调色（--sv-accent，Apple Blue）
+inline QColor accent(bool l = isLight())       { return l ? QColor(0x00, 0x7A, 0xFF) : QColor(0x0A, 0x84, 0xFF); }
+inline QColor accentHi(bool l = isLight())     { return l ? QColor(0x00, 0x66, 0xD6) : QColor(0x38, 0x98, 0xFF); }
+inline QColor accentSoft(bool l = isLight())   { return l ? rgba(0, 122, 255, 0.14) : rgba(10, 132, 255, 0.20); }
+inline QColor accentRing(bool l = isLight())   { return l ? rgba(0, 122, 255, 0.55) : rgba(10, 132, 255, 0.68); }
+inline QColor accentBorder(bool l = isLight()) { return l ? rgba8(0, 122, 255, 115) : rgba8(10, 132, 255, 120); }
+inline QColor onAccent()                       { return QColor(255, 255, 255); }
+inline QColor blue()                           { return accent(); }
+
+// HUD 毛玻璃（--sv-glass-strong / --sv-card / --sv-hairline / --sv-hover）
+inline QColor glassTint(bool l = isLight())    { return l ? rgba8(252, 252, 254, 237) : rgba8(32, 32, 37, 224); }
+inline QColor glassSolid(bool l = isLight())   { return l ? rgba8(250, 250, 252, 255) : rgba8(26, 26, 30, 255); }
+inline QColor glassBorder(bool l = isLight())  { return l ? rgba8(0, 0, 0, 22) : rgba8(255, 255, 255, 23); }
+inline QColor glassSpecular(bool l = isLight()){ return l ? rgba8(255, 255, 255, 210) : rgba8(255, 255, 255, 40); }
+inline QColor cardBg(bool l = isLight())       { return l ? rgba8(0, 0, 0, 8) : rgba8(255, 255, 255, 13); }
+
+// 文字三级（text / secondary / tertiary）
+inline QColor text(bool l = isLight())         { return l ? rgba8(24, 24, 28, 235) : rgba8(255, 255, 255, 235); }
+inline QColor secondary(bool l = isLight())    { return l ? rgba8(24, 24, 28, 148) : rgba8(245, 245, 247, 158); }
+inline QColor tertiary(bool l = isLight())     { return l ? rgba8(24, 24, 28, 100) : rgba8(245, 245, 247, 102); }
+
+// 语义色
+inline QColor danger(bool l = isLight())       { return l ? QColor(0xFF, 0x3B, 0x30) : QColor(0xFF, 0x45, 0x3A); }
+inline QColor dangerSoft(bool l = isLight())   { return l ? rgba8(255, 59, 48, 31) : rgba8(255, 69, 58, 41); }
+inline QColor green(bool l = isLight())        { return l ? QColor(0x28, 0xCD, 0x41) : QColor(0x30, 0xD1, 0x58); }
+inline QColor greenSoft(bool l = isLight())    { return l ? rgba8(40, 205, 65, 31) : rgba8(48, 209, 88, 36); }
+inline QColor amber(bool l = isLight())        { return l ? QColor(0xFF, 0x95, 0x00) : QColor(0xFF, 0x9F, 0x0A); }
+inline QColor purple(bool l = isLight())       { return l ? QColor(0xAF, 0x52, 0xDE) : QColor(0xBF, 0x5A, 0xF2); }
+
+// 开关
+inline QColor switchOff(bool l = isLight())    { Q_UNUSED(l); return rgba8(120, 120, 128, 87); }
+inline QColor knob(bool l = isLight())         { Q_UNUSED(l); return QColor(255, 255, 255); }
+
+// 菜单 / 弹层（popover 玻璃 + 边框 + shortcut 色）
+inline QColor menuGlass(bool l = isLight())    { return l ? rgba8(252, 252, 254, 235) : rgba8(34, 34, 38, 235); }
+inline QColor menuSolid(bool l = isLight())    { return l ? rgba8(251, 251, 253, 255) : rgba8(30, 30, 34, 255); }
+inline QColor menuBorder(bool l = isLight())   { return l ? rgba8(0, 0, 0, 31) : rgba8(255, 255, 255, 36); }
+inline QColor menuShortcut(bool l = isLight()) { return l ? rgba8(24, 24, 28, 125) : rgba8(245, 245, 247, 135); }
+
+// 共享尺寸（292 / 254 / 245 / 236）
+inline constexpr int MetadataPanelWidth = 292;   // 左侧信息 / 性能 HUD
+inline constexpr int LayerPanelWidth    = 254;   // 右侧 PSD 图层 HUD
+inline constexpr int ContextMenuWidth   = 245;   // 查看器右键菜单
+inline constexpr int HamburgerMenuWidth = 236;   // 汉堡主菜单
+} // namespace main
 } // namespace apple
 
 // —— 图片信息 HUD 材质（Tab-HUD 设计定稿 2026-11-13）——

@@ -1020,6 +1020,16 @@ void ImageCanvas::setMinimapBottomInset(int px)
     placeMinimap();
 }
 
+void ImageCanvas::setMinimapRightMargin(int px)
+{
+    const int clamped = qMax(0, px);
+    if (m_minimapRightMargin == clamped) {
+        return;
+    }
+    m_minimapRightMargin = clamped;
+    placeMinimap();
+}
+
 bool ImageCanvas::minimapVisible() const
 {
     return m_minimap && m_minimap->isVisible();
@@ -1097,9 +1107,9 @@ void ImageCanvas::placeMinimap()
         return;
     }
     const QRect vp = viewport()->geometry();
-    const int x = qMax(vp.left() + 8, vp.right() + 1 - 14 - m_minimap->width());
-    const int y = qMax(vp.top() + 8, vp.bottom() + 1 - m_minimapBottomInset - m_minimap->height());
-    m_minimap->move(x, y);
+    const QPointF pos = MinimapMath::minimapTopLeft(
+        QRectF(vp), QSizeF(m_minimap->size()), m_minimapBottomInset, m_minimapRightMargin);
+    m_minimap->move(qRound(pos.x()), qRound(pos.y()));
 }
 
 void ImageCanvas::setPixmapAnimated(const QPixmap &pixmap, int mode, bool fitAfter)

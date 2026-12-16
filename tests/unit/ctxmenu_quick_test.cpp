@@ -369,6 +369,70 @@ int main(int argc, char **argv)
         check(allNodesListed, "归一化顺序补齐全部节点（新版本新增项不丢）");
     }
 
+    // ------------------------------------------------------------------
+    // 9. Config appMenuLayout：持久化往返 / 旧配置默认回落 / settings 防呆
+    // ------------------------------------------------------------------
+    {
+        Config cfg(ini);
+        cfg.resetAppMenuVisibility();
+        const AppMenu::Layout def = cfg.appMenuLayout();
+        const auto defMain = AppMenu::sortedChildren(QStringLiteral("main"), def);
+        check(!defMain.isEmpty()
+                  && QLatin1String(defMain.first()->id) == QLatin1String("open_image"),
+              "旧配置无 layout 键：默认回落出厂结构（一级主菜单首项为打开）");
+        check(def.parents.isEmpty(), "旧配置无 layout 键：无父级覆盖");
+
+        // 全新 ini（从未写过 layout 键）同样无损回落出厂结构
+        QTemporaryDir tmpFresh;
+        Config fresh(tmpFresh.filePath(QStringLiteral("fresh.ini")));
+        const AppMenu::Layout freshLayout = fresh.appMenuLayout();
+        check(freshLayout.order.size() == AppMenu::parseLayout(QString(), QString()).order.size(),
+              "全新配置回落完整出厂顺序");
+        check(fresh.appMenuLayoutParent().isEmpty(), "全新配置 layout_parent 回落空串");
+
+        const AppMenu::Layout wanted = AppMenu::parseLayout(
+            QStringLiteral("locate_file|select_image|open_image"),
+            QStringLiteral("rot_left=main|select_image=group_browse"));
+        check(cfg.setAppMenuLayout(wanted), "appMenuLayout 写盘成功");
+        Config reread(ini);
+        const AppMenu::Layout persisted = reread.appMenuLayout();
+        check(persisted.parents == wanted.parents, "appMenuLayout 父级覆盖持久化往返一致");
+        check(persisted.order == wanted.order, "appMenuLayout 顺序持久化往返一致");
+        const auto rereadMain = AppMenu::sortedChildren(QStringLiteral("main"), persisted);
+        check(rereadMain.size() >= 2
+                  && QLatin1String(rereadMain.at(0)->id) == QLatin1String("locate_file")
+                  && QLatin1String(rereadMain.at(1)->id) == QLatin1String("open_image"),
+              "重启读回后一级主菜单顺序生效（降级项不在一级）");
+        check(AppMenu::rowContainerId(QStringLiteral("select_image"), persisted)
+                  == QStringLiteral("group_browse"),
+              "重启读回后降级项仍在目标分组");
+        check(AppMenu::isPromotedToMain(QStringLiteral("rot_left"), persisted),
+              "持久化后升一级项仍在一级主菜单");
+        check(cfg.appMenuVisible(QStringLiteral("rot_left"), persisted),
+              "升一级项按实际父级判定可见，不被原本关闭的父入口误拦");
+        check(!cfg.appMenuVisible(QStringLiteral("rot_left")),
+              "非自由布局调用保持出厂父级判定（图像旋转默认关闭）");
+        check(cfg.appMenuVisible(QStringLiteral("locate_file"), persisted),
+              "自由布局下普通一级项仍可见");
+        check(reread.appMenuLayoutOrder().contains(QStringLiteral("locate_file")),
+              "appMenuLayoutOrder 返回归一化序列化文本");
+        check(reread.appMenuLayoutParent().contains(QStringLiteral("rot_left=main")),
+              "appMenuLayoutParent 返回归一化序列化文本");
+
+        // 防呆：settings 无论配置怎么改都强制可见
+        reread.settings().setValue(QStringLiteral("config/appmenu/settings"), false);
+        reread.settings().setValue(QStringLiteral("config/appmenu/group_app"), false);
+        reread.settings().sync();
+        check(reread.appMenuVisible(QStringLiteral("settings")),
+              "自由布局 / 任意配置下 settings 仍强制可见");
+        cfg.resetAppMenuVisibility();
+        const AppMenu::Layout reset = cfg.appMenuLayout();
+        check(reset.parents.isEmpty(), "恢复默认菜单同时清掉 layout_parent 覆盖");
+        check(QLatin1String(AppMenu::sortedChildren(QStringLiteral("main"), reset).first()->id)
+                  == QLatin1String("open_image"),
+              "恢复默认菜单回到出厂一级顺序");
+    }
+
     if (g_failures != 0) {
         std::fprintf(stderr, "共 %d 项失败\n", g_failures);
         return 1;

@@ -372,6 +372,7 @@ void MainWindow::updateLiveProbe(const QString &path)
     m_live = LivePhoto::Info();
     if (m_liveChip) {
         m_liveChip->setActive(false);
+        m_liveChip->setPlaying(false);
     }
     // 双页拼图是合成图、压缩包条目没有独立路径：都不参与实况判定。
     if (path.isEmpty() || isSpreadMode() || ArchiveStore::isEntryPath(path)) {
@@ -400,10 +401,14 @@ void MainWindow::updateLiveProbe(const QString &path)
         m_live = info;
         if (m_liveChip) {
             m_liveChip->setActive(info.live && !m_pictureBorderless);
+            if (!info.live) {
+                m_liveChip->setPlaying(false);
+            }
             if (m_liveChip->isVisible()) {
                 applyChromeLayout();
             }
         }
+        syncFileBadges();
     });
     watcher->setFuture(DecodeService::instance().submit(DecodeService::Lane::Background,
         [path]() { return LivePhoto::probeFile(path); }));

@@ -5,6 +5,8 @@
 #include <QMenu>
 #include <QRect>
 
+#include "UiStyle.h"
+
 class QPainter;
 
 // 应用内纯菜单（汉堡菜单 / 顶栏下拉 / 右键菜单的各级子菜单）的自绘层。
@@ -36,7 +38,7 @@ class StyledMenu : public QMenu
 public:
     // #115 2026-12-16 尺寸基线（Wave 2 在 MainWindow 组装菜单时使用；本类默认仍
     // 尊重显式 setMinWidth，避免破坏 #98/#99 的既有测试与调用）。
-    static constexpr int kHamburgerMinWidth = 236;
+    static constexpr int kHamburgerMinWidth = UiStyle::apple::main::HamburgerMenuWidth;
     static constexpr int kHamburgerSubmenuMinWidth = 204;
     static constexpr int kMenuRadius = 13;
 

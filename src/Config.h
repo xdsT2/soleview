@@ -4,6 +4,8 @@
 #include <QColor>
 #include <QStringList>
 
+#include "MenuCatalog.h"
+
 // 应用配置。设计对照逆向得到的 Honeyview config.ini 配置面，
 // 但刻意做三处改进（见 ARCHITECTURE.md「取舍」）：
 //  1. 遥测默认关闭，且不设任何上报端点；后续若要遥测做成显式 opt-in。
@@ -198,6 +200,18 @@ public:
     int appMenuQuickMax() const;
     bool setAppMenuQuickMax(int value);
     QStringList appMenuPromotedActions() const;
+    // #110 自由布局（顺序 + 父级覆盖）：键 config/appmenu/layout_order 与
+    // config/appmenu/layout_parent。缺键 / 非法值一律回落出厂结构（parseLayout
+    // 归一化补齐全部节点、过滤非法 id 与非法父级、防呆锁死 settings）；
+    // 与 MenuCatalog.h 的 AppMenu::parseLayout / normalizeLayout / sortedChildren /
+    // effectiveParent 同一口径，设置页与 MainWindow::buildContextMenu 唯一来源。
+    AppMenu::Layout appMenuLayout() const;
+    // 归一化后的序列化文本（缺键时返回出厂结构序列化结果）。
+    QString appMenuLayoutOrder() const;
+    QString appMenuLayoutParent() const;
+    // 写盘前统一走 normalizeLayout；同步 promoted_actions 兼容面（供旧版本 / 既有
+    // MainWindow 读法回落）。写盘失败返回 false。
+    bool setAppMenuLayout(const AppMenu::Layout &layout);
     // 归一化后写盘；写盘失败返回 false（内存值不回滚，调用方按写盘结果提示）。
     bool setAppMenuQuickActions(const QStringList &ids);
     // 快捷格的生效可见性（#88）：本项开关 + 各级「分组 / 根组」总开关；
@@ -211,6 +225,10 @@ public:
     // = 本项开关 × 各级祖先总开关（无开关的 Fixed / Leaf 完全由祖先决定）。
     bool appMenuOwnVisible(const QString &id) const;
     bool appMenuVisible(const QString &id) const;
+    // #110 自由布局感知的生效可见性：沿 layout.effectiveParent 的实际父子链
+    // 上溯（而非出厂父级），让「二级子命令升到一级主菜单」「一级命令降级到
+    // 分组卡片」后不再被原父级（如默认关闭的图像旋转）误拦；settings 仍强制可见。
+    bool appMenuVisible(const QString &id, const AppMenu::Layout &layout) const;
     // 启动自愈（J-2 防呆）：关键入口（设置…）若被配置隐藏，回落为可见并写日志。
     void repairCriticalMenuEntries();
     // 本次启动自愈回落的关键入口 id（空 = 无需回落）；供启动后落盘取证。

@@ -127,17 +127,7 @@ void descToRowTip(QWidget *control, const QString &text)
 // 兼容补成 parent=main。设置页大纲与右侧预览共用这一份归一化结果。
 AppMenu::Layout appMenuLayoutFromConfig()
 {
-    QSettings &s = Config::instance().settings();
-    const QVariant orderStored =
-        s.value(QStringLiteral("config/appmenu/layout_order"));
-    const QString orderText =
-        orderStored.metaType().id() == QMetaType::QStringList
-            ? orderStored.toStringList().join(QLatin1Char('|'))
-            : orderStored.toString();
-    const QString parentText =
-        s.value(QStringLiteral("config/appmenu/layout_parent")).toString();
-    return AppMenu::parseLayout(orderText, parentText,
-                                Config::instance().appMenuPromotedActions());
+    return Config::instance().appMenuLayout();
 }
 
 } // namespace

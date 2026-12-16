@@ -997,6 +997,45 @@ QStringList Config::appMenuPromotedActions() const
     return result;
 }
 
+AppMenu::Layout Config::appMenuLayout() const
+{
+    // 从配置读取归一化布局：支持 INI 里被写成 QStringList 的多值写法（与
+    // quick_actions 同款兼容），缺键时 parseLayout 返回出厂结构。
+    const QVariant orderStored = m_settings.value(QStringLiteral("config/appmenu/layout_order"));
+    const QString orderText = orderStored.metaType().id() == QMetaType::QStringList
+        ? orderStored.toStringList().join(QLatin1Char('|'))
+        : orderStored.toString();
+    const QVariant parentStored = m_settings.value(QStringLiteral("config/appmenu/layout_parent"));
+    const QString parentText = parentStored.metaType().id() == QMetaType::QStringList
+        ? parentStored.toStringList().join(QLatin1Char(';'))
+        : parentStored.toString();
+    return AppMenu::parseLayout(orderText, parentText, appMenuPromotedActions());
+}
+
+QString Config::appMenuLayoutOrder() const
+{
+    return AppMenu::serializeLayoutOrder(appMenuLayout());
+}
+
+QString Config::appMenuLayoutParent() const
+{
+    return AppMenu::serializeLayoutParents(appMenuLayout());
+}
+
+bool Config::setAppMenuLayout(const AppMenu::Layout &layout)
+{
+    const AppMenu::Layout normalized = AppMenu::normalizeLayout(layout.order, layout.parents);
+    m_settings.setValue(QStringLiteral("config/appmenu/layout_order"),
+                        AppMenu::serializeLayoutOrder(normalized));
+    m_settings.setValue(QStringLiteral("config/appmenu/layout_parent"),
+                        AppMenu::serializeLayoutParents(normalized));
+    // 兼容面：把可提升且当前在一级主菜单的项同步回 promoted_actions。
+    m_settings.setValue(QStringLiteral("config/appmenu/promoted_actions"),
+                        AppMenu::promotedFromLayout(normalized).join(QLatin1Char(',')));
+    m_settings.sync();
+    return m_settings.status() == QSettings::NoError;
+}
+
 bool Config::setAppMenuQuickMax(int value)
 {
     const int v = qBound(AppMenu::kMaxQuickActions, value, AppMenu::kMaxQuickActionsCeiling);
@@ -1114,6 +1153,34 @@ bool Config::appMenuVisible(const QString &id) const
         if (!appMenuOwnVisible(p)) {
             return false;
         }
+    }
+    return true;
+}
+
+bool Config::appMenuVisible(const QString &id, const AppMenu::Layout &layout) const
+{
+    if (AppMenu::isCriticalEntry(id)) {
+        return true;
+    }
+    const AppMenu::Node *node = AppMenu::find(id);
+    if (!node) {
+        return false;
+    }
+    if (!appMenuOwnVisible(id)) {
+        return false;
+    }
+    QSet<QString> guard;
+    QString p = AppMenu::effectiveParent(*node, layout);
+    while (!p.isEmpty() && p != QLatin1String("main") && !guard.contains(p)) {
+        guard.insert(p);
+        if (!appMenuOwnVisible(p)) {
+            return false;
+        }
+        const AppMenu::Node *pn = AppMenu::find(p);
+        if (!pn) {
+            break;
+        }
+        p = AppMenu::effectiveParent(*pn, layout);
     }
     return true;
 }

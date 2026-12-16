@@ -46,7 +46,7 @@ class MetadataPanel : public QWidget
 {
     Q_OBJECT
 public:
-    static constexpr int PanelWidth = 292;
+    static constexpr int PanelWidth = UiStyle::apple::main::MetadataPanelWidth;
 
     explicit MetadataPanel(QWidget *parent = nullptr);
 
