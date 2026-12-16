@@ -127,16 +127,20 @@ void HudBackdrop::paintEvent(QPaintEvent *)
 
     p.save();
     p.setClipPath(clip);
-    p.fillRect(rect(), hud::plateSolid());
+    // Apple Vibrancy 深/浅玻璃：实底兜底 → 异步采样模糊背板 → --sv-glass-strong 染色。
+    p.fillRect(rect(), HudStyle::glassSolid());
     if (!m_blurred.isNull()) {
         // 采样图带 DPR，drawImage 按逻辑尺寸落位；面板超出画布的部分保持实底
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         p.drawImage(QPointF(m_sampleOffset), m_blurred);
     }
-    p.fillRect(rect(), hud::plateTint());
+    p.fillRect(rect(), HudStyle::glassTint());
+    // 顶缘内高光：0.5px 发丝，只在玻璃内侧，不抢画布。
+    p.fillRect(QRectF(rc.left() + 10, rc.top() + 0.5, qMax<qreal>(0, rc.width() - 20), 1.0),
+               HudStyle::glassSpecular());
     p.restore();
 
-    p.setPen(QPen(hud::border(), 1));
+    p.setPen(QPen(HudStyle::glassBorder(), 1));
     p.setBrush(Qt::NoBrush);
     p.drawPath(clip);
 }
@@ -266,8 +270,18 @@ HudToolButton::HudToolButton(Glyph glyph, const QString &tip, QWidget *parent)
     setObjectName(QStringLiteral("hudToolBtn"));
     setFixedSize(hud::ToolBtn, hud::ToolBtn);
     setToolTip(tip);
+    setAccessibleName(tip);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
+}
+
+void HudToolButton::setGlyph(Glyph glyph)
+{
+    if (m_glyph == glyph) {
+        return;
+    }
+    m_glyph = glyph;
+    update();
 }
 
 void HudToolButton::paintEvent(QPaintEvent *)
@@ -275,27 +289,32 @@ void HudToolButton::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     const QRectF rc = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const bool green = m_glyph == Check;
     if (isDown() || underMouse()) {
         QPainterPath bg;
-        bg.addRoundedRect(rc, 6, 6);
-        p.fillPath(bg, QColor(255, 255, 255, isDown() ? 34 : 18));
+        bg.addRoundedRect(rc, 7, 7);
+        p.fillPath(bg, green ? HudStyle::greenSoft()
+                             : (isDown() ? HudStyle::press() : HudStyle::hover()));
     }
     if (property("kbdFocus").toBool()) {
         QPainterPath ring;
-        ring.addRoundedRect(rc, 6, 6);
-        p.setPen(QPen(hud::focusRing(), 1.5));
+        ring.addRoundedRect(rc.adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+        p.setPen(QPen(HudStyle::accentRing(), 1.5));
         p.setBrush(Qt::NoBrush);
         p.drawPath(ring);
     }
 
-    QColor ink = underMouse() || isDown() ? hud::valText() : QColor(0xc9, 0xc9, 0xc9);
-    // 复制 / 关闭改用 Fluent 同义图标（2026-11-19 定稿）；资源缺失时保留原几何回退。
-    const QRectF glyphRect(rect().center().x() - 7.0, rect().center().y() - 7.0, 14.0, 14.0);
-    if (AppIcon::paint(p, m_glyph == Close ? QStringLiteral("x") : QStringLiteral("copy"),
-                       glyphRect, ink)) {
+    const QColor ink = green ? HudStyle::green()
+                     : (underMouse() || isDown()) ? HudStyle::text()
+                                                  : HudStyle::secondary();
+    // 复制 / 关闭沿用 Fluent 同义图标；完成后切绿色对勾（无资源时手绘同形）。
+    const QRectF glyphRect(rect().center().x() - 7.5, rect().center().y() - 7.5, 15.0, 15.0);
+    if (m_glyph != Check
+        && AppIcon::paint(p, m_glyph == Close ? QStringLiteral("x") : QStringLiteral("copy"),
+                          glyphRect, ink)) {
         return;
     }
-    QPen pen(ink, 1.5);
+    QPen pen(ink, 1.6);
     pen.setCapStyle(Qt::RoundCap);
     pen.setJoinStyle(Qt::RoundJoin);
     p.setPen(pen);
@@ -305,6 +324,12 @@ void HudToolButton::paintEvent(QPaintEvent *)
     if (m_glyph == Close) {
         p.drawLine(c + QPointF(-4.5, -4.5), c + QPointF(4.5, 4.5));
         p.drawLine(c + QPointF(4.5, -4.5), c + QPointF(-4.5, 4.5));
+    } else if (m_glyph == Check) {
+        QPainterPath path;
+        path.moveTo(c + QPointF(-5.0, 0.5));
+        path.lineTo(c + QPointF(-1.5, 4.0));
+        path.lineTo(c + QPointF(5.5, -4.0));
+        p.drawPath(path);
     } else {
         // 两张叠纸（沿用旧复制图标语义）：后纸在右上，前纸在左下
         p.drawRoundedRect(QRectF(c.x() - 5.5, c.y() - 2.0, 7.5, 8.0), 1.5, 1.5);

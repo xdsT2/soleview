@@ -34,6 +34,12 @@ class StyledMenu : public QMenu
     Q_OBJECT
 
 public:
+    // #115 2026-12-16 尺寸基线（Wave 2 在 MainWindow 组装菜单时使用；本类默认仍
+    // 尊重显式 setMinWidth，避免破坏 #98/#99 的既有测试与调用）。
+    static constexpr int kHamburgerMinWidth = 236;
+    static constexpr int kHamburgerSubmenuMinWidth = 204;
+    static constexpr int kMenuRadius = 13;
+
     enum class Presentation { ContextMenu, OriginalActions };
     explicit StyledMenu(QWidget *parent = nullptr,
                         Presentation presentation = Presentation::ContextMenu);
@@ -56,6 +62,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
@@ -77,9 +84,18 @@ protected:
     int rowsBottom(const QList<QAction *> &actions) const;
     void paintBackground(QPainter &painter) const;
     void paintRows(QPainter &painter);
+    void refreshToolTips();
+    // 子类扩展样式（CtxMenu 的快捷区 item min-width）；与基类 padding/行高合并。
+    void setStyleExtra(const QString &extra);
+    int labelFontPx() const;
+    int shortcutFontPx() const;
+    int iconTextGapPx() const;
+    static constexpr int kMenuPadX = 6;
 
     Presentation m_presentation;
     bool m_keyboardNavigation = false;
     QHash<const QAction *, QString> m_actionIcons;
     int m_minWidth = 0;
+    QString m_baseQss;
+    QString m_styleExtra;
 };

@@ -3,6 +3,7 @@
 
 #include "CtxMenu.h"
 
+#include "HudShell.h"
 #include "MenuIcons.h"
 #include "UiStyle.h"
 
@@ -15,34 +16,26 @@
 
 namespace {
 
-// —— 顶部快捷区（#70 2026-12-04：4 图标格 → 6 个「图标 + 短标签」大格；
-//    2026-12-06 收成 5 大格：打开 / 复制 / 重命名 / 删除 / 置顶）——
-// 横向按正文行宽等分铺满，格内 20px 线性图标 + 12px 短标签；点击区 = 整格。
-// 圆角仍用项目已有档位 6px（规范禁 >10px），颜色全部走 UiStyle 令牌。
-constexpr int kQuickBtnH      = 50;  // 单格高：图标 20 + 间距 4 + 标签 15 + 上下留白
-constexpr int kQuickGap       = 2;   // 格间隔
-constexpr int kQuickTopPad    = 4;   // 区域顶部余量
-constexpr int kQuickBottomPad = 5;   // 区域底部余量
-constexpr int kQuickInsetX    = 6;   // 区域左右内收
-constexpr int kQuickMinBtnW   = 58;  // 每格最小宽（5 格仍把正文行宽撑到 312）
-constexpr int kQuickIcon      = 20;  // 图标边长
-constexpr int kQuickLabelH    = 15;  // 短标签行高
-constexpr int kQuickAreaH     = kQuickTopPad + kQuickBtnH + kQuickBottomPad;  // 59
-constexpr int kQuickSepBelow  = 1;   // 快捷区下方 1px 分隔（与快捷格左右同锚）
-constexpr int kQuickGapBelow  = 4;   // 分隔线距首个正文行
-constexpr int kQuickReserve   = kQuickAreaH + kQuickSepBelow + kQuickGapBelow; // 64
-constexpr int kQuickBtnRadius = 6;   // 反馈底圆角
+// #115 2026-12-16 定稿原型：245px 宽菜单、6px 内边距、5 格快捷区（16px 线性图标 +
+// 10.5/11px 短标签），区域高 49 + 分隔线上下各 5 + 1px = 60px 预留。
+constexpr int kQuickBtnH      = 44;  // 单格高：上 6 + 图标 16 + 间距 3 + 标签 14 + 下 5
+constexpr int kQuickGap       = 3;   // 格间隔（原型 grid gap 3px）
+constexpr int kQuickTopPad    = 2;   // 区域顶部余量（原型 2px）
+constexpr int kQuickBottomPad = 3;   // 区域底部余量（原型 3px）
+constexpr int kQuickInsetX    = 2;   // 区域左右内收（对齐 6px 视觉胶囊内缘）
+constexpr int kQuickMinBtnW   = 40;  // 每格最小宽（5 格 + 间距 + 内边距 ≤ 228，适配 245）
+constexpr int kQuickIcon      = 16;  // 图标边长（原型 16px 线性图标）
+constexpr int kQuickIconTop   = 6;   // 图标距格顶（原型 padding-top 6）
+constexpr int kQuickLabelH    = 14;  // 短标签行高
+constexpr int kQuickLabelGap  = 3;   // 图标与标签间距
+constexpr int kQuickAreaH     = kQuickTopPad + kQuickBtnH + kQuickBottomPad;  // 49
+constexpr int kQuickSepBelow  = 1;   // 快捷区下方 1px 分隔
+constexpr int kQuickSepGap    = 5;   // 分隔线上下留白（原型 .sv-menu-sep margin 5px 6px）
+constexpr int kQuickReserve   = kQuickAreaH + 2 * kQuickSepGap + kQuickSepBelow; // 60
+constexpr int kQuickBtnRadius = 8;   // 反馈底圆角（原型 8px）
 constexpr int kFocusRing      = 2;   // 键盘焦点内框
-// 正文行宽补齐（第 1 轮返工）：带子菜单的 QMenu 会为右侧箭头列预留空间，
-// 菜单宽度由快捷区决定时，正文行仍按自身自然宽排布，右侧会留下死边。
-// 给顶层快捷菜单的 item 加 min-width，让正文行与快捷区同宽；87 是按当前
-// UiStyle QSS（菜单 padding 8 + item 左右 padding 44 + 右侧箭头列等）标定的
-// 装饰宽度，QSS 改动后需重跑 ctxmenu-report 复测。
-// #88 起 min-width 按**实际格数**计算（5 格 = 225，与旧版一致；更少则收窄），
-// 见 setQuickActions()。
-constexpr int kQuickItemChromeW = 87;  // 正文行装饰宽（图标/勾选/快捷键/箭头列）
-// 按下底：转发全局反馈套系 feedback::press()，不再本地维护色对。
-inline QColor quickPressedBg() { return UiStyle::feedback::press(); }
+// 按下底：统一 Apple HIG 色阶。
+inline QColor quickPressedBg() { return HudStyle::press(); }
 
 // —— 顶部快捷区占位控件（#92 2026-12-09 治本）——
 // 此前用 `QMenu#ctxQuickMenu { padding-top: 72px }` 给快捷区腾高度：Qt 的
@@ -72,9 +65,7 @@ public:
     QSize minimumSizeHint() const override { return sizeHint(); }
 };
 
-// 快捷区自绘用到的少量取色/取属性助手（正文同款在 StyledMenu.cpp）。
-QColor dangerIconColor() { return UiStyle::color(UiStyle::pick("#e15a50", "#c4382e")); }
-QColor dangerRowBg()     { return UiStyle::fluent::dangerBg(); }
+// 快捷区自绘用到的少量属性助手（正文同款在 StyledMenu.cpp）。
 
 QString propText(const QAction *a, const char *key)
 {
@@ -93,6 +84,12 @@ bool hasFlag(const QAction *a, const char *key)
 CtxMenu::CtxMenu(QWidget *parent, Presentation presentation)
     : StyledMenu(parent, presentation)
 {
+    StyledMenu::setMinWidth(kContextMenuWidth);
+}
+
+void CtxMenu::setMinWidth(int w)
+{
+    StyledMenu::setMinWidth(qMin(w > 0 ? w : kContextMenuWidth, kContextMenuWidth));
 }
 
 bool CtxMenu::isNonBodyAction(const QAction *action) const
@@ -123,7 +120,7 @@ void CtxMenu::setQuickActions(const QList<QAction *> &acts)
         // 用户把快捷区清空（0 格）：占位、整行与下方分隔都不出现，菜单宽回到
         // 正文自身尺寸，不保留 5 格的空位。
         removeQuickSpacer();
-        setStyleSheet(QString());
+        setStyleExtra(QString());
         updateGeometry();
         update();
         return;
@@ -131,17 +128,23 @@ void CtxMenu::setQuickActions(const QList<QAction *> &acts)
     // 占位永远在最顶部（本函数可能在正文 addAction 之后才调用，见
     // MainWindow::buildContextMenu 末尾的 setQuickActions(quick)）。
     ensureQuickSpacer();
-    // 正文行最小宽按**实际格数**算（#88）：5 格 = 225px（与旧版 5 格观感一致），
-    // 更少则跟着收窄，菜单不再为已经不存在的格子留宽度。格数很少时快捷区一行
-    // 本来就比正文行窄，不需要这条规则（宽度由 sizeHint 统一取大值）。
+    // 正文行最小宽按**实际格数**算：让正文行和快捷区同宽，同时适配 #115 的
+    // Apple 紧凑格宽（5 格最小 228px，245px 菜单下均分铺满）。
     const int cells = int(acts.size());
-    const int minItemW = 2 * kQuickInsetX + cells * kQuickMinBtnW
-                         + (cells - 1) * kQuickGap - kQuickItemChromeW;
+    const int quickRowW = 2 * kQuickInsetX + cells * kQuickMinBtnW
+                          + (cells - 1) * kQuickGap + 14;
+    const QList<QAction *> current = actions();
+    const int content = contentWidth(current, hasShortcutColumn(current),
+                                     hasArrowColumn(current));
+    const int targetW = qMax(qMax(m_minWidth, content), quickRowW);
+    // 全局 QSS 的 QMenu padding(4*2) + item 左右 padding(26+12) 会叠加在 item
+    // min-width 上；扣掉这段装饰宽，正文行右缘才与 6px 视觉胶囊右缘对齐。
+    const int minItemW = qMax(0, targetW - 8 - 38);
     QString sheet;
     if (minItemW > 0) {
         sheet = QStringLiteral("QMenu#ctxQuickMenu::item { min-width: %1px; }").arg(minItemW);
     }
-    setStyleSheet(sheet);
+    setStyleExtra(sheet);
     updateGeometry();
     update();
 }
@@ -209,7 +212,7 @@ void CtxMenu::quickGeometry(QVector<QRect> *buttons, int *sepBelowY) const
         bodyRight = qMin(g.right(), rect().right());
         break;
     }
-    // 快捷区在首条正文行上方：59px 区域 + 1px 分隔 + 4px 间距 = 64px 预留
+    // 快捷区在首条正文行上方：49px 区域 + 分隔线上下 5px + 1px = 60px 预留
     // （由顶部占位动作提供，见 QuickSpacerWidget）。5 格按正文行宽等分，
     // 余数补给前几格，从而横向铺满、不再留右侧空白；窄菜单由 sizeHint 的最小宽兜底。
     const int areaTop = bodyTop - kQuickReserve;
@@ -230,7 +233,7 @@ void CtxMenu::quickGeometry(QVector<QRect> *buttons, int *sepBelowY) const
         }
     }
     if (sepBelowY) {
-        *sepBelowY = bodyTop - kQuickGapBelow - 1;
+        *sepBelowY = bodyTop - kQuickSepGap - kQuickSepBelow;
     }
 }
 
@@ -442,7 +445,7 @@ QSize CtxMenu::sizeHint() const
     const int content = contentWidth(acts, hasShortcutColumn(acts), hasArrowColumn(acts));
     // 快捷区一行所需宽度（按实际格数，窄窗下不被正文行宽挤压）。
     const int quickRowW = 2 * kQuickInsetX + int(m_quick.size()) * kQuickMinBtnW
-                          + (int(m_quick.size()) - 1) * kQuickGap + 8 + 2;
+                          + (int(m_quick.size()) - 1) * kQuickGap + 14;
     QSize sh = QMenu::sizeHint();
     // 1~5 格：宽度按内容定（快捷行 / 正文最宽行 / m_minWidth 三者取大），
     // **不**套用 QMenu::sizeHint().width() 下限——带 QSS 单侧 padding 且只剩 1 格时
@@ -452,7 +455,7 @@ QSize CtxMenu::sizeHint() const
     // 测试会丢掉底部行。
     const int bottom = rowsBottom(acts);
     const int qtHeight = QMenu::sizeHint().height();
-    sh.setHeight(bottom > 0 ? qMax(qtHeight, bottom + 3) : qtHeight);
+    sh.setHeight(bottom > 0 ? qMax(qtHeight, bottom + StyledMenu::kMenuPadX) : qtHeight);
     return sh;
 }
 
@@ -468,21 +471,20 @@ void CtxMenu::paintEvent(QPaintEvent *event)
 
 void CtxMenu::paintQuickArea(QPainter &p)
 {
-    // —— 顶部快捷区（#70）：5 格「20px 图标 + 12px 短标签」等分铺满，悬停/
-    //    按下/焦点/危险四态；格内不再塞短分隔，分隔线只在快捷区下方与正文原位。
+    // —— 顶部快捷区（#115）：16px 线性图标 + 10.5/11px 短标签，等分铺满；
+    //    悬停中性微亮，危险项 Apple 红；键盘焦点 2px 蓝环。 ——
     if (m_quick.isEmpty()) {
         return;
     }
-    const QColor colText = UiStyle::hud::valText();
-    const QColor colDisabled = QColor(UiStyle::menuDisabled());
-    const QColor colHover = UiStyle::feedback::hover();
+    const QColor colText = HudStyle::text();
+    const QColor colDisabled = HudStyle::tertiary();
+    const QColor colDanger = HudStyle::danger();
+    const QColor colHover = HudStyle::hover();
     const QPoint cursor = mapFromGlobal(QCursor::pos());
 
     QVector<QRect> btns;
     int sepBelowY = -1;
     quickGeometry(&btns, &sepBelowY);
-    // 悬停优先用鼠标移动记录的格（探针可直接指定），没有时再按真实光标现算；
-    // 键盘导航时让位给焦点环。
     const int hoverIdx = m_keyboardNavigation ? -1
                         : (m_quickHover >= 0 ? m_quickHover
                                              : quickIndexAt(cursor));
@@ -491,12 +493,11 @@ void CtxMenu::paintQuickArea(QPainter &p)
         const QRect r = btns.at(i);
         const bool enabled = qa->isEnabled();
         const bool danger = hasFlag(qa, kDangerProp);
-        // 反馈底：按下 > 悬停（删除用危险底）；默认透明
         QColor bg;
         if (i == m_quickPressed && enabled) {
             bg = quickPressedBg();
         } else if (i == hoverIdx && enabled) {
-            bg = danger ? dangerRowBg() : colHover;
+            bg = danger ? HudStyle::dangerSoft() : colHover;
         }
         if (bg.isValid()) {
             QPainterPath bgPath;
@@ -504,35 +505,29 @@ void CtxMenu::paintQuickArea(QPainter &p)
                                   kQuickBtnRadius, kQuickBtnRadius);
             p.fillPath(bgPath, bg);
         }
-        // 键盘焦点：2px 蓝色内框，独立于悬停/勾选
         if (m_keyboardNavigation && i == m_quickFocus && enabled) {
             QPainterPath ring;
             ring.addRoundedRect(QRectF(r).adjusted(1.0, 1.0, -1.0, -1.0),
                                 kQuickBtnRadius, kQuickBtnRadius);
-            QPen ringPen(UiStyle::interactive(), kFocusRing);
+            QPen ringPen(HudStyle::accentRing(), kFocusRing);
             ringPen.setJoinStyle(Qt::RoundJoin);
             p.setPen(ringPen);
             p.setBrush(Qt::NoBrush);
             p.drawPath(ring);
         }
-        // 图标在上、短标签在下；禁用降对比度；删除固定危险色。
+        const QColor ink = !enabled ? colDisabled : (danger ? colDanger : colText);
         const QString iconId = propText(qa, kIconProp);
         const QRectF iconRect(r.center().x() - kQuickIcon / 2.0,
-                              r.top() + kQuickTopPad + 2.0,
-                              kQuickIcon, kQuickIcon);
+                              r.top() + kQuickIconTop, kQuickIcon, kQuickIcon);
         if (!iconId.isEmpty()) {
-            const QColor ic = !enabled ? colDisabled
-                            : danger   ? dangerIconColor()
-                                       : colText;
-            MenuIcons::paint(p, iconId, iconRect, ic);
+            MenuIcons::paint(p, iconId, iconRect, ink);
         }
-        // 短标签字号自适应：12px 起，遇到 en Rename / de Umbenennen /
-        // fr Renommer 等长词时逐级降到 9px，再超宽才省略，避免严重截断。
         const QString labelText = displayQuickLabel(qa);
-        const QRect labelRect(r.left() + 1, r.bottom() - kQuickLabelH - 3,
+        const QRect labelRect(r.left() + 1,
+                              r.top() + kQuickIconTop + kQuickIcon + kQuickLabelGap,
                               r.width() - 2, kQuickLabelH);
-        QFont fQ = UiStyle::font(12);
-        for (int px = 12; px >= 9; --px) {
+        QFont fQ = UiStyle::font(11);
+        for (int px = 11; px >= 9; --px) {
             fQ.setPixelSize(px);
             if (QFontMetrics(fQ).horizontalAdvance(labelText) <= labelRect.width()) {
                 break;
@@ -540,22 +535,19 @@ void CtxMenu::paintQuickArea(QPainter &p)
         }
         const QFontMetrics fmQ(fQ);
         p.setFont(fQ);
-        p.setPen(enabled ? colText : colDisabled);
-        const QString label = fmQ.elidedText(labelText, Qt::ElideRight,
-                                             labelRect.width());
+        p.setPen(ink);
+        const QString label = fmQ.elidedText(labelText, Qt::ElideRight, labelRect.width());
         p.drawText(labelRect, Qt::AlignHCenter | Qt::AlignVCenter, label);
-        // 勾选反映：可勾动作勾选中时图标右上角中性小圆点（与文字项勾选同步）
         if (qa->isCheckable() && qa->isChecked()) {
             p.setPen(Qt::NoPen);
-            p.setBrush(enabled ? colText : colDisabled);
-            p.drawEllipse(QPointF(iconRect.right(), iconRect.top()), 2.4, 2.4);
+            p.setBrush(ink);
+            p.drawEllipse(QPointF(iconRect.right(), iconRect.top()), 2.2, 2.2);
         }
     }
-    // 快捷区下方 1px 分隔：与快捷格左右边缘同锚（比正文行宽更直观），
-    // 距首个正文行 4px；正文内部的分隔线仍在各自原位不动。
     if (sepBelowY >= 0 && !btns.isEmpty()) {
-        p.setPen(QPen(UiStyle::hud::chartLine(), 1.0));
-        p.drawLine(QPoint(btns.first().left(), sepBelowY),
-                   QPoint(btns.last().right(), sepBelowY));
+        const qreal lineY = sepBelowY + 0.5;
+        p.setPen(QPen(HudStyle::hairline(), 1.0));
+        p.drawLine(QPointF(StyledMenu::kMenuPadX + 6, lineY),
+                   QPointF(width() - StyledMenu::kMenuPadX - 6, lineY));
     }
 }

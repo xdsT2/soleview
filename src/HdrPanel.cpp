@@ -1,8 +1,10 @@
 #include "HdrPanel.h"
 
 #include "AppIcon.h"
+#include "HudShell.h"
 #include "UiStyle.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QEvent>
@@ -22,38 +24,46 @@
 
 namespace {
 
-// 尺寸按 2026-11-29 通过稿的比例落：320 宽的卡片，内容左右 16，分段控件 32 高。
-// 卡片四周留 6px 落影区（Qt::Popup 无系统阴影，阴影自己画，画在卡片外边距里）。
-constexpr int kMargin = 6;
-constexpr int kPanelW = 320;
-constexpr int kPanelH = 204;
-constexpr int kPad = 16;
-constexpr int kContentW = kPanelW - 2 * kPad;
-
-constexpr int kTitleY = 14;
+// #115 2026-12-16 原型：256px 卡片（13px 圆角，四周 8px 投影位）。
+constexpr int kMargin = 8;
+constexpr int kCardW = 256;
+constexpr int kPanelH = 222;
+constexpr int kPadX = 12;
+constexpr int kContentW = kCardW - 2 * kPadX;   // 232
+constexpr int kTitleY = 12;
 constexpr int kTitleH = 18;
-constexpr int kSegY = 38;
-constexpr int kSegH = 32;
-constexpr int kDividerY = 84;
-constexpr int kExpY = 93;
-constexpr int kExpH = 26;
+constexpr int kSegY = 40;
+constexpr int kSegH = 30;
+constexpr int kExpY = 86;
+constexpr int kExpH = 24;
 constexpr int kResetSize = 26;
-constexpr int kSliderY = 126;
-constexpr int kSliderH = 22;
-constexpr int kScaleY = 150;
+constexpr int kResetY = 85;
+constexpr int kSliderY = 114;
+constexpr int kSliderH = 20;
+constexpr int kScaleY = 136;
 constexpr int kScaleH = 12;
-constexpr int kStatusY = 172;
-constexpr int kStatusH = 16;
+constexpr int kDividerY = 156;
+constexpr int kAutoY = 164;
+constexpr int kAutoRowH = 28;
+constexpr int kStatusY = 200;
+constexpr int kStatusH = 14;
+constexpr int kRadius = 13;
 
-QFont panelFont(int px, int weight = QFont::Normal)
+QString cssColor(const QColor &c)
+{
+    return QStringLiteral("rgba(%1,%2,%3,%4)")
+        .arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
+}
+
+QFont panelFont(int px, QFont::Weight weight = QFont::Normal)
 {
     QFont f = QApplication::font();
     f.setPixelSize(px);
-    f.setWeight(QFont::Weight(weight));
+    f.setWeight(weight);
     return f;
 }
 
-// 一位小数 + 正号：0.0 EV / +1.5 EV / -3.0 EV（设计稿的写法）。
+// 一位小数 + 正号：0.0 EV / +1.5 EV / -3.0 EV。
 QString evText(double ev)
 {
     const double v = qFuzzyIsNull(ev) ? 0.0 : ev;
@@ -62,9 +72,41 @@ QString evText(double ev)
         .arg(std::abs(v), 0, 'f', 1);
 }
 
+// 38×22 Apple Blue 开关（开关交互留在弹层内部，不触发 Popup 收起）。
+class HdrSwitch : public QAbstractButton
+{
+public:
+    explicit HdrSwitch(QWidget *parent = nullptr) : QAbstractButton(parent)
+    {
+        setCheckable(true);
+        setFixedSize(38, 22);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setAttribute(Qt::WA_NoMousePropagation, true);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF track = QRectF(rect()).adjusted(0.0, 0.0, 0.0, 0.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(isChecked() ? HudStyle::accent() : HudStyle::switchOff());
+        p.drawRoundedRect(track, 11, 11);
+        const qreal knobX = isChecked() ? track.right() - 2 - 18 : track.left() + 2;
+        p.setBrush(HudStyle::knob());
+        p.drawEllipse(QRectF(knobX, track.top() + 2, 18, 18));
+        if (hasFocus()) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(HudStyle::accentRing(), 1.5));
+            p.drawRoundedRect(QRectF(rect()).adjusted(-2, -2, 2, 2), 13, 13);
+        }
+    }
+};
+
 // 系统 HDR（Windows「使用 HDR」/ ACM 高级颜色）是否真的开着。
 // 只做状态陈述用：本版渲染路径没有原生 HDR 输出，检测到也仍走 SDR 预览。
-// 2 秒缓存，避免面板每次重绘都打一遍 DisplayConfig。
 bool systemHdrActive()
 {
 #ifdef DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
@@ -113,7 +155,8 @@ HdrPanel::HdrPanel(QWidget *parent)
     : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
 {
     setAttribute(Qt::WA_TranslucentBackground);
-    setFixedSize(kPanelW + 2 * kMargin, kPanelH + 2 * kMargin);
+    setAttribute(Qt::WA_NoMousePropagation, true);
+    setFixedSize(kCardW + 2 * kMargin, kPanelH + 2 * kMargin);
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAccessibleName(tr("HDR 显示与曝光"));
@@ -122,9 +165,10 @@ HdrPanel::HdrPanel(QWidget *parent)
     m_slider->setRange(-6, 6);          // 半档步进：-3.0 ~ +3.0 EV
     m_slider->setSingleStep(1);
     m_slider->setPageStep(2);
-    m_slider->setGeometry(kMargin + kPad, kMargin + kSliderY, kContentW, kSliderH);
+    m_slider->setGeometry(kMargin + kPadX, kMargin + kSliderY, kContentW, kSliderH);
     m_slider->setFocusPolicy(Qt::StrongFocus);
-    m_slider->installEventFilter(this);   // 双击归零
+    m_slider->setAttribute(Qt::WA_NoMousePropagation, true);
+    m_slider->installEventFilter(this);
     connect(m_slider, &QSlider::valueChanged, this, [this](int v) {
         m_ev = v / 2.0;
         update();
@@ -132,14 +176,29 @@ HdrPanel::HdrPanel(QWidget *parent)
     });
 
     m_resetButton = new QPushButton(this);
-    m_resetButton->setGeometry(kMargin + kPanelW - kPad - kResetSize, kMargin + kExpY,
+    m_resetButton->setGeometry(kMargin + kCardW - kPadX - kResetSize, kMargin + kResetY,
                                kResetSize, kResetSize);
     m_resetButton->setCursor(Qt::PointingHandCursor);
+    m_resetButton->setFocusPolicy(Qt::TabFocus);
+    m_resetButton->setAttribute(Qt::WA_NoMousePropagation, true);
+    m_resetButton->installEventFilter(this);
     m_resetButton->setToolTip(tr("重置曝光（也可双击滑条）"));
     m_resetButton->setAccessibleName(tr("重置曝光"));
     connect(m_resetButton, &QPushButton::clicked, this, &HdrPanel::resetExposure);
 
-    // 自动检测档要看「系统 HDR 状态」：面板开着时每 2 秒重判一次，改系统开关不用重开面板。
+    auto *autoSwitch = new HdrSwitch(this);
+    m_autoSwitch = autoSwitch;
+    autoSwitch->setGeometry(kMargin + kCardW - kPadX - 38,
+                            kMargin + kAutoY + (kAutoRowH - 22) / 2, 38, 22);
+    autoSwitch->setChecked(m_autoMeta);
+    autoSwitch->setAccessibleName(tr("自动识别 HDR 元数据"));
+    autoSwitch->installEventFilter(this);
+    connect(autoSwitch, &QAbstractButton::toggled, this, [this](bool on) {
+        m_autoMeta = on;
+        emit autoMetadataPicked(on);
+    });
+
+    // 自动检测档要看「系统 HDR 状态」：面板开着时每 2 秒重判一次。
     m_stateTimer = new QTimer(this);
     m_stateTimer->setInterval(2000);
     connect(m_stateTimer, &QTimer::timeout, this, [this]() {
@@ -162,7 +221,20 @@ void HdrPanel::setState(int mode, double ev, bool hdrImage)
         m_slider->setValue(int(qRound(m_ev * 2.0)));
         m_slider->setEnabled(m_hdrImage);
     }
+    if (m_resetButton) {
+        m_resetButton->setEnabled(m_hdrImage);
+    }
     syncControlStyle();
+    update();
+}
+
+void HdrPanel::setAutoMetadata(bool on)
+{
+    m_autoMeta = on;
+    if (m_autoSwitch && m_autoSwitch->isChecked() != on) {
+        const QSignalBlocker block(m_autoSwitch);
+        m_autoSwitch->setChecked(on);
+    }
     update();
 }
 
@@ -171,39 +243,41 @@ void HdrPanel::syncControlStyle()
     if (!m_slider || !m_resetButton) {
         return;
     }
-    // 注意 UiStyle::pick 的形参顺序是 (dark, light)。
+    const QColor track = HudStyle::light() ? QColor(0, 0, 0, 35) : QColor(255, 255, 255, 38);
+    const QColor accent = HudStyle::accent();
+    const QColor knob = HudStyle::knob();
+    const QColor knobEdge = HudStyle::light() ? QColor(0, 0, 0, 46) : QColor(0, 0, 0, 80);
     m_slider->setStyleSheet(QStringLiteral(
         "QSlider { background: transparent; }"
-        "QSlider::groove:horizontal { height: 3px; border-radius: 1px; background: %1; }"
-        "QSlider::sub-page:horizontal { background: %1; border-radius: 1px; }"
-        "QSlider::handle:horizontal { width: 12px; margin: -5px 0; border-radius: 6px;"
-        " background: %2; }")
-                                    .arg(QString::fromLatin1(UiStyle::pick("#3a3e44", "#d3d5d9")),
-                                         QString::fromLatin1(UiStyle::pick("#ffffff", "#1e2024"))));
+        "QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: %1; }"
+        "QSlider::sub-page:horizontal { background: %2; border-radius: 2px; }"
+        "QSlider::add-page:horizontal { background: %1; border-radius: 2px; }"
+        "QSlider::handle:horizontal { width: 14px; height: 14px; margin: -6px 0;"
+        " border-radius: 7px; background: %3; border: 1px solid %4; }")
+                                    .arg(cssColor(track), cssColor(accent),
+                                         cssColor(knob), cssColor(knobEdge)));
+    const QColor resetInk = m_hdrImage ? HudStyle::secondary() : HudStyle::tertiary();
     m_resetButton->setIcon(AppIcon::icon(QStringLiteral("arrow-rotate-counterclockwise"),
-                                         QColor(QString::fromLatin1(
-                                             UiStyle::pick("#c9ced4", "#4a5055"))),
-                                         15));
+                                         resetInk, 15));
     m_resetButton->setIconSize(QSize(15, 15));
     m_resetButton->setStyleSheet(QStringLiteral(
-        "QPushButton { background: %1; border: 1px solid transparent;"
+        "QPushButton { background: transparent; border: 1px solid transparent;"
         " border-radius: 6px; padding: 0; }"
-        "QPushButton:hover { background: %2; border-color: %3; }"
-        "QPushButton:pressed { background: %4; }"
+        "QPushButton:hover { background: %1; }"
+        "QPushButton:pressed { background: %2; }"
         "QPushButton:disabled { background: transparent; }"
-        "QPushButton:focus { border-color: %5; }")
-                                     .arg(QString::fromLatin1(UiStyle::pick("#2b2f34", "#e9ebee")),
-                                          QString::fromLatin1(UiStyle::pick("#35393f", "#e1e4e8")),
-                                          QString::fromLatin1(UiStyle::pick("#43484f", "#d6d9dd")),
-                                          QString::fromLatin1(UiStyle::pick("#3d4249", "#dfe2e6")),
-                                          UiStyle::accent().name()));
+        "QPushButton:focus { border-color: %3; }")
+                                     .arg(cssColor(HudStyle::hover()), cssColor(HudStyle::press()),
+                                          cssColor(HudStyle::accentRing())));
     m_resetButton->setEnabled(m_hdrImage);
 }
 
 QRect HdrPanel::segmentRect(int index) const
 {
-    const int w = kContentW / 3;
-    return QRect(kPad + index * w, kSegY, w, kSegH);
+    const int innerX = kPadX + 2;
+    const int innerW = kContentW - 4;
+    const int segW = innerW / 3;
+    return QRect(innerX + qBound(0, index, 2) * segW, kSegY + 2, segW, kSegH - 4);
 }
 
 QRect HdrPanel::segmentGeometry(int index) const
@@ -213,8 +287,9 @@ QRect HdrPanel::segmentGeometry(int index) const
 
 int HdrPanel::segmentAt(const QPoint &pos) const
 {
+    const QPoint cardPos = pos - QPoint(kMargin, kMargin);
     for (int i = 0; i < 3; ++i) {
-        if (segmentRect(i).contains(pos)) {
+        if (segmentRect(i).contains(cardPos)) {
             return i;
         }
     }
@@ -254,99 +329,109 @@ void HdrPanel::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::TextAntialiasing, true);
-    p.translate(kMargin, kMargin);   // 之后全部用卡片内坐标
+    p.translate(kMargin, kMargin);   // 卡片内坐标
 
-    const QRectF card(0.5, 0.5, kPanelW - 1.0, kPanelH - 1.0);
-    const bool light = UiStyle::isLight();
+    const bool light = HudStyle::light();
+    const QRectF card(0.5, 0.5, kCardW - 1.0, kPanelH - 1.0);
 
-    // 柔和投影：Popup 是无边框窗口、又关掉了系统阴影，只能自己在卡片外 6px 里画。
+    // 柔和投影（Popup 无系统阴影，在外部 8px 里自绘）。
     p.setPen(Qt::NoPen);
-    for (int i = 5; i >= 1; --i) {
-        QColor shadow(0, 0, 0, (light ? 9 : 26) * (6 - i) / 10);
-        p.setBrush(shadow);
-        p.drawRoundedRect(card.adjusted(-i, -i + 1.5, i, i + 1.5), 10 + i, 10 + i);
+    for (int i = 6; i >= 1; --i) {
+        const int a = (light ? 10 : 20) * (7 - i) / 10;
+        p.setBrush(QColor(0, 0, 0, a));
+        p.drawRoundedRect(card.adjusted(-i, -i + 2.0, i, i + 2.0), kRadius + i, kRadius + i);
     }
-    p.setPen(QPen(QColor(QString::fromLatin1(UiStyle::pick("#1fffffff", "#12000000"))), 1));
-    p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#1f2023", "#fafafb"))));
-    p.drawRoundedRect(card, 10, 10);
 
-    const QColor ink(QString::fromLatin1(UiStyle::pick("#e7e9ec", "#1f2226")));
-    const QColor muted(QString::fromLatin1(UiStyle::pick("#9aa0a6", "#6b7075")));
+    QPainterPath cardPath;
+    cardPath.addRoundedRect(card, kRadius, kRadius);
+    p.fillPath(cardPath, UiStyle::blurMaterial() ? HudStyle::menuGlass()
+                                                 : HudStyle::menuSolid());
+    p.save();
+    p.setClipPath(cardPath);
+    p.fillRect(QRectF(card.left() + 12, card.top() + 0.5, card.width() - 24, 1.0),
+               HudStyle::glassSpecular());
+    p.restore();
+    p.setPen(QPen(HudStyle::menuBorder(), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(cardPath);
 
-    // 标题：显示模式
+    // 标题 + 右侧 HDR / SDR 状态
     p.setFont(panelFont(13, QFont::DemiBold));
-    p.setPen(ink);
-    p.drawText(QRect(kPad, kTitleY, kContentW, kTitleH),
-               Qt::AlignLeft | Qt::AlignVCenter, tr("显示模式"));
+    p.setPen(HudStyle::text());
+    p.drawText(QRect(kPadX, kTitleY, kContentW, kTitleH),
+               Qt::AlignLeft | Qt::AlignVCenter, tr("HDR 色调映射"));
+    p.setFont(panelFont(10));
+    p.setPen(m_hdrImage ? HudStyle::accentHi() : HudStyle::secondary());
+    p.drawText(QRect(kPadX, kTitleY, kContentW, kTitleH),
+               Qt::AlignRight | Qt::AlignVCenter, m_hdrImage ? tr("16-bit HDR 活跃")
+                                                             : tr("SDR 兼容"));
 
-    // 三段式分段控件：一条轨道 + 选中段中性高亮（不抢画布注意力）
-    const QRectF track(kPad, kSegY, kContentW, kSegH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#26282c", "#eceef1"))));
+    // Apple 分段控件：轨道 + 中性高亮选中胶囊
+    const QRectF track(kPadX, kSegY, kContentW, kSegH);
+    p.setPen(QPen(HudStyle::cardBorder(), 1));
+    p.setBrush(HudStyle::cardBg());
     p.drawRoundedRect(track, 8, 8);
-
-    const QStringList labels{tr("自动检测"), tr("开启"), tr("关闭")};
+    const QStringList labels{ tr("自动检测"), tr("开启"), tr("关闭") };
     for (int i = 0; i < 3; ++i) {
-        const QRectF seg = QRectF(segmentRect(i)).adjusted(2, 2, -2, -2);
+        const QRectF seg = QRectF(segmentRect(i));
         const bool on = (m_mode == i);
         if (on) {
-            // 深色：与轨道同族的浅一档，不加描边（设计稿是中性与低对比）；
-            // 浅色：白胶囊压在灰轨道上，给一圈极淡的边防止糊在一起。
-            p.setPen(QPen(QColor(QString::fromLatin1(UiStyle::pick("#3c4046", "#14000000"))), 1));
-            p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#3c4046", "#ffffff"))));
-            p.drawRoundedRect(seg.adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+            p.setPen(QPen(light ? QColor(0, 0, 0, 18) : QColor(255, 255, 255, 22), 1));
+            p.setBrush(light ? QColor(255, 255, 255) : QColor(255, 255, 255, 36));
+            p.drawRoundedRect(seg.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
         } else if (m_hoverSegment == i) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#2e3237", "#e3e6ea"))));
-            p.drawRoundedRect(seg, 7, 7);
+            p.setBrush(HudStyle::hover());
+            p.drawRoundedRect(seg, 6, 6);
         }
         p.setFont(panelFont(12, on ? QFont::DemiBold : QFont::Normal));
-        p.setPen(on ? ink : muted);
+        p.setPen(on ? HudStyle::text() : HudStyle::secondary());
         p.drawText(seg, Qt::AlignCenter, labels.at(i));
     }
 
-    // 分隔线
-    p.setPen(QPen(QColor(QString::fromLatin1(UiStyle::pick("#26ffffff", "#14000000"))), 1));
-    p.drawLine(QPointF(kPad, kDividerY + 0.5), QPointF(kPanelW - kPad, kDividerY + 0.5));
-
-    // 曝光行：标签 + 当前 EV（右对齐到重置按钮左边）
+    // 曝光行：标签 + 当前 EV（重置按钮为子控件，右对齐到其左侧）
     p.setFont(panelFont(12));
-    p.setPen(m_hdrImage ? ink : muted);
-    p.drawText(QRect(kPad, kExpY, 60, kExpH), Qt::AlignLeft | Qt::AlignVCenter, tr("曝光"));
-
-    const QString ev = evText(m_ev);
+    p.setPen(m_hdrImage ? HudStyle::secondary() : HudStyle::tertiary());
+    p.drawText(QRect(kPadX, kExpY, 60, kExpH), Qt::AlignLeft | Qt::AlignVCenter, tr("曝光"));
     QFont evFont = panelFont(13, QFont::DemiBold);
-    evFont.setStyleHint(QFont::SansSerif);
     p.setFont(evFont);
-    p.setPen(m_hdrImage ? ink : muted);
-    p.drawText(QRect(kPad + 60, kExpY, kContentW - 60 - kResetSize - 8, kExpH),
-               Qt::AlignRight | Qt::AlignVCenter, ev);
+    p.setPen(m_hdrImage ? HudStyle::text() : HudStyle::tertiary());
+    p.drawText(QRect(kPadX + 50, kExpY, kContentW - 50 - kResetSize - 6, kExpH),
+               Qt::AlignRight | Qt::AlignVCenter, evText(m_ev));
 
     // 滑条标尺：-3 / 0 / +3 与 0 刻度
     p.setFont(panelFont(10));
-    p.setPen(muted);
-    const int grooveL = kPad + 6;
-    const int grooveR = kPanelW - kPad - 6;
+    p.setPen(HudStyle::tertiary());
+    const int grooveL = kPadX + 5;
+    const int grooveR = kCardW - kPadX - 5;
     p.drawText(QRect(grooveL, kScaleY, 40, kScaleH), Qt::AlignLeft | Qt::AlignVCenter,
                QStringLiteral("-3"));
     p.drawText(QRect(grooveR - 40, kScaleY, 40, kScaleH), Qt::AlignRight | Qt::AlignVCenter,
                QStringLiteral("+3"));
     const int centerX = (grooveL + grooveR) / 2;
     p.drawText(QRect(centerX - 20, kScaleY, 40, kScaleH), Qt::AlignCenter, QStringLiteral("0"));
-    p.setPen(QPen(QColor(QString::fromLatin1(UiStyle::pick("#6b7075", "#9aa0a6"))), 1));
-    p.drawLine(QPointF(centerX, kScaleY - 3.5), QPointF(centerX, kScaleY - 0.5));
+    p.setPen(QPen(HudStyle::tertiary(), 1));
+    p.drawLine(QPointF(centerX, kScaleY - 3.0), QPointF(centerX, kScaleY - 0.5));
 
-    // 实际输出状态：一行次要文字
+    // 分隔线 + 自动识别 HDR 元数据开关行（开关子控件画在右侧）
+    p.setPen(QPen(HudStyle::hairline(), 1));
+    p.drawLine(QPointF(kPadX, kDividerY + 0.5), QPointF(kCardW - kPadX, kDividerY + 0.5));
+    p.setFont(panelFont(12));
+    p.setPen(HudStyle::text());
+    p.drawText(QRect(kPadX, kAutoY, kContentW - 52, kAutoRowH),
+               Qt::AlignLeft | Qt::AlignVCenter, tr("自动识别 HDR 元数据"));
+
+    // 底部真实输出状态说明（克制次要文字，超长右省略）
     p.setFont(panelFont(10));
-    p.setPen(muted);
+    p.setPen(HudStyle::secondary());
     const QFontMetrics fm(p.font());
-    p.drawText(QRect(kPad, kStatusY, kContentW, kStatusH), Qt::AlignLeft | Qt::AlignVCenter,
+    p.drawText(QRect(kPadX, kStatusY, kContentW, kStatusH), Qt::AlignLeft | Qt::AlignVCenter,
                fm.elidedText(statusText(), Qt::ElideRight, kContentW));
-
 }
 
 void HdrPanel::mousePressEvent(QMouseEvent *event)
 {
+    // 弹层内部交互：吃掉事件，绝不因内部点击触发 Popup 自动收起。
     if (event->button() == Qt::LeftButton) {
         const int seg = segmentAt(event->pos());
         if (seg >= 0 && seg != m_mode) {
@@ -355,7 +440,17 @@ void HdrPanel::mousePressEvent(QMouseEvent *event)
             emit modePicked(m_mode);
         }
     }
-    QWidget::mousePressEvent(event);
+    event->accept();
+}
+
+void HdrPanel::mouseReleaseEvent(QMouseEvent *event)
+{
+    event->accept();
+}
+
+void HdrPanel::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    event->accept();
 }
 
 void HdrPanel::mouseMoveEvent(QMouseEvent *event)
@@ -365,7 +460,7 @@ void HdrPanel::mouseMoveEvent(QMouseEvent *event)
         m_hoverSegment = seg;
         update();
     }
-    QWidget::mouseMoveEvent(event);
+    event->accept();
 }
 
 void HdrPanel::leaveEvent(QEvent *event)
@@ -379,6 +474,14 @@ void HdrPanel::leaveEvent(QEvent *event)
 
 bool HdrPanel::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::KeyPress) {
+        auto *ke = static_cast<QKeyEvent *>(event);
+        if (ke->key() == Qt::Key_Escape) {
+            hide();
+            ke->accept();
+            return true;   // 焦点在子控件（滑条/开关）时同样只收起弹层并归还焦点
+        }
+    }
     if (watched == m_slider && event->type() == QEvent::MouseButtonDblClick) {
         resetExposure();
         return true;   // 吃掉双击，别让 QSlider 再跳一次位置
@@ -399,7 +502,6 @@ void HdrPanel::keyPressEvent(QKeyEvent *event)
 void HdrPanel::hideEvent(QHideEvent *event)
 {
     QWidget::hideEvent(event);
-    // Qt::Popup 收起后焦点留在这个已隐藏的窗口上，键盘就会「打空」；
-    // 统一在这里发 closed()，由宿主把焦点交回画布（总览等既有浮层同款做法）。
+    // Qt::Popup 收起后焦点留在这个已隐藏的窗口上；统一发 closed() 让宿主交回画布。
     emit closed();
 }
