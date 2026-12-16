@@ -61,6 +61,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
+#include <QPointer>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -3764,6 +3765,65 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 一致。必须配合 grab:<out.png> 抓真实合成屏幕：--screenshot-ui 的
     // QWidget::grab 不走 DWM 合成，看不出嵌套 popup 丢 per-pixel alpha 的
     // 整块黑。定位语言无关：找「其某个子菜单含 actSortName」的分组菜单。
+    // ctxsubgap[:out] —— 右键一级/二级菜单贴合回归断言：悬停展开「排序方式」
+    // 子菜单后，校验子菜单左缘与主菜单右缘间距为原型规定的 5px（此前 Qt 的
+    // actionRect 宽度大于自绘菜单实际宽度，子菜单被推到 36px 大缝）。
+    else if (c.startsWith(QLatin1String("ctxsubgap"))) {
+        const QString out = c.startsWith(QLatin1String("ctxsubgap:"))
+                                ? c.mid(10).trimmed()
+                                : QStringLiteral("Temp/ctxsubgap.txt");
+        QMenu *menu = buildContextMenu();
+        std::function<QAction *(QMenu *)> findSortParent = [&](QMenu *m) -> QAction * {
+            for (QAction *a : m->actions()) {
+                if (a->menu()) {
+                    if (a->menu()->actions().contains(actSortName))
+                        return a;
+                    if (QAction *r = findSortParent(a->menu()))
+                        return r;
+                }
+            }
+            return nullptr;
+        };
+        QAction *parentAct = findSortParent(menu);
+        menu->popup(mapToGlobal(QPoint(width() / 2 - 180, height() / 3)));
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+        if (parentAct && parentAct->menu()) {
+            const QRect ag = menu->actionGeometry(parentAct);
+            const QPoint rowCenter = ag.center();
+            QMouseEvent move(QEvent::MouseMove, QPointF(rowCenter),
+                             QPointF(menu->mapToGlobal(rowCenter)),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(menu, &move);
+            QPointer<QMenu> guard(menu);
+            QPointer<QMenu> subGuard(parentAct->menu());
+            QTimer::singleShot(700, this, [guard, subGuard, out]() {
+                if (!guard || !subGuard)
+                    return;
+                const int gap = subGuard->x() - (guard->x() + guard->width());
+                const bool visible = subGuard->isVisible();
+                const bool pass = visible && gap == 5;
+                if (QFile f(out); f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                    QTextStream ts(&f);
+                    ts.setEncoding(QStringConverter::Utf8);
+                    ts << "menu=" << guard->x() << ',' << guard->y() << ' '
+                       << guard->width() << 'x' << guard->height()
+                       << " menuRight=" << (guard->x() + guard->width()) << '\n'
+                       << "subVisible=" << (visible ? 1 : 0)
+                       << " sub=" << subGuard->x() << ',' << subGuard->y() << ' '
+                       << subGuard->width() << 'x' << subGuard->height()
+                       << " gap=" << gap << " expected=5\n"
+                       << "RESULT: " << (pass ? "PASS" : "FAIL") << '\n';
+                }
+                guard->deleteLater();
+            });
+        } else {
+            if (QFile f(out); f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                QTextStream ts(&f);
+                ts << "menu=missing parent=missing RESULT: FAIL\n";
+            }
+            menu->deleteLater();
+        }
+    }
     else if (c == QLatin1String("groupmenu")) {
         QMenu *menu = buildContextMenu();
         QMenu *browse = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {

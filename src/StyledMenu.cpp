@@ -9,12 +9,14 @@
 #include "HudShell.h"
 
 #include <QActionGroup>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
 #include <QResizeEvent>
+#include <QScreen>
 #include <QShowEvent>
 #include <QToolTip>
 
@@ -313,6 +315,31 @@ void StyledMenu::refreshToolTips()
 
 void StyledMenu::showEvent(QShowEvent *event)
 {
+    // 子菜单贴合父菜单右缘（设计原型：与一级菜单边缘间距 5px）。
+    // Qt 内部按 QMenuPrivate::actionRect 的右缘定位子菜单，而 actionRect 的宽度
+    // 来自样式按原生 item 内容估算的 max_column_width，比本类自绘布局后的菜单
+    // 实际宽度大 17px 左右，导致子菜单被额外推远，出现 20~36px 的空隙。
+    // 在窗口映射前按父菜单实际宽度重算一次 X 坐标；右侧放不下时翻到左侧。
+    if (auto *parentMenu = qobject_cast<StyledMenu *>(parentWidget())) {
+        if (parentMenu->isVisible()) {
+            for (QAction *a : parentMenu->actions()) {
+                if (a->menu() != this)
+                    continue;
+                constexpr int kSubmenuGap = 5;
+                QScreen *scr = screen() ? screen() : QGuiApplication::primaryScreen();
+                const QRect avail = scr ? scr->availableGeometry() : QRect();
+                QPoint target = parentMenu->mapToGlobal(QPoint(parentMenu->width() + kSubmenuGap, 0));
+                target.setY(y());
+                if (avail.isValid() && target.x() + width() > avail.right() + 1)
+                    target.setX(parentMenu->mapToGlobal(QPoint(-width() - kSubmenuGap, 0)).x());
+                if (avail.isValid() && target.x() < avail.left())
+                    target.setX(avail.left());
+                move(target);
+                break;
+            }
+        }
+    }
+
     QMenu::showEvent(event);
 
     // 嵌套子菜单走不透明窗口（#98 实机防黑块），让 autoFillBackground 的补色
