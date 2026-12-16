@@ -297,7 +297,10 @@ int main(int argc, char **argv)
         for (const QString &key : hidden) {
             CHECK(bar.itemRectFor(key).isNull());
         }
-        // 翻页组在窄档退成「上一张 / 下一张」仍上岛，锁固定在末端。
+        // 窄档翻页组和滑条保持相邻，锁固定在末端。
+        CHECK(ids.indexOf(14) == ids.indexOf(11) + 1);
+        CHECK(ids.indexOf(12) == ids.indexOf(14) + 1);
+        CHECK(ids.last() == 15);
         CHECK(ids.contains(static_cast<int>(11)));   // Prev
         CHECK(ids.contains(static_cast<int>(14)));   // Next
         CHECK(ids.contains(static_cast<int>(15)));   // Lock

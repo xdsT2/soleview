@@ -281,8 +281,7 @@ public:
     // 分组按钮的局部矩形（总览打开时该位置是「分组方式」，关闭时是「缩略图栏」），
     // 菜单以上缘对齐它弹出。
     QRect groupButtonRect() const;
-    // 进度块（滑杆 + 页码）几何，ControlBar 局部坐标。连续翻页加载反馈用它
-    // 把「正在打开第 N 张」锚到页码旁；胶囊隐藏时调用方自行回落画布底部。
+    // 滑条局部坐标，供连续翻页加载反馈定位。
     QRect progressRect() const;
     int page() const { return m_page; }
     void setLocked(bool locked);
@@ -301,9 +300,7 @@ public:
     bool isWeakened() const { return m_weakened; }
     // 栏内交互 / 进度拖动 / 键盘焦点期间必须保持可见。
     bool keepVisible() const;
-    // 窗口可用宽度 -> 档位与自身宽度。阈值按各档「按钮 + 文案 + 留边」的实测
-    // 自然宽度加左右各 24px 呼吸位算，宽档 596 轨道、中档收到页码、窄档只留
-    // 上一张/下一张/更多；跨档带回滞 6px，避免阈值附近来回跳。
+    // 依据自然宽度和两侧各 24px 留白换档，回滞 6px。
     void setAvailableWidth(int width);
     int preferredWidth() const { return m_preferredWidth; }
     int trackWidth() const { return m_trackWidth; }
@@ -414,9 +411,7 @@ private:
         QRect rect;
         QString key;        // 自定义布局的语义 key（默认布局为空）
     };
-    // 三档：宽 = 全部；中 = 缩放加减 + 倍率 + 上一张 + 下一张 + 页码 + 锁定 +
-    // 更多（进度滑杆与总览/打开/旋转/全屏收进菜单）；窄 = 上一张 + 下一张 + 更多。
-    // 翻页两键相邻且都在进度区左侧（Edge 窄档滑条排在其右）。
+    // 中档收起缩放、旋转和全屏，窄档再收起打开、总览、胶片。
     enum class Tier { Wide, Medium, Narrow };
 
     QVector<Item> items() const;

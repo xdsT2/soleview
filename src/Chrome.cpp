@@ -1527,7 +1527,7 @@ constexpr int kIslandNavBtn = 30;    // 上一张/下一张
 constexpr int kIslandY = (kIslandH - kIslandBtn) / 2;
 constexpr int kIslandInnerGap = 3;
 constexpr int kIslandGroupGap = 3;
-constexpr int kIslandTrackWide = 120;      // Floating 定稿滑条宽 120（只有宽档带滑杆）
+constexpr int kIslandTrackWide = 120;      // Floating 定稿滑条宽 120
 // #124 第二套「长胶囊」三档滑条（对齐 20261216 定稿原型）：宽 248 / 中 164 / 窄 108，
 // 均使用 24px 凹槽长胶囊轨道 + 18px 白色圆球，不再画蓝色进度填充。
 constexpr int kCapsuleTrackWide = 248;
@@ -1541,7 +1541,7 @@ constexpr int kEdgeTrackMax = 320;         // Edge 滑条上限：最大化窗�
 constexpr int kEdgeTrackMin = 48;          // Edge 窄档滑条最小可用长度（下限，不收走）
 constexpr int kZoomCapsuleW = 52;   // 缩放胶囊：点击在 100% / 适合窗口 间切换
 constexpr int kZoomCapsuleH = 30;   // 与按钮同高，8px 圆角（不再是全圆胶囊）
-constexpr int kPageValueW = 41;
+constexpr int kCompactTrack = 72;
 constexpr int kProgressPadX = 7;     // 进度区左右呼吸位（定稿无内嵌底）
 
 } // namespace
@@ -1625,7 +1625,8 @@ void ControlBar::setSavePending(bool pending)
         return;
     }
     m_savePending = pending;
-    recomputeWidth();   // 宽档按钮入 / 出改变岛宽；中窄档只改「更多」菜单内容
+    m_tierResolved = false;
+    setAvailableWidth(m_availableWidth);
     update();
 }
 
@@ -1762,8 +1763,9 @@ ControlBar::Tier ControlBar::resolveTier(int availableWidth) const
 {
     // 长胶囊先压缩滑条，余量再不足时才进入收纳档。
     const int baseTrack = (m_style == Style::Capsule) ? kCapsuleTrackWide : kIslandTrackWide;
+    const int mediumTrack = (m_style == Style::Capsule) ? kCapsuleTrackMedium : kCompactTrack;
     const int wideThreshold = naturalWidthFor(Tier::Wide, baseTrack) + 2 * kTierBreath;
-    const int mediumThreshold = naturalWidthFor(Tier::Medium, 0) + 2 * kTierBreath;
+    const int mediumThreshold = naturalWidthFor(Tier::Medium, mediumTrack) + 2 * kTierBreath;
     // 回到更宽档要多 6 逻辑 px：阈值附近拖宽/拖窄不会来回跳档。
     if (availableWidth >= wideThreshold + (m_tier == Tier::Wide ? 0 : kTierHysteresis)) {
         return Tier::Wide;
@@ -1776,7 +1778,7 @@ ControlBar::Tier ControlBar::resolveTier(int availableWidth) const
 
 int ControlBar::naturalWidthFor(Tier t, int trackWidth) const
 {
-    if (!m_layoutKeys.isEmpty()) {
+    if (!m_layoutKeys.isEmpty() && t != Tier::Narrow) {
         return customNaturalWidth(t, trackWidth);
     }
     const QVector<Item> list = itemsFor(t, trackWidth);
@@ -1811,8 +1813,6 @@ void ControlBar::recomputeWidth()
     const bool edge = (m_style == Style::Edge);
     const bool capsule = (m_style == Style::Capsule);
     m_groupOffset = 0;   // 宽度测算先按左端起排，居中偏移在末尾按自然宽反推
-    // 宽档带进度滑杆；悬浮两套的中/窄档滑杆收进「更多」。Edge 窄档按口径把
-    // 滑条压到最小可用长度（48）继续保留，翻页按钮保持，不整条收走。
     if (m_tier == Tier::Wide) {
         if (edge) {
             // 操作区自然宽（不含滑条）；滑条在剩余宽度内取 [下限, 上限]，
@@ -1825,14 +1825,12 @@ void ControlBar::recomputeWidth()
         } else {
             m_trackWidth = kIslandTrackWide;
         }
-    } else if (edge && m_tier == Tier::Narrow) {
-        m_trackWidth = kEdgeTrackMin;
     } else if (capsule) {
         // #124：中档 164 / 窄档 108 都保留凹槽长胶囊滑条。
         m_trackWidth = (m_tier == Tier::Medium) ? kCapsuleTrackMedium
                                                 : kCapsuleTrackNarrow;
     } else {
-        m_trackWidth = 0;
+        m_trackWidth = kCompactTrack;
     }
     int width = naturalWidthFor(m_tier, m_trackWidth);
     // 极窄窗：先缩短轨道（下限 48），保住翻页热区与每个按钮的点击面积。
@@ -1871,7 +1869,6 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
     const int y = kIslandY;
     const bool wide = t == Tier::Wide;
     const bool medium = t == Tier::Medium;
-    const bool edge = (m_style == Style::Edge);
     const bool capsule = (m_style == Style::Capsule);
     // 长胶囊三档默认滑条长度（#124）：宽 248 / 中 164 / 窄 108。
     if (capsule && trackWidth <= 0) {
@@ -1885,7 +1882,7 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
     };
 
     // —— 打开 / 总览 / 缩略图（总览内同格位切成「分组方式」）——
-    if (wide) {
+    if (wide || medium) {
         place(Action::Open, kIslandBtn);
         x += kIslandInnerGap;
         // 图片总览入口紧挨缩略图条入口（2026-11-19 定稿：打开、总览、缩略图条）。
@@ -1897,8 +1894,7 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
         x += kIslandGroupGap;
     }
 
-    // —— 缩放：宽/中档保留加减与倍率胶囊；窄档整体进「更多」——
-    if (wide || medium) {
+    if (wide) {
         place(Action::ZoomOut, kIslandBtn);
         x += kIslandInnerGap;
         place(Action::ZoomValue, kZoomCapsuleW, kZoomCapsuleH);
@@ -1920,56 +1916,21 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
         x += kIslandGroupGap;
     }
 
-    // issue #44：两种翻页箭头相邻成组，统一排在进度区左侧。
-    // 宽档 = Prev → Next → 滑条 → 锁定；中档 = Prev → Next → 页码；
-    // 窄档沿用 Prev → Next → 更多（Edge 窄档仍保留最小长度滑条，排在两箭头右侧）。
-    place(Action::Prev, kIslandNavBtn, kIslandNavBtn);
-    x += kIslandInnerGap;
-    place(Action::Next, kIslandNavBtn, kIslandNavBtn);
-    // 进度块：宽档是滑条；中档只留页码（滑杆进更多）；窄档连页码一起收走。
-    // #124 长胶囊例外：宽/中/窄三档都保留 24px 高凹槽轨道（248/164/108）。
-    if (capsule) {
-        x += kIslandGroupGap;
-        x += kProgressPadX;
-        place(Action::PageSlider, trackWidth, qRound(kCapsuleTrackHeight));
-        x += 8;
-    } else if (wide) {
-        x += kIslandGroupGap;
-        x += kProgressPadX;
-        place(Action::PageSlider, trackWidth);
-        // 滑条旁不再常驻张数（两套样式一致），张数改为滑条悬停提示「当前/总张数」。
-        x += 8;
-    } else if (medium) {
-        // 中档没有滑条，页码是唯一的进度读数，保留常驻。
-        x += 8;
-        place(Action::PageValue, kPageValueW);
-    } else if (edge) {
-        // Edge 窄档：滑条压到最小长度保留（其余样式窄档整条收进「更多」），
-        // 但同样排在两枚翻页箭头右侧。
-        x += kIslandGroupGap;
-        x += kProgressPadX;
-        place(Action::PageSlider, trackWidth);
-        x += 8;
-    }
-
-    // —— 锁定：宽/中档常驻；窄档收进「更多」——
-    if (wide || medium) {
-        x += kIslandGroupGap;
-        place(Action::Lock, kIslandBtn);
-    }
-
-    // #6 待保存态：中/窄档也把「无损保存」留在岛上、与「更多」并列直接可点，
-    // 不收进「更多」菜单（宽档在旋转钮右侧，见上方宽档分支）。命中区同 kIslandBtn。
-    if (!wide && m_savePending) {
-        x += kIslandGroupGap;
-        place(Action::SaveLossless, kIslandBtn);
-    }
-
-    // —— 更多：中/窄档的兜底入口，永远排在最后 ——
     if (!wide) {
-        x += kIslandGroupGap;
+        if (m_savePending) {
+            place(Action::SaveLossless, kIslandBtn);
+            x += kIslandInnerGap;
+        }
         place(Action::More, kIslandBtn);
+        x += kIslandGroupGap;
     }
+    place(Action::Prev, kIslandNavBtn);
+    x += kIslandInnerGap;
+    place(Action::Next, kIslandNavBtn);
+    x += kIslandGroupGap + (wide ? kProgressPadX : 0);
+    place(Action::PageSlider, trackWidth, capsule ? qRound(kCapsuleTrackHeight) : kIslandBtn);
+    x += kIslandGroupGap + (wide ? 8 : 0);
+    place(Action::Lock, kIslandBtn);
 
     return out;
 }
@@ -2006,7 +1967,8 @@ void ControlBar::setButtonLayout(const QStringList &keys)
             return;
         m_layoutKeys.clear();
         m_hiddenCache.clear();
-        recomputeWidth();
+        m_tierResolved = false;
+        setAvailableWidth(m_availableWidth);
         update();
         return;
     }
@@ -2017,7 +1979,8 @@ void ControlBar::setButtonLayout(const QStringList &keys)
         return;
     m_layoutKeys = want;
     m_hiddenCache.clear();
-    recomputeWidth();
+    m_tierResolved = false;
+    setAvailableWidth(m_availableWidth);
     update();
 }
 
@@ -2053,18 +2016,14 @@ QRect ControlBar::itemRectFor(const QString &key) const
 }
 
 // 不裁剪的自然宽度：档位阈值按「整排内容」算，避免自定义后窄窗误判宽档。
-int ControlBar::customNaturalWidth(Tier t, int trackWidth) const
+int ControlBar::customNaturalWidth(Tier, int trackWidth) const
 {
-    const bool wide = t == Tier::Wide;
-    const bool medium = t == Tier::Medium;
     int w = kIslandPadX * 2;
     for (const QString &key : m_layoutKeys) {
         if (key == QLatin1String(DockLayout::Key::Separator)) {
             w += kSepWidth;
         } else if (key == QLatin1String(DockLayout::Key::Pager)) {
-            w += wide ? (kIslandBtn + 8 + trackWidth + 8 + kIslandBtn)
-                      : (medium ? (kIslandBtn + 8 + kPageValueW + 8 + kIslandBtn)
-                                : (kIslandBtn + 8 + kIslandBtn));
+            w += 2 * kIslandBtn + 3 * kIslandInnerGap + trackWidth;
         } else if (key == QLatin1String(DockLayout::Key::SaveLossless)) {
             if (m_savePending)
                 w += kIslandBtn + kIslandInnerGap;
@@ -2081,14 +2040,29 @@ QVector<ControlBar::Item> ControlBar::customItems(Tier t, int trackWidth) const
 {
     QVector<Item> out;
     m_hiddenCache.clear();
-    const bool wide = t == Tier::Wide;
-    const bool medium = t == Tier::Medium;
-    // 中/窄档放不下的普通动作收进「更多」；翻页组与锁是骨架，优先保。
-    const int budget = qMax(220, m_availableWidth - 2 * kIslandPadX);
+    QStringList keys = m_layoutKeys;
+    if (t == Tier::Narrow) {
+        // 先收集折叠项，再排固定骨架，避免分隔线挤掉翻页或锁。
+        keys.clear();
+        for (const QString &key : m_layoutKeys) {
+            if (key == QLatin1String(DockLayout::Key::Separator)
+                || key == QLatin1String(DockLayout::Key::Pager)
+                || key == QLatin1String(DockLayout::Key::Lock))
+                continue;
+            if (key == QLatin1String(DockLayout::Key::SaveLossless)) {
+                if (m_savePending)
+                    keys << key;
+            } else {
+                m_hiddenCache << key;
+            }
+        }
+        keys << QString::fromLatin1(DockLayout::Key::Pager)
+             << QString::fromLatin1(DockLayout::Key::Lock);
+    }
     int x = kIslandPadX + m_groupOffset;
     const int y = kIslandY;
 
-    auto fits = [&](int w) { return x + w + kIslandPadX <= budget; };
+
     auto place = [&](Action a, const QString &key, int w, int h) {
         out.append(Item{ a, QRect(x, y + (kIslandBtn - h) / 2, w, h), key });
         x += w;
@@ -2098,49 +2072,27 @@ QVector<ControlBar::Item> ControlBar::customItems(Tier t, int trackWidth) const
             x += kIslandInnerGap;
     };
 
-    for (const QString &key : m_layoutKeys) {
+    for (const QString &key : keys) {
         if (key == QLatin1String(DockLayout::Key::Separator)) {
             // 首尾与连续多余的分隔线不画（数据层已去掉，这里再兜一次）。
             if (out.isEmpty() || out.last().action == Action::Separator)
                 continue;
-            if (!fits(kSepWidth))
-                continue;
+
             place(Action::Separator, QString(), kSepWidth, kIslandBtn);
             continue;
         }
 
         if (key == QLatin1String(DockLayout::Key::Pager)) {
-            gap();
-            if (wide) {
-                int track = trackWidth;
-                int need = kIslandBtn + 8 + track + 8 + kIslandBtn;
-                if (!fits(need)) {
-                    // 先压滑条，再不行退成「上一张 / 下一张」。
-                    track = qBound(48, budget - x - kIslandPadX - kIslandBtn * 2 - 16, track);
-                    need = kIslandBtn + 8 + track + 8 + kIslandBtn;
-                }
-                if (fits(need)) {
-                    place(Action::Prev, QString(), kIslandBtn, kIslandBtn);
-                    x += 8;
-                    place(Action::PageSlider, QString(), track, kIslandBtn);
-                    x += 8;
-                    place(Action::Next, QString(), kIslandBtn, kIslandBtn);
-                } else {
-                    place(Action::Prev, QString(), kIslandBtn, kIslandBtn);
-                    x += 8;
-                    place(Action::Next, QString(), kIslandBtn, kIslandBtn);
-                }
-            } else if (medium && fits(kIslandBtn + 8 + kPageValueW + 8 + kIslandBtn)) {
-                place(Action::Prev, QString(), kIslandBtn, kIslandBtn);
-                x += 8;
-                place(Action::PageValue, QString(), kPageValueW, kIslandBtn);
-                x += 8;
-                place(Action::Next, QString(), kIslandBtn, kIslandBtn);
-            } else {
-                place(Action::Prev, QString(), kIslandBtn, kIslandBtn);
-                x += 8;
-                place(Action::Next, QString(), kIslandBtn, kIslandBtn);
+            if (!m_hiddenCache.isEmpty()) {
+                gap();
+                place(Action::More, QString(), kIslandBtn, kIslandBtn);
             }
+            gap();
+            place(Action::Prev, QString(), kIslandBtn, kIslandBtn);
+            x += kIslandInnerGap;
+            place(Action::Next, QString(), kIslandBtn, kIslandBtn);
+            x += kIslandInnerGap;
+            place(Action::PageSlider, QString(), trackWidth, kIslandBtn);
             continue;
         }
 
@@ -2149,27 +2101,8 @@ QVector<ControlBar::Item> ControlBar::customItems(Tier t, int trackWidth) const
             continue;   // 条件动作：没有待保存变更时不占位
 
         const int w = (a == Action::ZoomValue) ? kZoomCapsuleW : kIslandBtn;
-        // 底栏锁是固定末端的骨架，窄档也保留（其余普通动作窄档一律进「更多」）。
-        const bool skeleton = (a == Action::Lock);
-        const int gx = x;
         gap();
-        if ((!fits(w) || (t == Tier::Narrow && !skeleton))) {
-            if (!m_hiddenCache.contains(key))
-                m_hiddenCache << key;
-            x = gx;                 // 没放成，退回刚才加的间隔
-            continue;
-        }
         place(a, key, w, kIslandBtn);
-    }
-
-    // 有收起的项才出现「更多」。
-    if (!m_hiddenCache.isEmpty()) {
-        if (!out.isEmpty())
-            x += kIslandGroupGap;
-        if (fits(kIslandBtn))
-            place(Action::More, QString(), kIslandBtn, kIslandBtn);
-        else if (out.isEmpty())
-            place(Action::More, QString(), kIslandBtn, kIslandBtn);
     }
 
     // 末尾分隔线不该出现（锁固定末端时数据层已保证）。
@@ -2181,26 +2114,10 @@ QVector<ControlBar::Item> ControlBar::customItems(Tier t, int trackWidth) const
 QVector<int> ControlBar::hiddenActionIds() const
 {
     QVector<int> out;
-    const bool wide = m_tier == Tier::Wide;
-    const bool medium = m_tier == Tier::Medium;
-    const bool edge = (m_style == Style::Edge);
-    if (!wide) {
-        out << 0 << 1 << 2;   // 打开 / 总览 / 缩略图或分组
-    }
-    if (!wide && !medium) {
-        out << 3 << 4 << 5;   // 缩小 / 倍率 / 放大
-    }
-    if (!wide) {
-        out << 6 << 7;        // 旋转 / 全屏
-        // 进度滑杆：Edge 窄档压到 48 保留；长胶囊三档都保留（#124）；其余样式非宽档收走。
-        if (!(edge && m_tier == Tier::Narrow) && m_style != Style::Capsule)
-            out << 9;
-    }
-    // #6 「无损保存」在中/窄档待保存态也直接上岛（见 itemsFor），不进「更多」；
-    // 非待保存态该按钮本就不存在，无需藏入菜单。
-    if (m_tier == Tier::Narrow) {
-        out << 10 << 12;      // 页码 / 锁定
-    }
+    if (m_tier == Tier::Narrow)
+        out << 0 << 1 << 2;
+    if (m_tier != Tier::Wide)
+        out << 3 << 4 << 5 << 6 << 7;
     return out;
 }
 
@@ -2271,24 +2188,9 @@ QString ControlBar::layoutDump() const{
         .arg(itemParts.join(u'|'));
 }
 
-// 进度块外框（滑杆 + 页码 + 左右内边距）。
 QRect ControlBar::progressRect() const
 {
-    QRect track;
-    QRect page;
-    for (const Item &it : items()) {
-        if (it.action == Action::PageSlider) {
-            track = it.rect;
-        } else if (it.action == Action::PageValue) {
-            page = it.rect;
-        }
-    }
-    if (track.isNull() || page.isNull()) {
-        return QRect();
-    }
-    return QRect(track.left() - kProgressPadX, kIslandY - 3,
-                 page.right() + kProgressPadX - (track.left() - kProgressPadX) + 1,
-                 kIslandBtn + 6);
+    return sliderRect();
 }
 
 QRect ControlBar::sliderRect() const
