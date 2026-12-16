@@ -108,7 +108,8 @@ int main(int argc, char **argv)
     };
     const Case cases[] = {
         { Style::Floating, "floating", 120, 540, false },
-        { Style::Capsule,  "capsule",  288, 708, false },
+        // #124 第二套长胶囊：宽档轨道 248，自然宽 248 + 420 = 668。
+        { Style::Capsule,  "capsule",  248, 668, false },
         { Style::Edge,     "edge",       0,   0, true  },
     };
 
@@ -159,29 +160,45 @@ int main(int argc, char **argv)
         }
 
         if (c.style == Style::Capsule) {
+            // #124 长胶囊缩到 650 可用宽时按 248/164/108 三档模型进入中档：
+            // 轨道固定 164，页码让位给滑条，自然宽 452。
             bar.setAvailableWidth(650);
-            CHECK(bar.tierLevel() == 0);
-            CHECK(bar.trackWidth() == 182);
-            CHECK(bar.width() == 602);
+            CHECK(bar.tierLevel() == 1);
+            CHECK(bar.trackWidth() == 164);
+            CHECK(bar.width() == 452);
             checkNavAdjacent(parseItems(bar.layoutDump()));
         }
 
-        // —— 中档：Prev → Next → 页码，翻页键仍相邻且在读数左侧 ——
-        bar.setAvailableWidth(458);
+        // —— 中档：Prev → Next → 进度（悬浮/贴底是页码；长胶囊是 164 滑条）——
+        // 长胶囊中档阈值 452 + 48 = 500，用 520 落中档；其余样式维持 458。
+        bar.setAvailableWidth(c.style == Style::Capsule ? 520 : 458);
         CHECK(bar.tierLevel() == 1);
-        CHECK(bar.trackWidth() == 0);
+        if (c.style == Style::Capsule) {
+            CHECK(bar.trackWidth() == 164);
+        } else {
+            CHECK(bar.trackWidth() == 0);
+        }
         const QVector<Item> mediumItems = parseItems(bar.layoutDump());
         checkNavAdjacent(mediumItems);
         const Item *mNext = findItem(mediumItems, ActNext);
-        const Item *mPage = findItem(mediumItems, ActPageValue);
-        CHECK(mNext != nullptr && mPage != nullptr);
-        if (mNext && mPage) {
-            CHECK(mPage->rect.left() > mNext->rect.right());
-        }
-        if (!c.filledWidth) {
-            CHECK(bar.width() == 319);
+        if (c.style == Style::Capsule) {
+            const Item *mSlider = findItem(mediumItems, ActSlider);
+            CHECK(findItem(mediumItems, ActPageValue) == nullptr);
+            CHECK(mNext != nullptr && mSlider != nullptr);
+            if (mNext && mSlider)
+                CHECK(mSlider->rect.left() > mNext->rect.right());
+            CHECK(bar.width() == 452);
         } else {
-            CHECK(bar.width() == 458);
+            const Item *mPage = findItem(mediumItems, ActPageValue);
+            CHECK(mNext != nullptr && mPage != nullptr);
+            if (mNext && mPage) {
+                CHECK(mPage->rect.left() > mNext->rect.right());
+            }
+            if (!c.filledWidth) {
+                CHECK(bar.width() == 319);
+            } else {
+                CHECK(bar.width() == 458);
+            }
         }
 
         // 窄窗：悬浮两套轨道收起；Edge 外壳铺满可用宽、滑条压到 48 保留且不进隐藏表。
@@ -202,6 +219,16 @@ int main(int argc, char **argv)
                 CHECK(nSlider->rect.left() > nNext->rect.right());
                 CHECK(nMore->rect.left() > nSlider->rect.right());
             }
+        } else if (c.style == Style::Capsule) {
+            // #124：窄档保留 108 滑条（240 紧窄窗按差额压到 106 紧凑响应）。
+            CHECK(bar.width() <= 240);
+            CHECK(bar.trackWidth() == 106);
+            CHECK(!hasHidden(bar.hiddenActionIds(), 9));
+            CHECK(nSlider != nullptr && nMore != nullptr && nNext != nullptr);
+            if (nNext && nSlider && nMore) {
+                CHECK(nSlider->rect.left() > nNext->rect.right());
+                CHECK(nMore->rect.left() > nSlider->rect.right());
+            }
         } else {
             CHECK(bar.trackWidth() == 0);
             CHECK(bar.width() <= 240);
@@ -216,9 +243,9 @@ int main(int argc, char **argv)
         Chrome::ControlBar bar;
         bar.setStyle(style);
         bar.setPage(3, 10);
-        // Capsule 先缩到 120 px 才降档，因此与 Floating 的宽档下限相同。
-        const int wideBase = 540 + 2 * 24;
-        const int mediumBase = 319 + 2 * 24;
+        // Capsule #124 档位自然宽：宽档 668（248+420）、中档 452（164+288）。
+        const int wideBase = (style == Style::Capsule ? 668 : 540) + 2 * 24;
+        const int mediumBase = (style == Style::Capsule ? 452 : 319) + 2 * 24;
         bar.setAvailableWidth(1600);
         CHECK(bar.tierLevel() == 0);
         bar.setAvailableWidth(wideBase + 5);

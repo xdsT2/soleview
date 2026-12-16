@@ -90,7 +90,9 @@ inline const Node kNodes[] = {
     {"view_fitwidth",  "fit-width",    Leaf,   true,  "parent_view"},
     {"view_two_l2r",   "book",         Leaf,   true,  "parent_view"},
     {"view_two_r2l",   "book",         Leaf,   true,  "parent_view"},
-    {"parent_zoom",    "zoom",         Parent, false, "group_browse"},
+    // #124：缩放工具是基础查看能力，出厂必须默认可见（0.9.2.3 误置 false 导致
+    // 右键菜单丢失放大/缩小入口）；用户仍可在设置页关闭整组。
+    {"parent_zoom",    "zoom",         Parent, true,  "group_browse"},
     {"zoom_in",        "zoom-in",      Leaf,   true,  "parent_zoom"},
     {"zoom_out",       "zoom-out",     Leaf,   true,  "parent_zoom"},
     {"zoom_lock",      "lock",         Leaf,   true,  "parent_zoom"},

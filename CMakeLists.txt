@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SoleView VERSION 0.9.2.3 LANGUAGES CXX)
+project(SoleView VERSION 0.9.2.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -1043,6 +1043,15 @@ if(BUILD_TESTING)
             -DSOLEVIEW_WORK_ROOT=${CMAKE_BINARY_DIR}/ctest-perfbudget
             -P ${CMAKE_SOURCE_DIR}/tests/perf_budget_settings.cmake)
     set_tests_properties(perf-budget-settings PROPERTIES TIMEOUT 180)
+
+    # 缩放回归冒烟：右键菜单缩放工具入口默认可见，菜单真实 QAction 放大/缩小使 zoom 变化。
+    add_test(NAME zoom-assert.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_SOURCE_DIR=${CMAKE_SOURCE_DIR}
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_BINARY_DIR}/ctest-zoom
+            -P ${CMAKE_SOURCE_DIR}/tests/zoom_assert.cmake)
+    set_tests_properties(zoom-assert.smoke PROPERTIES TIMEOUT 45)
 
     # #50：异步删除纯逻辑（提示文案映射 / 防重复状态机 / 延迟 env），不依赖 COM。
     add_executable(soleview-async-trash-test

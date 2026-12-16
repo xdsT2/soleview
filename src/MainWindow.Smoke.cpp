@@ -462,6 +462,84 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("zoomin"))     onZoomIn();
     else if (c == QLatin1String("zoomout"))    onZoomOut();
+    // zoomassert[:out] —— 自动化冒烟断言：右键菜单「缩放工具」入口及子项默认可见，
+    // 通过菜单里的真实 QAction 触发放大/缩小，等待动画后断言画布 zoom 增大/减小。
+    else if (c.startsWith(QLatin1String("zoomassert"))) {
+        const QString out = c.startsWith(QLatin1String("zoomassert:"))
+                                ? c.mid(11).trimmed() : QStringLiteral("Temp/zoom-assert.txt");
+        QStringList lines;
+        bool pass = true;
+        auto expect = [&](bool ok, const char *what) {
+            lines << QStringLiteral("%1: %2").arg(ok ? QStringLiteral("OK") : QStringLiteral("FAIL"),
+                                                 QLatin1String(what));
+            if (!ok) {
+                pass = false;
+            }
+        };
+        if (m_canvas && m_currentImage.isNull() == false) {
+            QMenu *menu = buildContextMenu();
+            QMenu *zoomMenu = nullptr;
+            QAction *ctxZoomIn = nullptr;
+            QAction *ctxZoomOut = nullptr;
+            bool zoomEntryVisible = false;
+            std::function<void(QMenu *)> walk = [&](QMenu *m) {
+                for (QAction *a : m->actions()) {
+                    const QString id = a->property(CtxMenu::kIdProp).toString();
+                    if (id == QLatin1String("parent_zoom")) {
+                        zoomEntryVisible = a->isVisible() && !a->isSeparator();
+                        zoomMenu = a->menu();
+                    } else if (id == QLatin1String("zoom_in")) {
+                        ctxZoomIn = a;
+                    } else if (id == QLatin1String("zoom_out")) {
+                        ctxZoomOut = a;
+                    }
+                    if (a->menu()) {
+                        walk(a->menu());
+                    }
+                }
+            };
+            walk(menu);
+            expect(zoomEntryVisible, "context menu parent_zoom visible");
+            expect(zoomMenu != nullptr && zoomMenu->actions().size() >= 6,
+                   "Zoom Tools submenu exists with >=6 actions");
+            expect(ctxZoomIn != nullptr && ctxZoomIn->isVisible(), "context menu zoom_in visible");
+            expect(ctxZoomOut != nullptr && ctxZoomOut->isVisible(), "context menu zoom_out visible");
+
+            auto pump = [](int ms) {
+                QElapsedTimer t;
+                t.start();
+                while (t.elapsed() < ms) {
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                    QThread::msleep(5);
+                }
+            };
+            const qreal z0 = m_canvas->zoom();
+            if (ctxZoomIn) {
+                ctxZoomIn->trigger();
+            }
+            pump(500);
+            const qreal z1 = m_canvas->zoom();
+            if (ctxZoomOut) {
+                ctxZoomOut->trigger();
+            }
+            pump(500);
+            const qreal z2 = m_canvas->zoom();
+            expect(z1 > z0 * 1.001, "zoom_in action increases canvas zoom");
+            expect(z2 < z1 * 0.999, "zoom_out action decreases canvas zoom");
+            lines << QStringLiteral("zoom0=%1 zoom1=%2 zoom2=%3")
+                         .arg(QString::number(z0, 'f', 6),
+                              QString::number(z1, 'f', 6),
+                              QString::number(z2, 'f', 6));
+            delete menu;
+        } else {
+            expect(false, "canvas/image ready for zoom assert");
+        }
+        lines << (pass ? QStringLiteral("RESULT: PASS") : QStringLiteral("RESULT: FAIL"));
+        QFile f(out);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            f.write(lines.join(QLatin1Char('\n')).toUtf8() + '\n');
+        }
+    }
     else if (c == QLatin1String("rotateleft")) onRotateLeft();
     else if (c == QLatin1String("rotateright")) onRotateRight();
     // savelossless —— 走底栏「无损保存」按钮同一条写回链路（手动模式取证）。
@@ -3491,6 +3569,58 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 「最大书签数」上限淘汰（B4）。
     else if (c == QLatin1String("fav")) {
         onToggleFavorite();
+    }
+    else if (c == QLatin1String("ctxmenutime")) {
+        // #124 性能探针：连续 5 次重建 + polish + 布局 + 离屏渲染右键菜单，
+        // 输出各阶段平均/最小/最大毫秒数，用于对比优化前后右键卡顿。
+        QList<qreal> buildMs, layoutMs, paintMs, totalMs;
+        int w = 0, h = 0, count = 0;
+        for (int iter = 0; iter < 5; ++iter) {
+            QElapsedTimer et;
+            et.start();
+            QMenu *menu = buildContextMenu();
+            const qreal bms = et.nsecsElapsed() / 1000000.0;
+            et.restart();
+            menu->ensurePolished();
+            menu->adjustSize();
+            const QSize sz = menu->size();
+            w = sz.width();
+            h = sz.height();
+            if (iter == 0)
+                count = appMenuBodyActions(menu).size();
+            const qreal lms = et.nsecsElapsed() / 1000000.0;
+            et.restart();
+            QPixmap pm(sz);
+            pm.fill(Qt::transparent);
+            menu->render(&pm);
+            const qreal pms = et.nsecsElapsed() / 1000000.0;
+            delete menu;
+            buildMs << bms;
+            layoutMs << lms;
+            paintMs << pms;
+            totalMs << (bms + lms + pms);
+        }
+        auto stat = [](const QList<qreal> &v, qreal *mn, qreal *mx) {
+            qreal sum = 0, lo = 1e9, hi = 0;
+            for (qreal x : v) { sum += x; lo = qMin(lo, x); hi = qMax(hi, x); }
+            *mn = lo; *mx = hi;
+            return sum / qMax(1, int(v.size()));
+        };
+        qreal bmn, bmx, lmn, lmx, pmn, pmx, tmn, tmx;
+        const qreal bavg = stat(buildMs, &bmn, &bmx);
+        const qreal lavg = stat(layoutMs, &lmn, &lmx);
+        const qreal pavg = stat(paintMs, &pmn, &pmx);
+        const qreal tavg = stat(totalMs, &tmn, &tmx);
+        if (QFile f(QStringLiteral("Temp/ctxmenu-time.txt"));
+            f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream ts(&f);
+            ts.setEncoding(QStringConverter::Utf8);
+            ts << "iterations=5 size=" << w << 'x' << h << " actions=" << count << '\n'
+               << QStringLiteral("build avg=%1 min=%2 max=%3\n").arg(bavg, 0, 'f', 2).arg(bmn, 0, 'f', 2).arg(bmx, 0, 'f', 2)
+               << QStringLiteral("layout avg=%1 min=%2 max=%3\n").arg(lavg, 0, 'f', 2).arg(lmn, 0, 'f', 2).arg(lmx, 0, 'f', 2)
+               << QStringLiteral("paint avg=%1 min=%2 max=%3\n").arg(pavg, 0, 'f', 2).arg(pmn, 0, 'f', 2).arg(pmx, 0, 'f', 2)
+               << QStringLiteral("total avg=%1 min=%2 max=%3\n").arg(tavg, 0, 'f', 2).arg(tmn, 0, 'f', 2).arg(tmx, 0, 'f', 2);
+        }
     }
     else if (c == QLatin1String("ctxmenu")) {
         QMenu *menu = buildContextMenu();

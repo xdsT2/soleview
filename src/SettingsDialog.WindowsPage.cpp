@@ -575,6 +575,13 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
                 return;
             r.row.toggle->setEnabled(usable);
             r.row.row->setEnabled(true);   // 命中过滤器自身判 isEnabled，行不禁用
+            // #124：禁用态行（Beta 通道跳过注册时开关不可操作）打上 ctrlUsable=false，
+            // QSS 取消其悬停底色，避免首行出现一块比下方行更暗的矩形块。
+            if (r.row.row) {
+                r.row.row->setProperty("ctrlUsable", usable);
+                r.row.row->style()->unpolish(r.row.row);
+                r.row.row->style()->polish(r.row.row);
+            }
             // QSS 的 rowLabel 颜色会盖掉禁用调色板：灰显必须显式写样式
             const QString grey = QStringLiteral(
                 "color:%1;").arg(QLatin1String(UiStyle::fluent::disabled()));

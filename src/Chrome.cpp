@@ -199,10 +199,13 @@ struct ButtonPalette {
 
 QColor blendColor(const QColor &a, const QColor &b, qreal t)
 {
+    // 2026-12-16 #124：四个通道一起插值。此前只插值 RGB、恒输出 alpha=255，
+    // 半透明白底 rgba(255,255,255,0.09) 被画成不透明纯白块（顶栏/底栏悬停白块根因）。
     t = qBound(0.0, t, 1.0);
     return QColor(qRound(a.red() + (b.red() - a.red()) * t),
                   qRound(a.green() + (b.green() - a.green()) * t),
-                  qRound(a.blue() + (b.blue() - a.blue()) * t));
+                  qRound(a.blue() + (b.blue() - a.blue()) * t),
+                  qRound(a.alpha() + (b.alpha() - a.alpha()) * t));
 }
 
 // 开始绘制一个按钮：底色 / 描边 / 焦点环按状态出图，内容随后用同一坐标绘制。
@@ -1525,8 +1528,12 @@ constexpr int kIslandY = (kIslandH - kIslandBtn) / 2;
 constexpr int kIslandInnerGap = 3;
 constexpr int kIslandGroupGap = 3;
 constexpr int kIslandTrackWide = 120;      // Floating 定稿滑条宽 120（只有宽档带滑杆）
-constexpr int kCapsuleTrackWide = 288;
-constexpr int kCapsuleTrackMin = 120;
+// #124 第二套「长胶囊」三档滑条（对齐 20261216 定稿原型）：宽 248 / 中 164 / 窄 108，
+// 均使用 24px 凹槽长胶囊轨道 + 18px 白色圆球，不再画蓝色进度填充。
+constexpr int kCapsuleTrackWide = 248;
+constexpr int kCapsuleTrackMedium = 164;
+constexpr int kCapsuleTrackNarrow = 108;
+constexpr int kCapsuleTrackMin = 48;       // 极端窄窗兜底下限
 constexpr qreal kCapsuleTrackHeight = 24.0;
 constexpr qreal kCapsuleThumbRadius = 9.0;
 constexpr qreal kCapsuleActiveThumbRadius = 10.0;
@@ -1754,7 +1761,7 @@ int ControlBar::tierLevel() const
 ControlBar::Tier ControlBar::resolveTier(int availableWidth) const
 {
     // 长胶囊先压缩滑条，余量再不足时才进入收纳档。
-    const int baseTrack = (m_style == Style::Capsule) ? kCapsuleTrackMin : kIslandTrackWide;
+    const int baseTrack = (m_style == Style::Capsule) ? kCapsuleTrackWide : kIslandTrackWide;
     const int wideThreshold = naturalWidthFor(Tier::Wide, baseTrack) + 2 * kTierBreath;
     const int mediumThreshold = naturalWidthFor(Tier::Medium, 0) + 2 * kTierBreath;
     // 回到更宽档要多 6 逻辑 px：阈值附近拖宽/拖窄不会来回跳档。
@@ -1813,22 +1820,24 @@ void ControlBar::recomputeWidth()
             const int fixed = naturalWidthFor(Tier::Wide, 0);
             m_trackWidth = qBound(kIslandTrackWide, m_availableWidth - fixed, kEdgeTrackMax);
         } else if (capsule) {
-            const int fixed = naturalWidthFor(Tier::Wide, 0);
-            m_trackWidth = qBound(kCapsuleTrackMin,
-                                  m_availableWidth - fixed - 2 * kTierBreath,
-                                  kCapsuleTrackWide);
+            // #124 原型：宽档固定 248px；只有可用宽不足时才收缩（下限 48）。
+            m_trackWidth = kCapsuleTrackWide;
         } else {
             m_trackWidth = kIslandTrackWide;
         }
     } else if (edge && m_tier == Tier::Narrow) {
         m_trackWidth = kEdgeTrackMin;
+    } else if (capsule) {
+        // #124：中档 164 / 窄档 108 都保留凹槽长胶囊滑条。
+        m_trackWidth = (m_tier == Tier::Medium) ? kCapsuleTrackMedium
+                                                : kCapsuleTrackNarrow;
     } else {
         m_trackWidth = 0;
     }
     int width = naturalWidthFor(m_tier, m_trackWidth);
-    // 宽档极窄窗：先缩短轨道（下限 48），保住翻页热区与每个按钮的点击面积。
-    if (width > m_availableWidth && m_trackWidth > kEdgeTrackMin) {
-        m_trackWidth = qMax(kEdgeTrackMin, m_trackWidth - (width - m_availableWidth));
+    // 极窄窗：先缩短轨道（下限 48），保住翻页热区与每个按钮的点击面积。
+    if (width > m_availableWidth && m_trackWidth > kCapsuleTrackMin) {
+        m_trackWidth = qMax(kCapsuleTrackMin, m_trackWidth - (width - m_availableWidth));
         width = naturalWidthFor(m_tier, m_trackWidth);
     }
     m_preferredWidth = width;
@@ -1863,6 +1872,12 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
     const bool wide = t == Tier::Wide;
     const bool medium = t == Tier::Medium;
     const bool edge = (m_style == Style::Edge);
+    const bool capsule = (m_style == Style::Capsule);
+    // 长胶囊三档默认滑条长度（#124）：宽 248 / 中 164 / 窄 108。
+    if (capsule && trackWidth <= 0) {
+        trackWidth = wide ? kCapsuleTrackWide
+                          : (medium ? kCapsuleTrackMedium : kCapsuleTrackNarrow);
+    }
 
     auto place = [&](Action a, int w, int h = kIslandBtn) {
         out.append(Item{ a, QRect(x, y + (kIslandBtn - h) / 2, w, h) });
@@ -1911,9 +1926,14 @@ QVector<ControlBar::Item> ControlBar::itemsFor(Tier t, int trackWidth) const
     place(Action::Prev, kIslandNavBtn, kIslandNavBtn);
     x += kIslandInnerGap;
     place(Action::Next, kIslandNavBtn, kIslandNavBtn);
-    // 进度块：宽档是滑条；中档只留页码（滑杆进更多）；窄档连页码一起收走，
-    // 页数仍在右下角序号与菜单里可读。
-    if (wide) {
+    // 进度块：宽档是滑条；中档只留页码（滑杆进更多）；窄档连页码一起收走。
+    // #124 长胶囊例外：宽/中/窄三档都保留 24px 高凹槽轨道（248/164/108）。
+    if (capsule) {
+        x += kIslandGroupGap;
+        x += kProgressPadX;
+        place(Action::PageSlider, trackWidth, qRound(kCapsuleTrackHeight));
+        x += 8;
+    } else if (wide) {
         x += kIslandGroupGap;
         x += kProgressPadX;
         place(Action::PageSlider, trackWidth);
@@ -2172,8 +2192,8 @@ QVector<int> ControlBar::hiddenActionIds() const
     }
     if (!wide) {
         out << 6 << 7;        // 旋转 / 全屏
-        // 进度滑杆：Edge 窄档压到 48 保留，不进隐藏表；其余样式非宽档收走。
-        if (!(edge && m_tier == Tier::Narrow))
+        // 进度滑杆：Edge 窄档压到 48 保留；长胶囊三档都保留（#124）；其余样式非宽档收走。
+        if (!(edge && m_tier == Tier::Narrow) && m_style != Style::Capsule)
             out << 9;
     }
     // #6 「无损保存」在中/窄档待保存态也直接上岛（见 itemsFor），不进「更多」；
@@ -2314,7 +2334,8 @@ int ControlBar::sliderPageFromX(int x) const
 
 qreal ControlBar::sliderInset() const
 {
-    return 7.0;
+    // 长胶囊的白色圆球半径 9-10px，滑块圆心距轨道两端 12px，避免压出圆角。
+    return (m_style == Style::Capsule) ? 12.0 : 7.0;
 }
 
 void ControlBar::showCapsulePageWhileDragging()
@@ -2400,9 +2421,9 @@ void ControlBar::paintEvent(QPaintEvent *)
         p.drawLine(QPointF(0, 1.5), QPointF(width(), 1.5));
     } else {
         const bool capsule = (m_style == Style::Capsule);
-        const qreal radius = capsule ? 21.0 : kIslandRadius;
+        const qreal radius = capsule ? kCapsuleRadius - 0.5 : kIslandRadius;
         const QRectF shell = capsule
-                                 ? QRectF(0.5, 1.0, width() - 1.0, kIslandH - 2.0)
+                                 ? QRectF(0.5, 0.5, width() - 1.0, kIslandH - 1.0)
                                  : QRectF(0.5, 0.5, width() - 1.0, kIslandH - 1.0);
         QPainterPath shape;
         shape.addRoundedRect(shell, radius, radius);
@@ -2439,6 +2460,66 @@ void ControlBar::paintEvent(QPaintEvent *)
         }
 
         if (it.action == Action::PageSlider) {
+            if (m_style == Style::Capsule) {
+                p.save();
+                const bool enabled = sliderEnabled();
+                if (!enabled) {
+                    p.setOpacity(p.opacity() * 0.58);
+                }
+                // #124 第二套长胶囊：24px 凹槽长圆角轨道（无蓝色进度条），
+                // 18px 白色圆球；悬停/拖拽时放大到 20px 并加深投影。
+                const QRectF groove = QRectF(r.left(), r.center().y() - kCapsuleTrackHeight / 2.0 + 0.5,
+                                             r.width(), kCapsuleTrackHeight);
+                const qreal gr = kCapsuleTrackHeight / 2.0;
+                QPainterPath gp;
+                gp.addRoundedRect(groove, gr, gr);
+                p.setPen(Qt::NoPen);
+                p.setBrush(light ? QColor(214, 216, 221, 235) : QColor(14, 15, 18, 235));
+                p.drawPath(gp);
+                p.save();
+                p.setClipPath(gp);
+                // 顶部内阴影（原型 inset 0 1px 2px rgba(0,0,0,.55)）。
+                QLinearGradient inner(groove.topLeft(), QPointF(groove.left(), groove.top() + 4.5));
+                inner.setColorAt(0.0, QColor(0, 0, 0, light ? 46 : 140));
+                inner.setColorAt(1.0, QColor(0, 0, 0, 0));
+                p.fillRect(QRectF(groove.left(), groove.top(), groove.width(), 4.5), inner);
+                // 底部 1px 外高光（原型 0 1px 0 rgba(255,255,255,.08)）。
+                p.setPen(QPen(QColor(255, 255, 255, light ? 150 : 22), 1));
+                p.drawLine(QPointF(groove.left() + gr, groove.bottom() - 0.5),
+                           QPointF(groove.right() - gr, groove.bottom() - 0.5));
+                p.restore();
+                p.setPen(QPen(light ? QColor(0, 0, 0, 40) : QColor(255, 255, 255, 26), 1));
+                p.setBrush(Qt::NoBrush);
+                p.drawPath(gp);
+
+                const qreal inset = sliderInset();
+                const qreal left = groove.left() + inset;
+                const qreal right = groove.right() - inset;
+                const qreal ratio = enabled ? (m_page - 1) / qMax(1.0, qreal(m_pageCount - 1)) : 0.0;
+                const qreal thumbX = left + ratio * (right - left);
+                const QPointF center(thumbX, groove.center().y());
+                const QPointF offset = m_capsulePointer - center;
+                const qreal hitR = kCapsuleActiveThumbRadius + 2.0;
+                const bool nearThumb = offset.x() * offset.x() + offset.y() * offset.y()
+                                       <= hitR * hitR;
+                const bool hot = m_dragging || m_hover == i || nearThumb;
+                const qreal thumbR = hot ? kCapsuleActiveThumbRadius : kCapsuleThumbRadius;
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0, 0, 0, light ? 44 : 110));
+                p.drawEllipse(center + QPointF(0, 1.2), thumbR + 0.3, thumbR + 0.3);
+                if (!enabled) {
+                    p.setBrush(QColor(light ? 0xB8 : 0x98, light ? 0xBA : 0x9A,
+                                      light ? 0xBF : 0xA0));
+                } else {
+                    p.setBrush(QColor(0xF5, 0xF5, 0xF7));
+                }
+                p.drawEllipse(center, thumbR, thumbR);
+                p.setPen(QPen(QColor(0, 0, 0, light ? 30 : 60), 0.5));
+                p.setBrush(Qt::NoBrush);
+                p.drawEllipse(center, thumbR - 0.25, thumbR - 0.25);
+                p.restore();
+                continue;
+            }
             p.save();
             const bool enabled = sliderEnabled();
             if (!enabled) {
@@ -2495,7 +2576,8 @@ void ControlBar::paintEvent(QPaintEvent *)
                 bg = blendColor(bg, HIG::press(light), v.press);
             }
             const QRectF cap(r);
-            const qreal capRadius = (m_style == Style::Capsule) ? cap.height() / 2.0 : 7.0;
+            // #124：缩放胶囊保持 8px 圆角（底栏按钮仍是圆角胶囊，16px 圆角）。
+            const qreal capRadius = 8.0;
             p.setPen(QPen(border, 1));
             p.setBrush(bg);
             p.drawRoundedRect(cap.adjusted(0.5, 0.5, -0.5, -0.5), capRadius, capRadius);

@@ -234,6 +234,7 @@ html, body {
   gap: 2px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 .sv-tb-brand {
   width: 24px;
@@ -358,10 +359,22 @@ html, body {
 .sv-win-btn.close:hover { background: #E81123; color: #FFFFFF; }
 .sv-win-btn svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 1.15; }
 
-/* Narrow tier TopBar label collapse */
-.sv-win[data-tier="narrow"] .sv-tb-btn .sv-tb-txt { display: none; }
-.sv-win[data-tier="narrow"] .sv-tb-btn { padding: 0 6px; }
-.sv-win[data-tier="narrow"] .sv-win-btn { width: 34px; }
+/* Narrow tier & responsive compact container classes (driven by ResizeObserver on svWin) */
+.sv-win[data-tier="narrow"] .sv-tb-btn .sv-tb-txt,
+.sv-win.is-compact .sv-tb-btn .sv-tb-txt { display: none; }
+.sv-win[data-tier="narrow"] .sv-tb-btn,
+.sv-win.is-compact .sv-tb-btn { padding: 0 6px; }
+.sv-win[data-tier="narrow"] .sv-win-btn,
+.sv-win.is-compact .sv-win-btn { width: 32px; }
+.sv-win.is-tiny .sv-tb-filename { display: none; }
+.sv-win.is-tiny .sv-win-btn { width: 28px; }
+.sv-win.is-tiny .sv-tb-icon { width: 25px; }
+.sv-win.is-tiny .sv-dock { padding: 0 5px; gap: 1px; }
+.sv-win.is-tiny .sv-dock-btn { width: 26px; height: 28px; }
+.sv-win.is-tiny .sv-zoom-pill { min-width: 42px; padding: 0 6px; font-size: 11px; }
+.sv-win.is-tiny .sv-dock-gap { width: 2px; }
+.sv-win.is-tiny .sv-slider-wrap { width: 56px; min-width: 44px; margin: 0 2px; }
+.sv-win.is-tiny[data-dock="capsule"] .sv-slider-wrap { width: 56px; min-width: 44px; margin: 0 2px; }
 
 /* ===== Main Viewport Canvas ===== */
 .sv-stage {
@@ -799,16 +812,56 @@ html, body {
   pointer-events: none;
 }
 
-/* Style 2: Capsule */
+/* Style 2: Capsule (24px recessed groove track, no blue fill, large white circle inside groove) */
 .sv-win[data-dock="capsule"] .sv-dock {
   bottom: 25px;
-  height: 42px;
+  height: 44px;
   border-radius: 999px;
-  padding: 0 12px;
+  padding: 0 11px;
 }
-.sv-win[data-dock="capsule"] .sv-zoom-pill { border-radius: 999px; }
+.sv-win[data-dock="capsule"] .sv-zoom-pill { border-radius: 8px; }
 .sv-win[data-dock="capsule"] .sv-dock-btn { border-radius: 999px; }
-.sv-win[data-dock="capsule"] .sv-slider-wrap { width: 126px; }
+.sv-win[data-dock="capsule"] .sv-slider-wrap {
+  width: 248px;
+  min-width: 112px;
+  flex-shrink: 1;
+  margin: 0 8px;
+}
+.sv-win[data-dock="capsule"][data-tier="medium"] .sv-slider-wrap {
+  width: 164px;
+  margin: 0 6px;
+}
+.sv-win[data-dock="capsule"][data-tier="narrow"] .sv-slider-wrap {
+  width: 108px;
+  margin: 0 4px;
+}
+.sv-win[data-dock="capsule"] .sv-slider-track {
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(14, 15, 18, 0.88);
+  box-shadow: inset 0 1px 2.5px rgba(0,0,0,0.55), 0 0.5px 0 rgba(255,255,255,0.09);
+}
+.sv-win[data-theme="light"][data-dock="capsule"] .sv-slider-track {
+  background: rgba(214, 216, 221, 0.94);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.14), 0 0.5px 0 rgba(255,255,255,0.85);
+}
+.sv-win[data-dock="capsule"] .sv-slider-fill { display: none; }
+.sv-win[data-dock="capsule"] .sv-slider-thumb {
+  width: 18px;
+  height: 18px;
+  background: #F5F5F7;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.44), 0 0 0 0.5px rgba(0,0,0,0.10);
+}
+.sv-win[data-theme="light"][data-dock="capsule"] .sv-slider-thumb {
+  background: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.28), 0 0 0 0.5px rgba(0,0,0,0.12);
+}
+.sv-win[data-dock="capsule"] .sv-slider-wrap:hover .sv-slider-thumb,
+.sv-win[data-dock="capsule"] .sv-slider-wrap.dragging .sv-slider-thumb {
+  width: 20px;
+  height: 20px;
+}
+.sv-win[data-dock="capsule"] .sv-slider-tip { bottom: 38px; }
 
 /* Style 3: Edge */
 .sv-win[data-dock="edge"] .sv-dock {
@@ -3256,6 +3309,7 @@ html, body {
   }
 
   /* ===== Render Bottom ControlBar (Authentic SoleView Order) ===== */
+  let sliderDragging = false;
   function renderDock() {
     if (state.mode === 'empty') {
       svDock.classList.add('hidden');
@@ -3266,7 +3320,10 @@ html, body {
     const isOv = state.mode === 'overview';
     const isNarrow = state.tier === 'narrow' || (svWin.clientWidth > 0 && svWin.clientWidth < 600);
     const p = PHOTOS[state.index];
-    const pct = PHOTOS.length > 1 ? (state.index / (PHOTOS.length - 1)) * 100 : 0;
+    const frac = PHOTOS.length > 1 ? state.index / (PHOTOS.length - 1) : 0;
+    const pct = frac * 100;
+    const isCap = state.dock === 'capsule';
+    const thumbLeft = isCap ? `calc(12px + (100% - 24px) * ${frac})` : `${pct}%`;
 
     if (isOv) {
       const densityLevel = state.ovCols - 1; // 2..5 / 5
@@ -3298,15 +3355,27 @@ html, body {
         ${hideSecondary ? '' : `<button class="sv-dock-btn" data-act="fullscreen" title="全屏查看 (F11)">${ico('fullscreen', 16)}</button>`}
         ${hideSecondary ? `<button class="sv-dock-btn ${state.openPop==='more'?'active':''}" data-act="more" title="更多工具">${ico('more', 16)}</button>` : ''}
         <span class="sv-dock-gap"></span>
-        <button class="sv-dock-btn" data-act="prev" title="上一张 (←)">${ico('chevL', 16)}</button>
-        <button class="sv-dock-btn" data-act="next" title="下一张 (→)">${ico('chevR', 16)}</button>
-        <div class="sv-slider-wrap" id="svSliderWrap">
-          <div class="sv-slider-track" id="svSliderTrack">
-            <div class="sv-slider-fill" style="width:${pct}%"></div>
-            <div class="sv-slider-thumb" style="left:${pct}%"></div>
+        ${isCap ? `
+          <button class="sv-dock-btn" data-act="prev" title="上一张 (←)">${ico('chevL', 16)}</button>
+          <div class="sv-slider-wrap ${sliderDragging ? 'dragging' : ''}" id="svSliderWrap">
+            <div class="sv-slider-track" id="svSliderTrack">
+              <div class="sv-slider-fill" style="width:${pct}%"></div>
+              <div class="sv-slider-thumb" style="left:${thumbLeft}"></div>
+            </div>
+            <div class="sv-slider-tip" id="svSliderTip" style="left:${thumbLeft}">${state.index + 1} / ${PHOTOS.length} · ${p.name}</div>
           </div>
-          <div class="sv-slider-tip" id="svSliderTip" style="left:${pct}%">${state.index + 1} / ${PHOTOS.length} · ${p.name}</div>
-        </div>
+          <button class="sv-dock-btn" data-act="next" title="下一张 (→)">${ico('chevR', 16)}</button>
+        ` : `
+          <button class="sv-dock-btn" data-act="prev" title="上一张 (←)">${ico('chevL', 16)}</button>
+          <button class="sv-dock-btn" data-act="next" title="下一张 (→)">${ico('chevR', 16)}</button>
+          <div class="sv-slider-wrap ${sliderDragging ? 'dragging' : ''}" id="svSliderWrap">
+            <div class="sv-slider-track" id="svSliderTrack">
+              <div class="sv-slider-fill" style="width:${pct}%"></div>
+              <div class="sv-slider-thumb" style="left:${thumbLeft}"></div>
+            </div>
+            <div class="sv-slider-tip" id="svSliderTip" style="left:${thumbLeft}">${state.index + 1} / ${PHOTOS.length} · ${p.name}</div>
+          </div>
+        `}
         <button class="sv-dock-btn ${state.dockLocked ? 'active' : ''}" data-act="dockLock" title="锁定底栏">${ico(state.dockLocked ? 'lockFilled' : 'lockOpen', 16)}</button>
       `;
       bindSlider();
@@ -3320,26 +3389,36 @@ html, body {
     });
   }
 
+  function updateSliderFromClientX(clientX) {
+    const track = $('svSliderTrack');
+    if (!track) return;
+    const r = track.getBoundingClientRect();
+    const inset = state.dock === 'capsule' ? 12 : 0;
+    const span = Math.max(1, r.width - inset * 2);
+    const frac = Math.max(0, Math.min(1, (clientX - (r.left + inset)) / span));
+    const idx = Math.round(frac * (PHOTOS.length - 1));
+    if (idx !== state.index) selectPhoto(idx);
+  }
+  window.addEventListener('pointermove', (e) => {
+    if (sliderDragging) updateSliderFromClientX(e.clientX);
+  });
+  window.addEventListener('pointerup', () => {
+    if (!sliderDragging) return;
+    sliderDragging = false;
+    const wrap = $('svSliderWrap');
+    if (wrap) wrap.classList.remove('dragging');
+  });
+
   function bindSlider() {
     const wrap = $('svSliderWrap');
     const track = $('svSliderTrack');
     if (!track) return;
-    const updateFromClientX = (clientX) => {
-      const r = track.getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-      const idx = Math.round(frac * (PHOTOS.length - 1));
-      if (idx !== state.index) selectPhoto(idx);
-    };
     track.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      sliderDragging = true;
       wrap.classList.add('dragging');
-      track.setPointerCapture(e.pointerId);
-      updateFromClientX(e.clientX);
+      updateSliderFromClientX(e.clientX);
     });
-    track.addEventListener('pointermove', (e) => {
-      if (wrap.classList.contains('dragging')) updateFromClientX(e.clientX);
-    });
-    track.addEventListener('pointerup', () => wrap.classList.remove('dragging'));
   }
 
   function handleDockAction(act) {
@@ -3961,12 +4040,23 @@ html, body {
     });
   }
 
+  function syncSizeClasses() {
+    const w = svWin.clientWidth;
+    if (w <= 0) return false;
+    const prevCompact = svWin.classList.contains('is-compact');
+    const isComp = w < 600;
+    svWin.classList.toggle('is-compact', isComp);
+    svWin.classList.toggle('is-tiny', w < 460);
+    return prevCompact !== isComp;
+  }
+
   /* ===== Master Render ===== */
   function renderAll() {
     svWin.dataset.theme = state.theme;
     svWin.dataset.dock = state.dock;
     svWin.dataset.tier = state.tier;
     svWin.dataset.mode = state.mode;
+    syncSizeClasses();
 
     svSingleView.classList.toggle('hidden', state.mode !== 'single');
     svSpreadView.classList.toggle('hidden', state.mode !== 'spread');
@@ -4312,9 +4402,15 @@ html, body {
     else if (e.key === 'Escape') { closePopovers(); }
   });
 
-  window.addEventListener('resize', () => {
+  function handleWinResize() {
+    const changed = syncSizeClasses();
+    if (changed) renderDock();
     if (state.mode === 'single') renderMainPhoto();
-  });
+  }
+  window.addEventListener('resize', handleWinResize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(handleWinResize).observe(svWin);
+  }
 
   /* ===== Initial Render ===== */
   renderAll();

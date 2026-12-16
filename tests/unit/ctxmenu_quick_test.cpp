@@ -259,6 +259,11 @@ int main(int argc, char **argv)
         cfg.resetAppMenuVisibility();
         // 「图像旋转」Parent 出厂关闭（正文不出现二级菜单），但用户把「左转」
         // 显式放进快捷区时应当照常出现。
+        // 回归：新版右键菜单「缩放工具」父入口必须默认可见，否则整个放大/缩小子菜单消失。
+        check(cfg.appMenuVisible(QStringLiteral("parent_zoom")), "缩放工具父入口默认可见");
+        check(cfg.appMenuVisible(QStringLiteral("zoom_in")), "放大命令随缩放工具默认可见");
+        check(cfg.appMenuVisible(QStringLiteral("zoom_out")), "缩小命令随缩放工具默认可见");
+
         check(!cfg.appMenuVisible(QStringLiteral("rot_left")),
               "旋转命令在正文默认不可见（父入口关闭）");
         check(cfg.appMenuQuickVisible(QStringLiteral("rot_left")),

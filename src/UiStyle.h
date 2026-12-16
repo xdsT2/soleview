@@ -55,21 +55,16 @@ inline void polishMenu(QMenu *menu)
     if (!menu) {
         return;
     }
+    // #124：菜单一律自绘不透明实底（menuSolid）+ 13px 圆角。Qt Widgets 无法按
+    // 圆角裁剪 DWM Acrylic，开启亚克力会在圆角外露出白色三角并让菜单透出棋盘格；
+    // 这里不再调用 DwmSetWindowAttribute，也不提前 winId()（少一次同步窗口合成，
+    // 右击弹菜单更跟手）。保留每像素 alpha 窗口，四角由 paintEvent 清成透明。
+    menu->setProperty("appmenu.opaque", true);
     menu->setAttribute(Qt::WA_TranslucentBackground, true);
+    menu->setAttribute(Qt::WA_NoSystemBackground, true);
+    menu->setAutoFillBackground(false);
     menu->setWindowFlag(Qt::FramelessWindowHint, true);
     menu->setWindowFlag(Qt::NoDropShadowWindowHint, true);
-#if defined(Q_OS_WIN)
-    if (blurMaterial()) {
-        // 真正的亚克力必须由 DWM 合成，QSS 只能给半透明底。窗口句柄在首次
-        // winId() 时创建；失败（Win10 / 旧版 Win11）就退回纯半透明，不报错。
-        HWND hwnd = reinterpret_cast<HWND>(menu->winId());
-        if (hwnd) {
-            const DWORD kBackdropAttr = 38;   // DWMWA_SYSTEMBACKDROP_TYPE
-            int type = 3;                     // DWMSBT_TRANSIENTWINDOW (Acrylic)
-            DwmSetWindowAttribute(hwnd, kBackdropAttr, &type, sizeof(type));
-        }
-    }
-#endif
 }
 
 // —— 原型 :root 色板 ——
@@ -208,16 +203,21 @@ inline QColor interactiveSoft() { return isLight() ? QColor(22,136,248,31) : QCo
 // Windows 上再出现整窗黑块，把这个 true 改回 false 即可回退。
 inline void polishSubmenu(QMenu *menu, bool rounded = false)
 {
+    Q_UNUSED(rounded);
     if (!menu) {
         return;
     }
+    // #124：一级/二级菜单统一同一套不透明实底（menuSolid）、同一 13px 圆角与
+    // 1px 发丝边框，四角真透明、配色完全一致；不再用 autoFillBackground 补方角
+    // （浅色下会补出白色方角）。
     menu->setProperty("appmenu.opaque", true);
-    menu->setAttribute(Qt::WA_TranslucentBackground, rounded);
+    menu->setAttribute(Qt::WA_TranslucentBackground, true);
+    menu->setAttribute(Qt::WA_NoSystemBackground, true);
     menu->setWindowFlag(Qt::FramelessWindowHint, true);
     menu->setWindowFlag(Qt::NoDropShadowWindowHint, true);
-    menu->setAutoFillBackground(!rounded);
+    menu->setAutoFillBackground(false);
     QPalette pal = menu->palette();
-    pal.setColor(QPalette::Window, QColor(surfaceMenu()));
+    pal.setColor(QPalette::Window, color(pick("#1e1e22", "#fbfbfd")));
     menu->setPalette(pal);
 }
 
@@ -699,7 +699,7 @@ QDialog { background: %1; color: #f2f2f2; }
 QWidget { color: #f2f2f2; }
 
 QMenu { background: @menuBg@; color: @menuText@;
-        border-radius: 8px; padding: 4px; }
+        border: 0px; border-radius: 0px; padding: 4px; }
 QMenu::item { height: 32px; padding: 0 12px 0 26px; border-radius: 6px; font-size: 14px; }
 QMenu::item:selected { background: @menuHover@; }
 QMenu::item:disabled { color: @menuDisabled@; }
@@ -797,12 +797,8 @@ QTabBar::tab { background: transparent; color: #92979e; padding: 7px 13px;
 QTabBar::tab:selected { color: #55c0f0; border-bottom-color: #55c0f0; }
 QTabBar::tab:hover { color: #ffffff; }
 )").arg(QLatin1String(DialogBg));
-    // 磨砂材质开：菜单给半透明底，剩下的交给 DWM 合成（polishMenu 里设 Acrylic）；
-    // 关：保持纯色，避免「半透明但没模糊」的糊字。
-    if (blurMaterial()) {
-        qss.replace(QStringLiteral("QMenu { background: @menuBg@;"),
-                    QStringLiteral("QMenu { background: rgba(39,41,45,0.82);"));
-    }
+    // 磨砂材质开关不再影响菜单：菜单统一走自绘不透明实底（#124），避免半透明
+    // 无模糊糊字与圆角白角。
     return resolveQss(qss);
 }
 
@@ -815,7 +811,7 @@ QDialog { background: #f2f3f5; color: #1b1b1b; }
 QWidget { color: #1b1b1b; }
 
 QMenu { background: @menuBg@; color: @menuText@;
-        border-radius: 8px; padding: 4px; }
+        border: 0px; border-radius: 0px; padding: 4px; }
 QMenu::item { height: 32px; padding: 0 12px 0 26px; border-radius: 6px; font-size: 14px; }
 QMenu::item:selected { background: @menuHover@; color: @menuText@; }
 QMenu::item:disabled { color: @menuDisabled@; }
@@ -914,11 +910,7 @@ QTabBar::tab { background: transparent; color: #6b7075; padding: 7px 13px;
 QTabBar::tab:selected { color: #1688f8; border-bottom-color: #1688f8; }
 QTabBar::tab:hover { color: #1b1b1b; }
 )");
-    // 磨砂开：白菜单半透明，DWM 合成交给 polishMenu。
-    if (blurMaterial()) {
-        qss.replace(QStringLiteral("QMenu { background: @menuBg@;"),
-                    QStringLiteral("QMenu { background: rgba(255,255,255,0.82);"));
-    }
+    // 菜单统一走自绘不透明实底（#124），不再做半透明替换。
     return resolveQss(qss);
 }
 

@@ -55,15 +55,16 @@ constexpr int kPageGap      = 10;
 constexpr int kCardPadX     = 10;
 constexpr int kCardPadY     = 8;
 constexpr int kSectionH     = 18;
+constexpr int kHistHeadH    = 24;   // #124 直方图标题多留 6px 底距，文字不被下方框吃字
 constexpr int kRowH         = 22;
 constexpr int kMapRowH      = 20;
 constexpr int kCardRadius   = 10;
 constexpr int kHistCanvasH  = 62;
 constexpr int kHistViewH    = 77;   // 62 画布 + 3 + 12 坐标
-constexpr int kHistBodyTop  = 4;
-constexpr int kHistBodyH    = kHistBodyTop + kHistViewH;   // 81
-constexpr int kHistCardExpanded = kCardPadY * 2 + kSectionH + kHistBodyH;   // 115
-constexpr int kHistCardFolded   = kCardPadY * 2 + kSectionH;               // 34
+constexpr int kHistBodyTop  = 8;
+constexpr int kHistBodyH    = kHistBodyTop + kHistViewH;   // 85
+constexpr int kHistCardExpanded = kCardPadY * 2 + kHistHeadH + kHistBodyH;   // 125
+constexpr int kHistCardFolded   = kCardPadY * 2 + kHistHeadH;               // 40
 
 QString cssColor(const QColor &c)
 {
@@ -784,7 +785,7 @@ void MetadataPanel::buildInfoPage()
     hcl->setSpacing(0);
 
     auto *histHead = new QWidget(m_histCard);
-    histHead->setFixedHeight(kSectionH);
+    histHead->setFixedHeight(kHistHeadH);
     auto *hhl = new QHBoxLayout(histHead);
     hhl->setContentsMargins(0, 0, 0, 0);
     hhl->setSpacing(6);
@@ -793,7 +794,7 @@ void MetadataPanel::buildInfoPage()
     m_histToggle->setFlat(true);
     m_histToggle->setCursor(Qt::PointingHandCursor);
     m_histToggle->setFocusPolicy(Qt::NoFocus);
-    m_histToggle->setFixedHeight(kSectionH);
+    m_histToggle->setFixedHeight(kHistHeadH);
     m_histToggle->setFont(panelFont(11, QFont::DemiBold));
     connect(m_histToggle, &QPushButton::clicked, this, [this]() {
         m_histExpanded = !m_histExpanded;

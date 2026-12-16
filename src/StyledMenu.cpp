@@ -91,13 +91,23 @@ StyledMenu::StyledMenu(QWidget *parent, Presentation presentation)
 {
     setFont(UiStyle::font(labelFontPx()));
     setToolTipsVisible(true);
-    // 几何沿用全局 QSS（QMenu padding 4 / item 高 32，命中与 Qt 原生同源）；
-    // 汉堡主菜单（OriginalActions）按原型收成 28px 行高，其余规则继续继承全局
-    // QSS。上下文右键菜单保持 32px 行高（#115 硬规格）。
+    // #124：自绘菜单不再继承全局 QMenu 的实底/圆角（会与 13px 圆角自绘面板抢绘制、
+    // 在四角露出 8px 圆角差的白边），这里改用干净实例样式：背景/描边全透明，
+    // 只保留与 QPushButton/QMenu 布局同源的 item 行高与内边距（命中区与 Qt 同源）。
+    m_baseQss = QStringLiteral(
+        "QMenu { background: transparent; border: 0px; border-radius: 0px; padding: 4px; }"
+        "QMenu::item { height: 32px; padding: 0 12px 0 26px; border-radius: 6px; font-size: 14px; }"
+        "QMenu::item:selected { background: transparent; }"
+        "QMenu::separator { height: 1px; background: transparent; margin: 4px 7px; }"
+        "QMenu::icon { left: 0px; width: 0px; }"
+        "QMenu::indicator { width: 0px; height: 0px; left: 0px; }"
+        "QMenu::right-arrow { image: none; width: 0px; }");
+    // 汉堡主菜单（OriginalActions）按原型收成 28px 行高，其余规则继续继承基线；
+    // 上下文右键菜单保持 32px 行高（#115 硬规格）。
     if (m_presentation == Presentation::OriginalActions) {
         m_styleExtra = QStringLiteral("QMenu::item { height: 28px; }");
     }
-    setStyleSheet(m_styleExtra);
+    setStyleSheet(m_baseQss + QLatin1Char('\n') + m_styleExtra);
 }
 
 int StyledMenu::labelFontPx() const
@@ -118,7 +128,10 @@ int StyledMenu::iconTextGapPx() const
 void StyledMenu::setStyleExtra(const QString &extra)
 {
     m_styleExtra = extra;
-    setStyleSheet(m_styleExtra);
+    const QString merged = m_styleExtra.isEmpty()
+                               ? m_baseQss
+                               : m_baseQss + QLatin1Char('\n') + m_styleExtra;
+    setStyleSheet(merged);
 }
 
 void StyledMenu::setActionIcon(const QAction *action, const char *iconId)
@@ -350,12 +363,21 @@ void StyledMenu::paintEvent(QPaintEvent *event)
 
 void StyledMenu::paintBackground(QPainter &p) const
 {
-    const bool opaque = property("appmenu.opaque").toBool();
-    const bool glass = UiStyle::blurMaterial() && !opaque;
+    // #124 治本：
+    // 1) 先用 CompositionMode_Source 把窗口缓冲整块写成完全透明（连圆角外的残留
+    //    像素也清零），再切回 SourceOver 抗锯齿画 13px 圆角面板 —— 四角 0 白边；
+    // 2) 一级、二级与汉堡菜单统一不透明 menuSolid() 实底 + 1px 发丝边框 +
+    //    顶部 1px 内高光，棋盘格上不透字，层级之间颜色完全一致。
+    p.save();
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.fillRect(rect(), Qt::transparent);
+    p.restore();
+    p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+
     const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     QPainterPath bgPath;
     bgPath.addRoundedRect(r, kMenuRadius, kMenuRadius);
-    p.fillPath(bgPath, glass ? HudStyle::menuGlass() : HudStyle::menuSolid());
+    p.fillPath(bgPath, HudStyle::menuSolid());
     p.save();
     p.setClipPath(bgPath);
     p.fillRect(QRectF(r.left() + 12, r.top() + 0.5, r.width() - 24, 1.0),

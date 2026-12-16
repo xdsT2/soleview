@@ -706,6 +706,10 @@ QWidget#settingRow[fluent="v2"][searchHit="true"],
 QWidget#settingRow[fluent="v2"][searchHit="true"]:hover { background: @GenAccentSoft@; }
 QWidget#settingRow[comboRow="true"]:hover,
 QWidget#settingRow[popupSuppressHover="true"]:hover { background: transparent; }
+/* #124：功能整体禁用（如 Beta 通道未注册壳扩展时的 Windows 集成开关行）时，
+   禁止悬停再提亮出一块突兀的矩形底色，首行与下方行视觉保持统一。 */
+QWidget#settingRow[ctrlUsable="false"],
+QWidget#settingRow[ctrlUsable="false"]:hover { background: transparent; }
 QLabel#appMenuPreviewTitle { color: @GenText@; font-size: 15px; font-weight: 600; }
 QLabel#appMenuPreviewHint { color: @GenDesc@; font-size: 11px; }
 /* #110：分组标题 = 原型 .ap-sec-hd（12px/600，次要色，左内缩 12） */
@@ -5078,20 +5082,24 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
                     refreshAppMenuPreview(false);
                 });
             } else if (item.id == QLatin1String("settings")) {
+                // #124 小细节：锁定图标与「固定」紧凑成一组并整体靠右，右侧留 8px
+                // 呼吸位（此前 label 带 stretch=1 且右对齐，图标被甩到最左、文字贴死
+                // 右缘，看起来像两个不相干的东西）。
                 auto *status = new QWidget(control);
                 auto *statusLay = new QHBoxLayout(status);
-                statusLay->setContentsMargins(0, 0, 0, 0);
+                statusLay->setContentsMargins(0, 0, 8, 0);
                 statusLay->setSpacing(4);
+                statusLay->addStretch(1);
                 auto *lock = new QLabel(status);
                 lock->setObjectName(QStringLiteral("appMenuFixedLock"));
                 lock->setFixedSize(12, 12);
-                statusLay->addWidget(lock);
+                statusLay->addWidget(lock, 0, Qt::AlignVCenter);
                 auto *label = new QLabel(tr("固定"), status);
                 label->setObjectName(QStringLiteral("appMenuDescription"));
-                label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-                label->setWordWrap(true);
+                label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                label->setWordWrap(false);
                 status->setToolTip(tr("「设置…」是恢复入口，不可隐藏"));
-                statusLay->addWidget(label, 1);
+                statusLay->addWidget(label, 0, Qt::AlignVCenter);
                 controlLay->addWidget(status);
                 item.fixedStatus = status;
             }

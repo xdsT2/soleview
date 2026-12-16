@@ -3535,21 +3535,23 @@ QMenu *MainWindow::buildCopytoMenu(StyledMenu *parentMenu)
 // 避免已实现的动作丢失入口）
 QMenu *MainWindow::buildSystemMenu()
 {
-    // 第 3 批统一：标题栏右键/「更多」入口此前是裸 QMenu（零图标、无勾选视觉），
-    // 与右键菜单和下拉菜单三套观感。这里补 16px Fluent 图标，并把 PSD「图层」
-    // 项收进本函数——此前该项只在 systemMenuRequested 回调里临时插入。
-    auto *menu = new QMenu(this);
+    // #124：顶栏右键 /「更多」入口改用与汉堡菜单同源的自绘 StyledMenu
+    // （不透明实底 + 13px 圆角 + 1px 发丝边框 + 顶部内高光），替换此前裸
+    // QMenu 的旧版方角样式；最小宽留足以完整显示 Ctrl+Shift+S 等长快捷键。
+    auto *menu = new StyledMenu(this, StyledMenu::Presentation::OriginalActions);
+    menu->setMinWidth(268);
+    UiStyle::polishMenu(menu);
     auto add = [menu](QAction *a, const char *icon) {
-        a->setIcon(menuActionIcon(icon, a->isCheckable() && a->isChecked()));
         menu->addAction(a);
+        menu->setActionIcon(a, icon);
     };
     if (m_psdDoc.valid()) {
         auto *layers = new QAction(tr("图层"), menu);
         layers->setCheckable(true);
         layers->setChecked(m_layerPanel && m_layerPanel->isVisible());
-        layers->setIcon(menuActionIcon("layers", layers->isChecked()));
         connect(layers, &QAction::triggered, this, &MainWindow::togglePsdLayers);
         menu->addAction(layers);
+        menu->setActionIcon(layers, "layers");
         menu->addSeparator();
     }
     // 统一「打开」入口：原「打开文件夹」已并入 actOpen，actOpenFolder 只作
@@ -3568,7 +3570,6 @@ QMenu *MainWindow::buildSystemMenu()
     add(actAbout, "info");
     menu->addSeparator();
     add(actQuit, "logout");
-    UiStyle::polishMenu(menu);
     return menu;
 }
 

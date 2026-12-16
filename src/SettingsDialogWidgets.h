@@ -277,15 +277,29 @@ private:
             p.drawRoundedRect(QRectF(gx, barY + 2, 8, 8), 2, 2);
             gx += 11;
         }
-        // 轨道 + 滑块（Capsule 轨道更粗、滑块更大）
+        // 轨道 + 滑块（Capsule：原型 20261216 的凹槽长胶囊轨道 + 白色大圆球）
         const qreal trackL = gx + 4;
         const qreal trackR = barRect.right() - 12;
-        p.setPen(QPen(track, capsule ? 3 : 2, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(trackL, barY + barH / 2), QPointF(trackR, barY + barH / 2));
-        p.setPen(Qt::NoPen);
-        p.setBrush(thumb);
-        const qreal tr = capsule ? 5.0 : 3.5;
-        p.drawEllipse(QPointF(trackL + (trackR - trackL) * 0.35, barY + barH / 2), tr, tr);
+        if (capsule) {
+            const qreal th = 5.5;
+            const QRectF groove(trackL, barY + barH / 2.0 - th / 2.0, trackR - trackL, th);
+            p.setPen(QPen(QColor(255, 255, 255, 26), 0.6));
+            p.setBrush(UiStyle::isLight() ? QColor(214, 216, 221, 235)
+                                          : QColor(14, 15, 18, 235));
+            p.drawRoundedRect(groove, th / 2.0, th / 2.0);
+            const QPointF c(trackL + (trackR - trackL) * 0.35, groove.center().y());
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 110));
+            p.drawEllipse(c + QPointF(0, 0.6), 4.0, 4.0);
+            p.setBrush(QColor(0xF5, 0xF5, 0xF7));
+            p.drawEllipse(c, 3.6, 3.6);
+        } else {
+            p.setPen(QPen(track, 2, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(trackL, barY + barH / 2), QPointF(trackR, barY + barH / 2));
+            p.setPen(Qt::NoPen);
+            p.setBrush(thumb);
+            p.drawEllipse(QPointF(trackL + (trackR - trackL) * 0.35, barY + barH / 2), 3.5, 3.5);
+        }
     }
 
     bool m_selected = false;
@@ -510,24 +524,43 @@ protected:
             }
             const QColor cellInk = idx == selected ? selInk : ink;
             if (key == QLatin1String(DockLayout::Key::Pager)) {
-                // 实机底栏用 18px 图标；这里不能用 30px 命中缺失的 24 档资源，
-                // 否则翻页箭头静默消失，只剩一条裸横线（#80 排查现象 1）。
+                // #124 小细节：预览条与主窗口真实底栏一致，`<` `>` 并排放在
+                // 进度滑条左侧（原先是 `<` 左、`>` 右把滑条夹在中间）。
                 const QRectF left(cell.left(), cell.center().y() - 9, 18, 18);
-                const QRectF right(cell.right() - 18, cell.center().y() - 9, 18, 18);
+                const QRectF right(cell.left() + 19, cell.center().y() - 9, 18, 18);
                 AppIcon::paint(p, QStringLiteral("chevron-left"), left, cellInk);
                 AppIcon::paint(p, QStringLiteral("chevron-right"), right, cellInk);
-                const qreal trackL = cell.left() + kDockBtn + 6;
-                const qreal trackR = cell.right() - kDockBtn - 6;
-                const qreal trackHeight = styleKey == QLatin1String("capsule") ? 4 : 3;
-                const QRectF track(trackL, cell.center().y() - trackHeight / 2, trackR - trackL, trackHeight);
-                p.setPen(Qt::NoPen);
-                p.setBrush(UiStyle::dockPreview::track());
-                p.drawRoundedRect(track, 1.5, 1.5);
-                p.setBrush(Qt::white);
-                p.setPen(QPen(QColor(0, 0, 0, 55), 1));
-                const qreal thumbRadius = styleKey == QLatin1String("capsule") ? 6 : 5;
-                p.drawEllipse(QPointF(trackL + track.width() * 0.35, track.center().y()),
-                              thumbRadius, thumbRadius);
+                const qreal trackL = cell.left() + 42;
+                const qreal trackR = cell.right() - 4;
+                if (styleKey == QLatin1String("capsule")) {
+                    // #124：长胶囊预览同步为 20px（示意）凹槽长胶囊轨迹 + 白色圆球。
+                    const qreal th = 20.0;
+                    const QRectF groove(trackL, cell.center().y() - th / 2.0 + 0.5,
+                                        trackR - trackL, th);
+                    p.setPen(QPen(UiStyle::isLight() ? QColor(0, 0, 0, 36)
+                                                     : QColor(255, 255, 255, 24), 0.8));
+                    p.setBrush(UiStyle::isLight() ? QColor(214, 216, 221, 235)
+                                                  : QColor(14, 15, 18, 235));
+                    p.drawRoundedRect(groove, th / 2.0, th / 2.0);
+                    const QPointF c(trackL + 8 + (trackR - trackL - 16) * 0.35,
+                                    groove.center().y());
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(0, 0, 0, 90));
+                    p.drawEllipse(c + QPointF(0, 1.0), 6.0, 6.0);
+                    p.setBrush(QColor(0xF5, 0xF5, 0xF7));
+                    p.drawEllipse(c, 5.5, 5.5);
+                } else {
+                    const qreal trackHeight = 3;
+                    const QRectF track(trackL, cell.center().y() - trackHeight / 2,
+                                       trackR - trackL, trackHeight);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(UiStyle::dockPreview::track());
+                    p.drawRoundedRect(track, 1.5, 1.5);
+                    p.setBrush(Qt::white);
+                    p.setPen(QPen(QColor(0, 0, 0, 55), 1));
+                    p.drawEllipse(QPointF(track.center().x() - track.width() * 0.15,
+                                          track.center().y()), 5, 5);
+                }
             } else if (key == QLatin1String(DockLayout::Key::Lock)) {
                 const bool locked = Config::instance().dockLocked();
                 AppIcon::paint(p, QLatin1String(locked ? "lock-closed" : "lock-open"),
