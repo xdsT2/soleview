@@ -613,11 +613,15 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
                     "菜单未变化时重启资源管理器。"));
 
     // —— 支持的格式（默认收起；显式按钮展开/收起，不点标题不误收起）——
-    sec = beginSection(page, tr("支持的格式"));
+    const QList<DirectoryLoader::Group> formatGroups = DirectoryLoader::imageGroups();
+    int formatCount = 0;
+    for (const DirectoryLoader::Group &g : formatGroups)
+        formatCount += int(g.exts.size());
+    sec = beginSection(page, tr("支持的格式（%1 种扩展名）").arg(formatCount));
     {
         SettingRowParts parts = addSettingRow(
             sec, tr("全部支持格式"),
-            tr("按扩展名分组，列表只读；新增格式随程序版本更新"));
+            tr("按解码类别分组，列表只读；随 SoleView 版本更新"));
         m_formatsToggleBtn = addButton(nullptr, tr("展开"));
         m_formatsToggleBtn->setAccessibleName(tr("展开支持的格式"));
         parts.controls->addWidget(m_formatsToggleBtn, 0, Qt::AlignVCenter);
@@ -632,7 +636,7 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
     // 折叠体单独一张卡：addSettingRow 需要 section 的 setGroup 卡片，
     // 这里用一个独立 section 承载，整段显示/隐藏，不嵌在上一张卡里。
     m_formatsFoldBody = beginSection(page, QString());
-    for (const DirectoryLoader::Group &g : DirectoryLoader::imageGroups()) {
+    for (const DirectoryLoader::Group &g : formatGroups) {
         QStringList exts;
         exts.reserve(g.exts.size());
         for (const QString &e : g.exts)

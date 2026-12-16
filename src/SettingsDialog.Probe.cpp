@@ -122,9 +122,12 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
         }
         QTimer::singleShot(600, this, [this, out, scrollTo, steps]() {
             auto *sc = qobject_cast<QScrollArea *>(m_appMenuOutline);
-            const auto rows = m_appMenuPage->findChildren<QWidget *>(QStringLiteral("appMenuRow"));
-            auto rowById = [&rows](const QString &id) -> QWidget * {
-                for (QWidget *row : rows) {
+            // 行控件在「恢复默认菜单」等布局提交后会重建，探针不能缓存旧指针。
+            auto rowsNow = [this]() {
+                return m_appMenuPage->findChildren<QWidget *>(QStringLiteral("appMenuRow"));
+            };
+            auto rowById = [&rowsNow](const QString &id) -> QWidget * {
+                for (QWidget *row : rowsNow()) {
                     if (row->property("appMenuId").toString() == id)
                         return row;
                 }
@@ -133,6 +136,7 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
             auto *find = m_appMenuPage->findChild<QLineEdit *>(QStringLiteral("appMenuFind"));
             QStringList states;
             auto snapshot = [&, this](const QString &label) {
+                const auto rows = rowsNow();
                 const int top = sc->verticalScrollBar()->value();
                 const QWidget *focus = QApplication::focusWidget();
                 QString focused;
