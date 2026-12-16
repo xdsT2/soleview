@@ -99,20 +99,18 @@ bool isLockedTail(const QString &key)
 
 QStringList defaultOrder()
 {
-    // 现行宽档观感：前三颗 → 缩放组 → 旋转（+无损保存）→ 全屏 → 翻页组 → 锁。
+    // #115：克制肌肉记忆排布，出厂布局不再插入多余竖分隔线（视觉分组改由
+    // 间距承担）；分隔线仍保留为可选自定义元素，用户自行添加时才绘制。
+    // 顺序：打开 / 总览 / 缩略图栏 → 缩放组 → 旋转（+无损保存）→ 全屏 → 翻页组 → 锁。
     return { QString::fromLatin1(Key::Open),
-             QString::fromLatin1(Key::Separator),
              QString::fromLatin1(Key::Overview),
              QString::fromLatin1(Key::List),
-             QString::fromLatin1(Key::Separator),
              QString::fromLatin1(Key::ZoomOut),
              QString::fromLatin1(Key::ZoomValue),
              QString::fromLatin1(Key::ZoomIn),
-             QString::fromLatin1(Key::Separator),
              QString::fromLatin1(Key::Rotate),
              QString::fromLatin1(Key::SaveLossless),
              QString::fromLatin1(Key::Fullscreen),
-             QString::fromLatin1(Key::Separator),
              QString::fromLatin1(Key::Pager),
              QString::fromLatin1(Key::Lock) };
 }

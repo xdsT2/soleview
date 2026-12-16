@@ -51,13 +51,12 @@ QStringList withoutSeparators(const QStringList &order)
 // 出厂序：现行宽档观感（前三颗 → 缩放组 → 旋转 / 无损保存 / 全屏 → 翻页组 → 锁）。
 QStringList expectedDefault()
 {
-    return { k(DockLayout::Key::Open),        k(DockLayout::Key::Separator),
-             k(DockLayout::Key::Overview),    k(DockLayout::Key::List),
-             k(DockLayout::Key::Separator),   k(DockLayout::Key::ZoomOut),
+    // #115：出厂布局不再插入多余竖分隔线（视觉分组改由间距承担）。
+    return { k(DockLayout::Key::Open),        k(DockLayout::Key::Overview),
+             k(DockLayout::Key::List),        k(DockLayout::Key::ZoomOut),
              k(DockLayout::Key::ZoomValue),   k(DockLayout::Key::ZoomIn),
-             k(DockLayout::Key::Separator),   k(DockLayout::Key::Rotate),
-             k(DockLayout::Key::SaveLossless), k(DockLayout::Key::Fullscreen),
-             k(DockLayout::Key::Separator),   k(DockLayout::Key::Pager),
+             k(DockLayout::Key::Rotate),      k(DockLayout::Key::SaveLossless),
+             k(DockLayout::Key::Fullscreen),  k(DockLayout::Key::Pager),
              k(DockLayout::Key::Lock) };
 }
 
@@ -94,6 +93,7 @@ int main(int argc, char **argv)
     // —— 1. 出厂序 ——
     CHECK(DockLayout::defaultOrder() == expectedDefault());
     CHECK(DockLayout::isDefault(DockLayout::defaultOrder()));
+    CHECK(!DockLayout::defaultOrder().contains(k(DockLayout::Key::Separator)));
     // 空表不是「出厂」：规范化后只剩骨架（翻页组 + 锁），不能当成未自定义。
     CHECK(!DockLayout::isDefault({}));
     CHECK(DockLayout::sanitize(QStringList())
@@ -313,7 +313,14 @@ int main(int argc, char **argv)
     // —— 10. 拖放变换（#80）：新增 / 移动 / 拖回只动该一条 ——
     {
         const QString sep = k(DockLayout::Key::Separator);
-        const QStringList base = DockLayout::defaultOrder();
+        // 拖放用例显式构造含 4 条分隔线的自定义顺序（出厂布局已无分隔线）。
+        const QStringList base = {
+            k(DockLayout::Key::Open), sep, k(DockLayout::Key::Overview),
+            k(DockLayout::Key::List), sep, k(DockLayout::Key::ZoomOut),
+            k(DockLayout::Key::ZoomValue), k(DockLayout::Key::ZoomIn), sep,
+            k(DockLayout::Key::Rotate), k(DockLayout::Key::SaveLossless),
+            k(DockLayout::Key::Fullscreen), sep, k(DockLayout::Key::Pager),
+            k(DockLayout::Key::Lock) };
         CHECK(base.count(sep) == 4);
 
         // 从可用区拖入一条分隔线：原有四条全部保留（#80 回归点）。
@@ -483,9 +490,9 @@ int main(int argc, char **argv)
         const QString sep = k(DockLayout::Key::Separator);
         const QStringList base = DockLayout::defaultOrder();
 
-        // 默认序末尾（锁前、尾部分隔线旁）都不合法，最近的是 fullscreen 之前。
+        // 默认序无分隔线：末尾（锁前）不合法，最近合法槽在 fullscreen 与 pager 之间。
         const int slot = DockLayout::separatorSlot(base, base.size() - 1);
-        CHECK(slot == base.indexOf(k(DockLayout::Key::Fullscreen)));
+        CHECK(slot == base.indexOf(k(DockLayout::Key::Pager)));
         const QStringList inserted = DockLayout::insertAt(base, sep, slot);
         CHECK(inserted.count(sep) == base.count(sep) + 1);
         // sanitize 不合并、不去尾：确实多出一条可见分隔线。

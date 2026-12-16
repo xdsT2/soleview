@@ -59,6 +59,37 @@ int main()
                                                    false, 0, false, 0) == 32);
     }
 
+    // —— #115 主界面 Apple HIG 错层常量与纯函数 ——
+    {
+        CHECK(ChromeLayoutMath::kTopBarHeight == 38);
+        CHECK(ChromeLayoutMath::kDockHeight == 44);
+        CHECK(ChromeLayoutMath::kDockBottomFloating == 25);
+        CHECK(ChromeLayoutMath::kDockBottomEdge == 0);
+        CHECK(ChromeLayoutMath::kStatusBottomFloating == 5);
+        CHECK(ChromeLayoutMath::kStatusBottomEdge == 50);
+        CHECK(ChromeLayoutMath::kStatusBottomHidden == 8);
+        // 悬浮 / 长胶囊：底栏抬 25px，底角文字沉到 5px（两者互不遮挡）。
+        CHECK(ChromeLayoutMath::dockBottomOffset(false) == 25);
+        CHECK(ChromeLayoutMath::dockBottomOffset(true) == 0);
+        CHECK(ChromeLayoutMath::dockTopY(1, 900, 44, false) == 1 + 900 - 44 - 25);
+        CHECK(ChromeLayoutMath::dockTopY(1, 900, 44, true) == 1 + 900 - 44);
+        CHECK(ChromeLayoutMath::statusBottomGap(true, false) == 5);
+        CHECK(ChromeLayoutMath::statusBottomGap(true, true) == 50);
+        CHECK(ChromeLayoutMath::statusBottomGap(false, false) == 8);
+        CHECK(ChromeLayoutMath::statusBottomGap(false, true) == 8);
+        // 底栏可见且为悬浮/胶囊时：底栏顶边 y=900-44-25=831，文字下缘 y=900-5=895
+        // 位于底栏下方（y 更大），互不遮挡；Edge 文字在 y=850，位于底栏顶边 856 之上。
+        CHECK(ChromeLayoutMath::statusBottomGap(true, false) < 25);
+        CHECK(ChromeLayoutMath::statusBottomGap(true, true) > 44);
+        // 实况芯片各态锚点（原型 .sv-live-chip）。
+        CHECK(ChromeLayoutMath::liveChipBottom(true, false, false) == 78);
+        CHECK(ChromeLayoutMath::liveChipBottom(false, false, false) == 28);
+        CHECK(ChromeLayoutMath::liveChipBottom(true, false, true) == 156);
+        CHECK(ChromeLayoutMath::liveChipBottom(true, true, false) == 56);
+        CHECK(ChromeLayoutMath::liveChipBottom(false, true, false) == 26);
+        CHECK(ChromeLayoutMath::liveChipBottom(true, true, true) == 136);
+    }
+
     if (g_failures == 0) {
         std::printf("chromelayout.pure: PASS\n");
         return 0;

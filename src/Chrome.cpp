@@ -1,4 +1,5 @@
 #include "Chrome.h"
+#include "ChromeLayoutMath.h"
 #include "Config.h"
 #include "DockLayout.h"
 #include "LanguageRuntime.h"
@@ -101,7 +102,7 @@ void drawCaptionGlyph(QPainter &p, CaptionGlyph glyph, const QRectF &r, const QC
     p.translate(r.x(), r.y());
     const qreal s = qMin(r.width(), r.height()) / 24.0;
     p.scale(s, s);
-    QPen pen(color, 1.4 / qMax(0.01, s), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    QPen pen(color, 1.15 / qMax(0.01, s), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
     switch (glyph) {
@@ -257,9 +258,9 @@ QRectF beginButton(QPainter &p, const QRectF &rect, const BtnState &s,
         p.drawRoundedRect(r, pal.radius, pal.radius);
     }
 
-    // 键盘焦点环：2px 淡蓝，只在键盘进入时出现，和 Hover 明确区分
+    // 键盘焦点环：2px Apple Blue，只在键盘进入时出现，和 Hover 明确区分
     if (s.focus && !s.disabled) {
-        p.setPen(QPen(QColor(85, 192, 240, 215), 2));
+        p.setPen(QPen(HIG::accentRing(UiStyle::isLight()), 2));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(rect.adjusted(1.5, 1.5, -1.5, -1.5),
                           pal.radius + 0.5, pal.radius + 0.5);
@@ -614,41 +615,54 @@ QPixmap skinFrame(const QString &name, int idx)
 
 namespace {
 
-constexpr int kTopH = 38;
-// 2026-11-19 定稿：功能按钮底板与点击区 30×30、圆角 8、图标 18×18。
-constexpr int kTopBtn = 30;
-constexpr int kTopWinBtn = 46;
-constexpr int kTopMargin = 6;
-constexpr int kTopLogoW = 22;
+// #115 顶栏 Apple HIG 融合尺寸（对齐 20261216 原型 .sv-topbar / .sv-tb-*）：
+// 38px 高、左侧品牌 24 盒 + 19 图标、文字按钮高 26 圆角 6、右侧工具 28×26、
+// Win 融合窗控 40px（窄档 34px）。
+constexpr int kTopH = ChromeLayoutMath::kTopBarHeight;
+constexpr int kTopTextH = 26;
+constexpr int kTopIconW = 28;
+constexpr int kTopWinBtn = 40;
+constexpr int kTopWinBtnNarrow = 34;
+constexpr int kTopMargin = 10;
+constexpr int kTopBrandW = 24;
+constexpr int kTopBrandIcon = 19;
+constexpr int kTopGap = 2;
+constexpr int kTopTextPadX = 8;
+constexpr int kTopIconPx = 15;
+constexpr int kTopIconTextGap = 5;
+constexpr int kTopHdrPadX = 7;
+constexpr int kTopLayersLabelId = 2;
 
 int topTextWidth(const QString &text)
 {
-    return QFontMetrics(uiFont(12)).horizontalAdvance(text);
+    return QFontMetrics(uiFont(12, QFont::Medium)).horizontalAdvance(text);
 }
 
-// 图标+文字按钮的自然宽度；纯图标固定 30（定稿 30×30）。
-// 文字态：左内边距 10 + 图标 18 + 图标文字间距 8 + 文字 + 右内边距 10。
+int topHdrWidth()
+{
+    return 2 * kTopHdrPadX
+           + QFontMetrics(uiFont(11, QFont::DemiBold)).horizontalAdvance(QObject::tr("HDR"));
+}
+
+// 图标+文字按钮的自然宽度；纯图标态 28×26（窄档折叠文字只留图标）。
 int topButtonWidth(const QString &label, bool withLabel)
 {
     if (!withLabel || label.isEmpty()) {
-        return kTopBtn;
+        return kTopIconW;
     }
-    return 10 + 18 + 8 + topTextWidth(label) + 10;
+    return 2 * kTopTextPadX + kTopIconPx + kTopIconTextGap + topTextWidth(label);
 }
 
-// 只有「打开 / 浏览」两个按钮带文字；右组图标按钮与 Windows 三键不走这里。
 QString topActionLabel(int id)
 {
     switch (id) {
     case 0: return QObject::tr("打开");
     case 1: return QObject::tr("浏览");
+    case 2: return QObject::tr("图层");
     default: break;
     }
     return QString();
 }
-
-// 圆形反馈已不再用于顶栏/底栏按钮（定稿统一圆角矩形）；保留工具函数会触发
-// 未使用告警，故移除。
 
 } // namespace
 
@@ -657,7 +671,8 @@ TopBar::TopBar(QWidget *parent)
 {
     setMouseTracking(true);
     setFixedHeight(kTopH);
-    setAttribute(Qt::WA_OpaquePaintEvent);
+    // 半透明毛玻璃表面需要与父级画布混合，不能声明不透明绘制。
+    setAttribute(Qt::WA_OpaquePaintEvent, false);
     setFocusPolicy(Qt::StrongFocus);
     setAccessibleName(tr("顶部工具栏"));
     setAccessibleDescription(tr("打开、浏览、幻灯片、书签、编辑、复制到、图层、锁定顶栏、图片置顶与三横菜单"));
@@ -677,8 +692,17 @@ void TopBar::setTitle(const QString &title)
 
 void TopBar::setOverlayBackground(bool on)
 {
-    m_overlayBackground = on;
-    setAttribute(Qt::WA_OpaquePaintEvent, !on);
+    // 兼容旧调用：总览 / 空态切换实底。统一收口到 setSolidBackground。
+    setSolidBackground(on);
+}
+
+void TopBar::setSolidBackground(bool solid)
+{
+    if (m_solidBackground == solid && m_overlayBackground == solid) {
+        return;
+    }
+    m_solidBackground = solid;
+    m_overlayBackground = solid;
     update();
 }
 
@@ -729,6 +753,24 @@ void TopBar::setOpenPickerActive(bool active)
         return;
     }
     m_openPickerActive = active;
+    update();
+}
+
+void TopBar::setBrowseActive(bool active)
+{
+    if (m_browseActive == active) {
+        return;
+    }
+    m_browseActive = active;
+    update();
+}
+
+void TopBar::setHdrActive(bool active)
+{
+    if (m_hdrActive == active) {
+        return;
+    }
+    m_hdrActive = active;
     update();
 }
 
@@ -797,61 +839,63 @@ TopBar::Action TopBar::actionForId(int id)
 QVector<TopBar::Btn> TopBar::buttons() const
 {
     struct Plan {
-        bool browseLabel = true;
-        int filenameMin = 0;
+        bool labels = true;      // 打开 / 浏览 / 图层是否显示文字
+        int filenameMin = 0;     // 文件名最少保留宽度（0 = 可完全收起）
         bool browse = true;
         bool hdr = true;
         bool layers = true;
         bool topLock = true;
         bool pin = true;
-        int required = 0;
     };
 
-    // 文字按钮之间 4px，纯图标按钮之间 2px（30 命中区几乎相邻）。
-    auto gapFor = [](bool labeled) { return labeled ? 4 : 2; };
+    const int w = width();
+    const bool narrow = w <= ChromeLayoutMath::kTopNarrowBreakpoint;
+    const int winW = narrow ? kTopWinBtnNarrow : kTopWinBtn;
 
+    auto toolsWidth = [&](const Plan &p) {
+        int tw = kTopIconW;   // 三横菜单常驻
+        if (p.pin) tw += kTopGap + kTopIconW;
+        if (p.topLock) tw += kTopGap + kTopIconW;
+        return tw;
+    };
+    auto leftWidth = [&](const Plan &p) {
+        int lw = kTopMargin + kTopBrandW + 4;
+        lw += topButtonWidth(topActionLabel(0), p.labels) + kTopGap;
+        if (p.browse) lw += topButtonWidth(topActionLabel(1), p.labels) + kTopGap;
+        if (p.hdr) lw += topHdrWidth() + kTopGap;
+        if (p.layers) lw += topButtonWidth(topActionLabel(2), p.labels) + kTopGap;
+        return lw;
+    };
+    auto requiredFor = [&](const Plan &p) {
+        const int rightW = 3 * winW + 4 + toolsWidth(p);
+        const int fnW = p.filenameMin > 0 ? p.filenameMin + 16 : 0;
+        return leftWidth(p) + fnW + rightW + 12;
+    };
     auto makePlan = [&](int stage) {
         Plan p;
-        p.browseLabel = stage <= 2;
-        p.filenameMin = stage == 0 ? 140 : 0;
-        p.browse = stage < 6;
-        p.hdr = stage < 3;
+        // 窄档（≤540）直接折叠文字，只留图标；宽/中档先按文字排，挤不下再逐级折叠。
+        p.labels = !narrow && stage < 2;
+        p.filenameMin = (stage == 0 && !narrow) ? 120 : 0;
         p.layers = m_showLayers && stage < 3;
         p.topLock = stage < 4;
         p.pin = stage < 5;
-
-        // 打开始终带文字（极窄窗也保留），只有浏览会依次图标化/收入菜单。
-        int left = kTopMargin + kTopLogoW + 8;
-        left += topButtonWidth(topActionLabel(0), true) + gapFor(true);
-        if (p.browse) {
-            left += topButtonWidth(topActionLabel(1), p.browseLabel);
-        }
-        // HDR 文字入口（H1-8）：纯文字，不算图标位。
-        if (p.hdr) {
-            left += 8 + topTextWidth(QObject::tr("HDR")) + 20;
-        }
-
-        int right = 3 * kTopWinBtn + 8 + kTopBtn;   // 菜单常驻
-        if (p.layers) right += kTopBtn;
-        if (p.topLock) right += kTopBtn;
-        if (p.pin) right += kTopBtn;
-
-        // 文件名两侧各留 12/20px 呼吸位，再留 28px 起收点。
-        p.required = left + p.filenameMin + right + 32;
+        p.hdr = stage < 6;
+        p.browse = stage < 7;
         return p;
     };
 
     Plan plan;
     bool fitted = false;
-    for (int stage = 0; stage <= 6; ++stage) {
+    const int firstStage = narrow ? 2 : 0;
+    for (int stage = firstStage; stage <= 7; ++stage) {
         plan = makePlan(stage);
-        if (plan.required <= width()) {
+        if (requiredFor(plan) <= w) {
             fitted = true;
             break;
         }
     }
     if (!fitted) {
-        plan = makePlan(6);
+        plan = makePlan(7);
     }
 
     QVector<Btn> out;
@@ -859,76 +903,72 @@ QVector<TopBar::Btn> TopBar::buttons() const
     m_filenameRect = QRect();
 
     const int h = height() > 0 ? height() : kTopH;
-    const int y = (h - kTopBtn) / 2;
+    const int y = (h - kTopTextH) / 2;
 
-    // —— 左组：Q 标识、打开、浏览 ——
-    int x = kTopMargin + kTopLogoW + 8;
-    const int openW = topButtonWidth(topActionLabel(0), true);
-    out.append(Btn{ Action::Open, QRect(x, y, openW, kTopBtn), topActionLabel(0),
-                    false, false, false });
-    x += openW + gapFor(true);
+    // —— 左组：品牌图标 → 打开 → 浏览 → HDR → 图层 → 文件名 ——
+    int x = kTopMargin + kTopBrandW + 4;
+
+    const int openW = topButtonWidth(topActionLabel(0), plan.labels);
+    out.append(Btn{ Action::Open, QRect(x, y, openW, kTopTextH), topActionLabel(0),
+                    !plan.labels, false, false });
+    x += openW + kTopGap;
 
     if (plan.browse) {
-        const int browseW = topButtonWidth(topActionLabel(1), plan.browseLabel);
-        out.append(Btn{ Action::Browse, QRect(x, y, browseW, kTopBtn), topActionLabel(1),
-                        !plan.browseLabel, false, false });
-        x += browseW;
+        const int browseW = topButtonWidth(topActionLabel(1), plan.labels);
+        out.append(Btn{ Action::Browse, QRect(x, y, browseW, kTopTextH), topActionLabel(1),
+                        !plan.labels, false, false });
+        x += browseW + kTopGap;
     } else {
         m_hiddenIds.append(1);
     }
 
-    // —— HDR 文字入口（H1-8）：纯文字，右侧不排图标 ——
     if (plan.hdr) {
-        const int hdrW = 8 + topTextWidth(QObject::tr("HDR")) + 20;
-        out.append(Btn{ Action::Hdr, QRect(x + 6, y, hdrW, kTopBtn), QObject::tr("HDR"),
+        const int hdrW = topHdrWidth();
+        out.append(Btn{ Action::Hdr, QRect(x, y, hdrW, kTopTextH), QObject::tr("HDR"),
                         false, false, false });
-        x += 6 + hdrW;
+        x += hdrW + kTopGap;
     } else {
         m_hiddenIds.append(9);
     }
+
+    if (plan.layers) {
+        const int layersW = topButtonWidth(topActionLabel(2), plan.labels);
+        out.append(Btn{ Action::Layers, QRect(x, y, layersW, kTopTextH), topActionLabel(2),
+                        !plan.labels, false, !m_layersAvailable });
+        x += layersW + kTopGap;
+    } else if (m_showLayers) {
+        m_hiddenIds.append(kTopLayersLabelId);
+    }
     const int leftEnd = x;
 
-    // —— 右组起点（图层 / 顶栏锁 / 置顶 / 三横菜单） ——
-    const int rightEdge = width() - 3 * kTopWinBtn - 8;
-    int rightStart = rightEdge;
-    if (plan.layers) rightStart -= kTopBtn;
-    if (plan.topLock) rightStart -= kTopBtn;
-    if (plan.pin) rightStart -= kTopBtn;
-    rightStart -= kTopBtn;   // menu
-
-    // 文件名：优先省略，可收至零宽；低于 80px 就整段不画（避免只剩一两个字母）。
-    // 中段原本留给四个快捷入口；入口移除后这块空间直接归文件名，不再设上限。
-    const int fnLeft = leftEnd + 12;
-    const int fnRight = qMax(fnLeft, rightStart - 20);
-    const int fnW = fnRight - fnLeft;
-    m_filenameRect = fnW >= 80 ? QRect(fnLeft, 0, fnW, h) : QRect();
-
-    // —— 右组：图层 / 顶栏锁 / 置顶 / 三横菜单，再往右是 Windows 三按钮 ——
-    int rx = rightEdge;
-    rx -= kTopBtn;
-    out.append(Btn{ Action::Menu, QRect(rx, y, kTopBtn, kTopBtn), QString(), true, false, false });
+    // —— 右组：顶栏锁 / 置顶 / 三横菜单 → Win 融合窗控 ———
+    const int winEdge = w - 3 * winW;
+    int rx = winEdge - 4;
+    const int menuX = rx - kTopIconW;
+    out.append(Btn{ Action::Menu, QRect(menuX, y, kTopIconW, kTopTextH), QString(), true, false, false });
+    rx = menuX;
     if (plan.pin) {
-        rx -= kTopBtn;
-        out.append(Btn{ Action::Pin, QRect(rx, y, kTopBtn, kTopBtn), QString(), true, false, false });
+        rx -= kTopGap + kTopIconW;
+        out.append(Btn{ Action::Pin, QRect(rx, y, kTopIconW, kTopTextH), QString(), true, false, false });
     } else {
         m_hiddenIds.append(4);
     }
     if (plan.topLock) {
-        rx -= kTopBtn;
-        out.append(Btn{ Action::TopLock, QRect(rx, y, kTopBtn, kTopBtn), QString(), true, false, false });
+        rx -= kTopGap + kTopIconW;
+        out.append(Btn{ Action::TopLock, QRect(rx, y, kTopIconW, kTopTextH), QString(), true, false, false });
     } else {
         m_hiddenIds.append(3);
     }
-    if (plan.layers) {
-        rx -= kTopBtn;
-        out.append(Btn{ Action::Layers, QRect(rx, y, kTopBtn, kTopBtn), QString(), true, false,
-                        !m_layersAvailable });
-    } else if (m_showLayers) {
-        m_hiddenIds.append(2);
-    }
+    const int rightStart = rx;
+
+    // 文件名：低调左对齐、次要前景色；放不下时先省略再整段隐藏。
+    const int fnLeft = leftEnd + 8;
+    const int fnRight = qMax(fnLeft, rightStart - 12);
+    const int fnW = fnRight - fnLeft;
+    m_filenameRect = fnW >= 32 ? QRect(fnLeft, 0, fnW, h) : QRect();
 
     for (int i = 0; i < 3; ++i) {
-        const QRect r(width() - (3 - i) * kTopWinBtn, 0, kTopWinBtn, h);
+        const QRect r(w - (3 - i) * winW, 0, winW, h);
         const Action a = i == 0 ? Action::Minimize : (i == 1 ? Action::Maximize : Action::Close);
         out.append(Btn{ a, r, QString(), true, false, false });
     }
@@ -979,7 +1019,7 @@ QPoint TopBar::actionAnchorGlobal(int id) const
             return mapToGlobal(b.rect.center());
         }
     }
-    return mapToGlobal(QPoint(width() - 3 * kTopWinBtn - 6 - kTopBtn / 2, height() / 2));
+    return mapToGlobal(QPoint(width() - 3 * kTopWinBtn - 6 - kTopIconW / 2, height() / 2));
 }
 
 QPoint TopBar::menuAnchorGlobal() const
@@ -1064,30 +1104,30 @@ void TopBar::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    // 背景与画布同源（2026-11-20 顶栏同色派单，按果核参考修订）：
-    //   · 空态、纯色画布：顶栏铺画布纯色 solid()，与画布连续、无分隔线；
-    //   · 棋盘画布：棋盘只铺画布区域，顶栏保持同主题纯色 solid()，
-    //     交界由材质自然区分，同样不画横向分隔线。
-    // 三种场景都用同一令牌，深浅主题各自取值。
-    QColor surface = UiStyle::canvas::solid(UiStyle::isLight());
-    if (m_overlayBackground)
-        surface.setAlphaF(0.88);
-    p.fillRect(rect(), surface);
+    const bool light = UiStyle::isLight();
 
-    // 应用标识：取与 exe / 任务栏同一份品牌图标（resources/soleview.ico → :/soleview.ico），
-    // 换图标只改那一个文件，顶栏、任务栏、资源管理器三处自动一致。旧版这里自绘
-    // 「蓝底白字 Q」是 QuikView 时代的遗留，改名后一直没跟着换。
-    const QRectF logo(kTopMargin, (height() - kTopLogoW) / 2.0, kTopLogoW, kTopLogoW);
+    // #115：Unified Apple Vibrancy + Win 融合窗框。
+    // 单图 = 半透毛玻璃（深 0.74 / 浅 0.80）；总览 / 空态 = 实底（0.94 / 0.95）；
+    // 底部统一 1px 发丝线。
+    const bool solid = m_solidBackground || m_overlayBackground;
+    p.fillRect(rect(), solid ? HIG::topbarSolid(light) : HIG::topbarBg(light));
+    p.setPen(QPen(HIG::hairline(light), 1));
+    p.drawLine(QPointF(0, height() - 0.5), QPointF(width(), height() - 0.5));
+
+    // 真实 SoleView 品牌图标（取 exe / 任务栏同一份资源）。
+    const QRectF brandBox(kTopMargin, (height() - kTopBrandW) / 2.0, kTopBrandW, kTopBrandW);
+    const QRectF logo(brandBox.center().x() - kTopBrandIcon / 2.0,
+                      brandBox.center().y() - kTopBrandIcon / 2.0,
+                      kTopBrandIcon, kTopBrandIcon);
     {
         static const QIcon brand(QStringLiteral(":/soleview.ico"));
-        const QPixmap pm = brand.pixmap(QSize(kTopLogoW, kTopLogoW), devicePixelRatioF());
+        const QPixmap pm = brand.pixmap(QSize(kTopBrandIcon, kTopBrandIcon), devicePixelRatioF());
         if (!pm.isNull()) {
             p.drawPixmap(logo, pm, QRectF(pm.rect()));
         } else {
-            // RCC 缺失兜底：品牌几何（圆角方块 + 白环 + 右下短尾），绝不退回旧 Q。
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(QStringLiteral("#1688f8")));
-            p.drawRoundedRect(logo, 6, 6);
+            p.setBrush(HIG::accent(light));
+            p.drawRoundedRect(logo, 5, 5);
             const QPointF c = logo.center();
             const qreal r = logo.width() * 0.26;
             p.setBrush(Qt::NoBrush);
@@ -1100,21 +1140,24 @@ void TopBar::paintEvent(QPaintEvent *)
 
     const QVector<Btn> list = buttons();
 
-    // 文件名：优先省略；零宽时整段不画
+    // 文件名：低调左对齐、次要前景色、12.5px（取 12 逻辑像素）。
     if (m_filenameRect.width() > 2) {
-        p.setFont(uiFont(12));
-        p.setPen(QColor(QString::fromLatin1(UiStyle::pick("#9a9da2", "#5f6368"))));
-        const QString elided = p.fontMetrics().elidedText(m_title, Qt::ElideMiddle,
-                                                          m_filenameRect.width());
+        const QFont f = uiFont(12, QFont::Normal);
+        p.setFont(f);
+        p.setPen(HIG::fg2(light));
+        const QString elided = QFontMetrics(f).elidedText(m_title, Qt::ElideMiddle,
+                                                         m_filenameRect.width());
         p.drawText(m_filenameRect, Qt::AlignVCenter | Qt::AlignLeft, elided);
     }
 
-    const QColor ink = QColor(QString::fromLatin1(UiStyle::pick("#d9dadd", "#2a2c30")));
-    const QColor mutedInk = QColor(QString::fromLatin1(UiStyle::pick("#8e9297", "#6b7075")));
-    const QColor accent = UiStyle::accent();
-
     for (int i = 0; i < list.size(); ++i) {
         const Btn &b = list.at(i);
+        const bool isCaption = (b.action == Action::Minimize || b.action == Action::Maximize
+                                || b.action == Action::Close);
+        const bool isHdr = (b.action == Action::Hdr);
+        const bool isTool = (b.action == Action::TopLock || b.action == Action::Pin
+                             || b.action == Action::Menu);
+
         BtnState st;
         st.hover = (m_hover == i);
         st.pressed = (m_press == i);
@@ -1123,79 +1166,60 @@ void TopBar::paintEvent(QPaintEvent *)
         st.danger = (b.action == Action::Close);
         st.checked = (b.action == Action::Pin && m_pinned)
                      || (b.action == Action::Layers && m_layersOpen)
-                     || (b.action == Action::Open && m_openPickerActive);
+                     || (b.action == Action::Open && m_openPickerActive)
+                     || (b.action == Action::Browse && m_browseActive)
+                     || (b.action == Action::Hdr && m_hdrActive)
+                     || (b.action == Action::TopLock && m_topLocked);
 
         BtnVisual v = m_feedback->visual(i);
         ButtonPalette pal;
-        pal.ink = ink;
-        // 顶栏按钮反馈底统一 8px 圆角矩形（Fluent 图标统一审图修订 2026-11-18）。
-        // 命中区是定稿的 kTopBtn(30)×kTopBtn(30)，只改视觉，不改按钮顺序与功能。
-        pal.radius = 8;
-        pal.hover = UiStyle::feedback::hover();
-        pal.press = UiStyle::feedback::press();
-        // 开启态只留中性底板（2026-11-22 图一）：强调色改成由 Filled 图标表达。
-        pal.checkedBg = UiStyle::feedback::plate();
+        pal.radius = isCaption ? 0 : 6;
+        pal.hover = HIG::hover(light);
+        pal.press = HIG::press(light);
+        pal.ink = isTool || isHdr ? HIG::fg2(light) : HIG::fg(light);
+        pal.checkedBg = HIG::accentSoft(light);
         pal.checkedBorder = QColor(0, 0, 0, 0);
-        pal.checkedInk = QColor(QString::fromLatin1(UiStyle::pick("#ffffff", "#101214")));
+        pal.checkedInk = HIG::accentHi(light);
 
         if (b.action == Action::Close) {
-            pal.radius = 0;
-            pal.hover = UiStyle::color(UiStyle::Danger);
-            pal.press = UiStyle::color(UiStyle::Danger).darker(122);
-            pal.ink = (st.hover || st.pressed) ? QColor(Qt::white)
-                                               : QColor(QString::fromLatin1(UiStyle::pick("#c9c9c9", "#333333")));
+            pal.hover = QColor(QStringLiteral("#E81123"));
+            pal.press = QColor(QStringLiteral("#C50F1F"));
+            pal.ink = (st.hover || st.pressed) ? QColor(Qt::white) : HIG::fg2(light);
         } else if (b.action == Action::Minimize || b.action == Action::Maximize) {
-            pal.radius = 0;
-            pal.hover = UiStyle::feedback::hover();
-            pal.press = UiStyle::feedback::press();
-            pal.ink = QColor(QString::fromLatin1(UiStyle::pick("#c9c9c9", "#333333")));
-        } else if (b.action == Action::TopLock) {
-            // 顶栏闭锁：保持透明底；悬停仍是中性圆（与底栏明确区分）。
-            pal.checkedBg = QColor(0, 0, 0, 0);
-            pal.checkedBorder = QColor(0, 0, 0, 0);
-            pal.checkedInk = QColor(QString::fromLatin1(UiStyle::pick("#ffffff", "#101214")));
-        } else if (b.action == Action::Pin) {
-            // 图片置顶：沿用中性底板 + Filled 图钉，去掉原来的淡蓝描边（图二问题）。
-            pal.checkedBg = UiStyle::feedback::plate();
-            pal.checkedBorder = QColor(0, 0, 0, 0);
-            pal.checkedInk = QColor(QString::fromLatin1(UiStyle::pick("#ffffff", "#101214")));
+            pal.ink = (st.hover || st.pressed) ? HIG::fg(light) : HIG::fg2(light);
         }
 
-        // 全部功能按钮（图标/带文字）反馈底统一用整个命中区的 8px 圆角矩形；
-        // 不再用 circleVisual 的 32×32 圆形反馈。命中区、图标位置、文字不变。
-        // 窗口三键（关/最小化/最大化）pal.radius=0，保持系统标题栏直角惯例。
         const QRectF visual = QRectF(b.rect);
         beginButton(p, visual, st, v, pal);
-        const QColor drawInk = buttonInk(st, pal);
+        QColor drawInk = buttonInk(st, pal);
+        if (!st.checked && !st.danger && (st.hover || st.pressed)) {
+            drawInk = HIG::fg(light);
+        }
 
         const QPointF center = b.rect.center();
-        // 按下时图标轻微缩至 98%（按下只压暗不上浮；与底岛按钮同一语义）。
-        const qreal iconS = 18.0 * (1.0 - 0.02 * v.press);
-        // 一次性命令按下时短暂用 filled，松开恢复 regular（2026-11-19 定稿状态规则）。
+        const qreal iconS = (isCaption ? 12.0 : (isTool ? 15.5 : 15.0)) * (1.0 - 0.02 * v.press);
+        const QRectF icon(center.x() - iconS / 2, center.y() - iconS / 2, iconS, iconS);
         const AppIcon::Style iconStyle = (st.pressed && !st.disabled)
                                              ? AppIcon::Style::Filled
                                              : AppIcon::Style::Regular;
-        // 带文字按钮：图标靠左（左内边距 10），文字接在图标右侧 8px。
-        const QRectF icon = b.iconOnly
-                                ? QRectF(center.x() - iconS / 2, center.y() - iconS / 2, iconS, iconS)
-                                : QRectF(b.rect.x() + 10, center.y() - iconS / 2, iconS, iconS);
+        QRectF textIcon = icon;
+        if (!b.iconOnly && !isHdr && !isCaption) {
+            textIcon = QRectF(b.rect.x() + kTopTextPadX, center.y() - iconS / 2, iconS, iconS);
+        }
 
         switch (b.action) {
         case Action::Open:
-            // 选择器存续期间保持 Filled（与 Layers 同一持续态范式）；按下瞬时填充照旧。
-            drawIcon(p, "folder-open", icon, drawInk,
+            drawIcon(p, "folder-open", textIcon, drawInk,
                      (m_openPickerActive || st.pressed) ? AppIcon::Style::Filled
                                                         : AppIcon::Style::Regular);
             break;
-        case Action::Browse: drawIcon(p, "apps", icon, drawInk, iconStyle); break;
+        case Action::Browse: drawIcon(p, "apps", textIcon, drawInk, iconStyle); break;
         case Action::Layers:
-            // 面板展开是持续状态：展开期间保持 filled，收起回 regular；按下瞬时填充。
-            drawIcon(p, "stack", icon, drawInk,
+            drawIcon(p, "stack", textIcon, drawInk,
                      (m_layersOpen || st.pressed) ? AppIcon::Style::Filled
                                                   : AppIcon::Style::Regular);
             break;
         case Action::TopLock:
-            // 顶部锁：锁定态用 filled（派单 §5：锁定=持续激活），解锁用 regular。
             drawIcon(p, m_topLocked ? "lock-closed" : "lock-open", icon, drawInk,
                      (m_topLocked || st.pressed) ? AppIcon::Style::Filled
                                                  : AppIcon::Style::Regular);
@@ -1205,36 +1229,42 @@ void TopBar::paintEvent(QPaintEvent *)
                      (m_pinned || st.pressed) ? AppIcon::Style::Filled
                                               : AppIcon::Style::Regular);
             break;
-        case Action::Menu: drawHamburger(p, icon, drawInk); break;
+        case Action::Menu:
+            drawHamburger(p, QRectF(center.x() - 8, center.y() - 8, 16, 16), drawInk);
+            break;
         case Action::Minimize:
             drawCaptionGlyph(p, CaptionGlyph::Minimize,
-                             QRectF(center.x() - 7, center.y() - 7, 14, 14), pal.ink);
+                             QRectF(center.x() - 6, center.y() - 6, 12, 12), pal.ink);
             break;
         case Action::Maximize:
             drawCaptionGlyph(p, window() && window()->isMaximized() ? CaptionGlyph::Restore
                                                                    : CaptionGlyph::Maximize,
-                             QRectF(center.x() - 7, center.y() - 7, 14, 14), pal.ink);
+                             QRectF(center.x() - 6, center.y() - 6, 12, 12), pal.ink);
             break;
         case Action::Close:
             drawCaptionGlyph(p, CaptionGlyph::Close,
-                             QRectF(center.x() - 7, center.y() - 7, 14, 14), pal.ink);
+                             QRectF(center.x() - 6, center.y() - 6, 12, 12), pal.ink);
             break;
         default: break;
         }
 
-        // 带文字的按钮：图标在左，文字随后（文字光学中心与 18px 图标中心同线）。
-        if (!b.iconOnly && !b.label.isEmpty()) {
-            const QFont f = uiFont(12);
+        if (isHdr) {
+            QFont f = uiFont(11, QFont::DemiBold);
+            f.setLetterSpacing(QFont::AbsoluteSpacing, 0.35);
             p.setFont(f);
             p.setPen(drawInk);
-            const int textX = (b.action == Action::Hdr) ? b.rect.x() + 8
-                                                        : b.rect.x() + 10 + 18 + 8;
-            const QRect textRect(textX, b.rect.y(), b.rect.right() - textX - 10,
+            p.drawText(b.rect, Qt::AlignCenter, b.label);
+        } else if (!b.iconOnly && !b.label.isEmpty()) {
+            const QFont f = uiFont(12, QFont::Medium);
+            p.setFont(f);
+            p.setPen(drawInk);
+            const int textX = b.rect.x() + kTopTextPadX + kTopIconPx + kTopIconTextGap;
+            const QRect textRect(textX, b.rect.y(), b.rect.right() - textX - kTopTextPadX + 1,
                                  b.rect.height());
             p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, b.label);
             if (b.caret) {
                 drawIcon(p, "chevron-down",
-                         QRectF(b.rect.right() - 16, center.y() - 5, 10, 10), mutedInk);
+                         QRectF(b.rect.right() - 16, center.y() - 5, 10, 10), drawInk);
             }
         }
         endButton(p);
@@ -1540,6 +1570,15 @@ void ControlBar::setPage(int current, int total)
 {
     m_pageCount = qMax(0, total);
     m_page = m_pageCount > 0 ? qBound(1, current, m_pageCount) : 1;
+    update();
+}
+
+void ControlBar::setCurrentFileName(const QString &fileName)
+{
+    if (m_currentFileName == fileName) {
+        return;
+    }
+    m_currentFileName = fileName;
     update();
 }
 
@@ -2267,7 +2306,7 @@ int ControlBar::sliderPageFromX(int x) const
     }
     const qreal inset = sliderInset();
     const qreal left = track.left() + inset;
-    const qreal right = track.right() + (m_style == Style::Capsule ? 1.0 : 0.0) - inset;
+    const qreal right = track.right() - inset;
     const qreal ratio = qBound(0.0, (x - left) / qMax(1.0, right - left), 1.0);
     const int maxPage = qMax(1, m_pageCount);
     return qBound(1, qRound(1.0 + ratio * (maxPage - 1)), maxPage);
@@ -2275,12 +2314,13 @@ int ControlBar::sliderPageFromX(int x) const
 
 qreal ControlBar::sliderInset() const
 {
-    return m_style == Style::Capsule ? kCapsuleTrackHeight / 2.0 : 7.0;
+    return 7.0;
 }
 
 void ControlBar::showCapsulePageWhileDragging()
 {
-    if (m_style == Style::Capsule && m_dragging) {
+    // #115：三形态统一——悬停 / 拖拽进度滑条时弹出「N / Total · 文件名」浮标。
+    if (m_dragging) {
         const QRect track = sliderRect();
         if (track.isValid()) {
             m_tip->hover(tipText(Action::PageSlider), mapToGlobal(track.center()), true);
@@ -2306,10 +2346,15 @@ QString ControlBar::tipText(Action action) const
     case Action::SaveLossless: return tr("无损保存：把当前旋转 / 翻转写回原文件（不改压缩数据）");
     case Action::Fullscreen: return tr("全屏 / 还原 (F11)");
     case Action::Prev: return tr("上一张图片 (←)");
-    case Action::PageSlider:
-        // 施工方案：滑条上方只显示「当前张数/总张数」（单张也显示 1/1），
-        // 不再输出「拖动切换图片；滚轮上一张/下一张」这类说明文字。
-        return QStringLiteral("%1/%2").arg(clampedPage(m_page)).arg(qMax(1, m_pageCount));
+    case Action::PageSlider: {
+        // #115：滑条旁不常驻数字，悬停 / 拖拽弹出「N / Total · 文件名」浮标。
+        const QString base = QStringLiteral("%1 / %2")
+                                 .arg(clampedPage(m_page))
+                                 .arg(qMax(1, m_pageCount));
+        return m_currentFileName.isEmpty()
+                   ? base
+                   : QStringLiteral("%1 · %2").arg(base, m_currentFileName);
+    }
     case Action::PageValue: return tr("当前页码 / 总页数");
     case Action::Next: return tr("下一张图片 (→)");
     case Action::Lock: return tr("保持底部控制栏显示");
@@ -2341,33 +2386,44 @@ void ControlBar::paintEvent(QPaintEvent *)
     if (m_weakened) {
         p.setOpacity(0.45);
     }
+    const bool light = UiStyle::isLight();
 
-    const QRectF capsule(0.5, 0.5, width() - 1.0, kIslandH - 1.0);
-
+    // #115：三形态统一切换为 Apple Vibrancy 毛玻璃 + 发丝描边 + 顶部内高光。
     if (m_style == Style::Edge) {
-        // 贴边底栏（施工方案）：无圆角、无描边、无投影，整条贴住窗口下沿。
-        // 仍保留一块扁平背板 —— 图片铺满画布时，纯浮空图标在亮/杂色图片上
-        // 读不清；顶部一条 1px 分隔线收住工具条与画布的边界。
+        // 贴底工具条：贴紧窗口最底边，满宽、无圆角，仅保留顶部发丝线与内高光。
         p.setPen(Qt::NoPen);
-        p.setBrush(UiStyle::isLight() ? QColor(250, 250, 251)
-                                      : QColor(31, 32, 35));
+        p.setBrush(HIG::glass(light));
         p.drawRect(QRectF(0, 0, width(), kIslandH));
-        p.setPen(QPen(UiStyle::isLight() ? QColor(0, 0, 0, 34)
-                                         : QColor(255, 255, 255, 26), 1));
+        p.setPen(QPen(HIG::hairline(light), 1));
         p.drawLine(QPointF(0, 0.5), QPointF(width(), 0.5));
+        p.setPen(QPen(HIG::spec(light), 1));
+        p.drawLine(QPointF(0, 1.5), QPointF(width(), 1.5));
     } else {
-        // 悬浮底栏外壳：Floating 为 14px 圆角长矩形；Capsule 为两端全圆（22px）
-        // 的长胶囊（参考《底栏样式-长滑条参考-20261128.png》）。
-        const qreal radius = (m_style == Style::Capsule) ? kCapsuleRadius : kIslandRadius;
-        p.setPen(QPen((UiStyle::isLight() ? QColor(0, 0, 0, 28) : QColor(255, 255, 255, 30)), 1));
-        p.setBrush(UiStyle::isLight() ? QColor(250, 250, 251, 242)
-                                      : QColor(31, 32, 35, 227));
-        p.drawRoundedRect(capsule, radius, radius);
+        const bool capsule = (m_style == Style::Capsule);
+        const qreal radius = capsule ? 21.0 : kIslandRadius;
+        const QRectF shell = capsule
+                                 ? QRectF(0.5, 1.0, width() - 1.0, kIslandH - 2.0)
+                                 : QRectF(0.5, 0.5, width() - 1.0, kIslandH - 1.0);
+        QPainterPath shape;
+        shape.addRoundedRect(shell, radius, radius);
+        p.setPen(Qt::NoPen);
+        p.setBrush(HIG::glass(light));
+        p.drawPath(shape);
+        // 顶部 0.5px 内高光（原型 box-shadow: inset 0 0.5px 0 var(--sv-spec)）。
+        p.save();
+        p.setClipPath(shape);
+        p.setPen(QPen(HIG::spec(light), 1));
+        p.drawLine(QPointF(shell.left() + radius * 0.5, shell.top() + 1.0),
+                   QPointF(shell.right() - radius * 0.5, shell.top() + 1.0));
+        p.restore();
+        p.setPen(QPen(HIG::hairline(light), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(shape);
     }
 
     const QVector<Item> list = items();
-    const QColor ink = QColor(QString::fromLatin1(UiStyle::pick("#d7d9dc", "#26282a")));
-    const QColor accent = UiStyle::accent();
+    const QColor ink = HIG::fg(light);
+    const QColor accent = HIG::accent(light);
 
     for (int i = 0; i < list.size(); ++i) {
         const Item &it = list.at(i);
@@ -2375,11 +2431,10 @@ void ControlBar::paintEvent(QPaintEvent *)
         BtnVisual v = m_feedback->visual(i);
 
         if (it.action == Action::Separator) {
-            // 竖分隔线：布局元素，不参与悬停/命中。
-            p.setPen(QPen(UiStyle::isLight() ? QColor(0, 0, 0, 36)
-                                             : QColor(255, 255, 255, 30), 1));
+            // 竖分隔线：布局元素，不参与悬停/命中；颜色收淡为发丝线。
+            p.setPen(QPen(HIG::hairline(light), 1));
             const qreal cx = r.center().x() + 0.5;
-            p.drawLine(QPointF(cx, r.top() + 7), QPointF(cx, r.bottom() - 7));
+            p.drawLine(QPointF(cx, r.top() + 8), QPointF(cx, r.bottom() - 8));
             continue;
         }
 
@@ -2390,88 +2445,78 @@ void ControlBar::paintEvent(QPaintEvent *)
                 p.setOpacity(p.opacity() * 0.58);
             }
             const qreal y = r.center().y() + 0.5;
-            const bool capsule = (m_style == Style::Capsule);
-            const qreal trackW = capsule ? kCapsuleTrackHeight : 3.0;
             const qreal inset = sliderInset();
             const qreal left = r.left() + inset;
-            const qreal right = r.right() + (capsule ? 1.0 : 0.0) - inset;
-            QColor idle(QString::fromLatin1(capsule ? UiStyle::pick("#151618", "#e2e4e6")
-                                                    : UiStyle::pick("#626365", "#c4c8cc")));
-            if (v.press > 0.004) {
-                idle = blendColor(idle, QColor(0x8a, 0x8e, 0x94), 0.55 * v.press);
-            }
-            p.setPen(QPen(idle, trackW, Qt::SolidLine, Qt::RoundCap));
+            const qreal right = r.right() - inset;
+            const qreal trackW = 3.5;
+            p.setPen(QPen(HIG::track(light), trackW, Qt::SolidLine, Qt::RoundCap));
             p.drawLine(QPointF(left, y), QPointF(right, y));
-            // 只有一张图时滑杆没有可拖动范围：不画蓝色进度、滑块停在左端并灰显，
-            // 避免「满格」被误读成已到目录末尾。
             const qreal ratio = enabled ? (m_page - 1) / qMax(1.0, qreal(m_pageCount - 1)) : 0.0;
             const qreal thumbX = left + ratio * (right - left);
-            if (enabled && !capsule) {
-                const QColor fill(QString::fromLatin1(UiStyle::pick("#61b1ff", "#1688f8")));
-                p.setPen(QPen(fill, trackW, Qt::SolidLine, Qt::RoundCap));
+            if (enabled) {
+                p.setPen(QPen(accent, trackW, Qt::SolidLine, Qt::RoundCap));
                 p.drawLine(QPointF(left, y), QPointF(thumbX, y));
             }
             const QPointF center(thumbX, y);
             const QPointF offset = m_capsulePointer - center;
-            const bool thumbHover = QPointF::dotProduct(offset, offset)
-                                    <= kCapsuleThumbRadius * kCapsuleThumbRadius;
-            const qreal thumbR = capsule
-                ? (enabled && (m_dragging || thumbHover) ? kCapsuleActiveThumbRadius
-                                                         : kCapsuleThumbRadius)
-                : 5.5 * (1.0 + qMax(0.12 * v.hover, 0.22 * v.press));
-            QColor thumb(QStringLiteral("#f5f5f5"));
+            const bool nearThumb = offset.x() * offset.x() + offset.y() * offset.y() <= 81.0;
+            const bool hot = m_dragging || m_hover == i || nearThumb;
+            const qreal thumbR = hot ? 7.0 : 6.0;
             if (!enabled) {
-                thumb = QColor(QString::fromLatin1(UiStyle::pick("#8a8e94", "#a8acb1")));
-            } else if (!capsule && qMax(v.hover, v.press) > 0.01) {
-                thumb = blendColor(thumb, accent, qMax(v.hover, v.press));
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(HIG::fg3(light)));
+                p.drawEllipse(center, thumbR - 0.5, thumbR - 0.5);
+            } else {
+                // 轻投影 + 白色圆点滑块。
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0, 0, 0, light ? 36 : 80));
+                p.drawEllipse(center + QPointF(0, 1.0), thumbR, thumbR);
+                p.setBrush(HIG::thumb(light));
+                p.drawEllipse(center, thumbR, thumbR);
             }
-            p.setPen(Qt::NoPen);
-            p.setBrush(thumb);
-            p.drawEllipse(center, thumbR, thumbR);
             p.restore();
             continue;
         }
 
         if (it.action == Action::ZoomValue) {
-            // 缩放胶囊：中性深底常亮，悬停提亮、按下加深，只走颜色过渡——
-            // 不套 beginButton 的按压缩放，也不占蓝色选中态，避免与锁定、进度滑杆抢重点。
-            // 常亮胶囊底 = 开启底板 plate；悬停 hover、按下 press，统一走反馈套系。
-            const QColor base = UiStyle::feedback::plate();
-            const QColor hot = UiStyle::feedback::hover();
-            const QColor down = UiStyle::feedback::press();
-            QColor bg = base;
+            // 缩放胶囊：默认卡片底 + 细描边；非「适合」态走 Apple Blue 柔底 + 强调字。
+            const bool zoomed = m_zoomKind != 2;
+            QColor bg = zoomed ? HIG::accentSoft(light) : HIG::card(light);
+            QColor border = zoomed ? QColor(HIG::accent(light)) : HIG::cardBorder(light);
+            if (zoomed) {
+                border.setAlpha(light ? 90 : 90);
+            }
             const qreal over = qMax(v.hover, v.press);
             if (over > 0.004) {
-                bg = blendColor(base, hot, over);
+                bg = blendColor(bg, zoomed ? HIG::accentSoft(light) : HIG::hover(light),
+                                over);
             }
             if (v.press > 0.004) {
-                bg = blendColor(bg, down, v.press);
+                bg = blendColor(bg, HIG::press(light), v.press);
             }
             const QRectF cap(r);
-            // 定稿：缩放值胶囊与按钮同为 8px 圆角矩形（不再是全圆胶囊）。
-            constexpr qreal capRadius = 8.0;
-            p.setPen(Qt::NoPen);
+            const qreal capRadius = (m_style == Style::Capsule) ? cap.height() / 2.0 : 7.0;
+            p.setPen(QPen(border, 1));
             p.setBrush(bg);
             p.drawRoundedRect(cap.adjusted(0.5, 0.5, -0.5, -0.5), capRadius, capRadius);
-            // 焦点环只在键盘操作时出现：鼠标按下即清 m_keyboardFocus，不残留。
             if (m_keyboardFocus && m_focus == i) {
-                p.setPen(QPen(QColor(85, 192, 240, 215), 2));
+                p.setPen(QPen(HIG::accentRing(light), 2));
                 p.setBrush(Qt::NoBrush);
                 p.drawRoundedRect(cap.adjusted(1.5, 1.5, -1.5, -1.5),
                                   capRadius, capRadius);
             }
-            // 档位文字交叉淡化：胶囊宽度固定，只换内容不伸缩。
+            const QColor zoomInk = zoomed ? HIG::accentHi(light) : ink;
             const qreal fadeT = m_zoomFade->state() == QAbstractAnimation::Running
                                     ? m_zoomFade->currentValue().toReal() : 1.0;
             if (!m_prevZoomText.isEmpty() && fadeT < 0.999) {
-                QColor prevInk = ink;
+                QColor prevInk = zoomInk;
                 prevInk.setAlphaF(prevInk.alphaF() * (1.0 - fadeT));
                 drawTabularText(p, cap, m_prevZoomText, prevInk, 12);
-                QColor curInk = ink;
+                QColor curInk = zoomInk;
                 curInk.setAlphaF(curInk.alphaF() * fadeT);
                 drawTabularText(p, cap, m_zoomText, curInk, 12);
             } else {
-                drawTabularText(p, cap, m_zoomText, ink, 12);
+                drawTabularText(p, cap, m_zoomText, zoomInk, 12);
             }
             continue;
         }
@@ -2479,7 +2524,7 @@ void ControlBar::paintEvent(QPaintEvent *)
             const QString text = m_pageCount > 0
                                      ? tr("%1 / %2").arg(m_page).arg(m_pageCount)
                                      : QStringLiteral("– / –");
-            drawTabularText(p, QRectF(r), text, ink, 12);
+            drawTabularText(p, QRectF(r), text, HIG::fg2(light), 12);
             continue;
         }
 
@@ -2490,24 +2535,22 @@ void ControlBar::paintEvent(QPaintEvent *)
         st.checked = (it.action == Action::Lock && m_locked)
                      || (it.action == Action::Overview && m_overviewActive)
                      || (it.action == Action::GroupBy && m_groupingActive)
-                     || (it.action == Action::Open && m_openPickerActive);
+                     || (it.action == Action::Open && m_openPickerActive)
+                     || (it.action == Action::SaveLossless && m_savePending);
 
         ButtonPalette pal;
-        // 定稿：按钮底板 30×30、圆角 7。
-        pal.radius = 7;
-        pal.hover = UiStyle::feedback::hover();
-        pal.press = UiStyle::feedback::press();
+        pal.radius = (m_style == Style::Capsule) ? 15.0 : 8.0;
+        pal.hover = HIG::hover(light);
+        pal.press = HIG::press(light);
         pal.ink = ink;
-        // 开启态：中性底板 + Filled 图标，不叠蓝底/蓝描边（2026-11-22 图一）。
-        pal.checkedBg = UiStyle::feedback::plate();
+        pal.checkedBg = HIG::accentSoft(light);
         pal.checkedBorder = QColor(0, 0, 0, 0);
-        pal.checkedInk = QColor(QString::fromLatin1(UiStyle::pick("#ffffff", "#101214")));
+        pal.checkedInk = HIG::accentHi(light);
 
         const QPointF center = r.center();
 
         if (it.action == Action::Lock) {
-            // 锁定态交叉淡化：透明底（开）↔ 中性底板 + 白色 Filled 锁（锁），
-            // 2026-11-22 起不再用蓝底，避免与进度条抢重点。
+            // #115：锁定态 = 温和半透明 Apple Blue 胶囊 + Filled 锁图标（取代刺眼纯白方块）。
             const qreal chk = m_feedback->visual(static_cast<int>(Action::Lock)).checked;
             const qreal lockS = 18.0 * (1.0 - 0.02 * v.press);
             if (chk < 0.999) {
@@ -2526,16 +2569,18 @@ void ControlBar::paintEvent(QPaintEvent *)
             if (chk > 0.001) {
                 p.save();
                 p.setOpacity(p.opacity() * chk);
-                QColor plate = UiStyle::feedback::plate();
+                QColor capsuleBg = HIG::accentSoft(light);
                 if (st.hover || st.pressed) {
-                    plate = blendColor(plate, UiStyle::feedback::hover(), 0.6);
+                    capsuleBg = blendColor(capsuleBg, HIG::accentSoft(light), 0.65);
+                    capsuleBg.setAlpha(qMin(255, capsuleBg.alpha() + (st.pressed ? 46 : 24)));
                 }
                 p.setPen(Qt::NoPen);
-                p.setBrush(plate);
-                p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+                p.setBrush(capsuleBg);
+                p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5),
+                                  (r.height() - 1) / 2.0, (r.height() - 1) / 2.0);
                 drawIcon(p, "lock-closed",
                          QRectF(center.x() - lockS / 2, center.y() - lockS / 2, lockS, lockS),
-                         QColor(QString::fromLatin1(UiStyle::pick("#ffffff", "#101214"))),
+                         HIG::accentHi(light),
                          AppIcon::Style::Filled);
                 p.restore();
             }
@@ -2544,23 +2589,19 @@ void ControlBar::paintEvent(QPaintEvent *)
 
         beginButton(p, QRectF(r), st, v, pal);
         const QColor drawInk = buttonInk(st, pal);
-        // 定稿：底栏图标 18×18；按下时轻微缩至 98%（不放大、不上浮）。
         const qreal iconS = 18.0 * (1.0 - 0.02 * v.press);
         const QRectF icon(center.x() - iconS / 2, center.y() - iconS / 2, iconS, iconS);
-        // 一次性命令按下时短暂用 filled，松开恢复 regular（2026-11-19 定稿状态规则）。
         const AppIcon::Style iconStyle = st.pressed ? AppIcon::Style::Filled
                                                     : AppIcon::Style::Regular;
 
         switch (it.action) {
         case Action::Open:
-            // 选择器存续期间保持 Filled（与 Overview/GroupBy 同一持续态范式）；按下瞬时填充照旧。
             drawIcon(p, "folder-open", icon, drawInk,
                      (m_openPickerActive || st.pressed) ? AppIcon::Style::Filled
                                                          : AppIcon::Style::Regular);
             break;
         case Action::List: drawIcon(p, "list", icon, drawInk, iconStyle); break;
         case Action::GroupBy:
-            // 总览内的分组入口：已分组时 Filled 图标表达「正在分组」，底板走 checked 中性底。
             drawIcon(p, "sort", icon, drawInk,
                      (m_groupingActive || st.pressed) ? AppIcon::Style::Filled
                                                       : AppIcon::Style::Regular);
@@ -2575,16 +2616,20 @@ void ControlBar::paintEvent(QPaintEvent *)
         case Action::Rotate:
             drawIcon(p, "arrow-rotate-counterclockwise", icon, drawInk, iconStyle);
             break;
-        case Action::SaveLossless:
+        case Action::SaveLossless: {
             drawIcon(p, "save", icon, drawInk, iconStyle);
+            // 未保存旋转 / 翻转：右上角 5px Apple Blue 小圆点提醒。
+            p.setPen(Qt::NoPen);
+            p.setBrush(accent);
+            p.drawEllipse(QPointF(r.right() - 7.5, r.top() + 7.5), 2.5, 2.5);
             break;
+        }
         case Action::Fullscreen: drawIcon(p, "full-screen-maximize", icon, drawInk, iconStyle); break;
         case Action::Prev: drawIcon(p, "chevron-left", icon, drawInk, iconStyle); break;
         case Action::Next: drawIcon(p, "chevron-right", icon, drawInk, iconStyle); break;
         case Action::More: drawIcon(p, "dots", icon, drawInk, iconStyle); break;
         case Action::Lock: drawIcon(p, "lock-open", icon, drawInk, iconStyle); break;
         case Action::Command: {
-            // 自定义布局的普通动作：图标一律从 DockLayout → AppIcon 的同一份映射取。
             const QString id = DockLayout::iconId(it.key);
             if (!id.isEmpty())
                 AppIcon::paint(p, id, icon, drawInk, iconStyle);
@@ -2763,11 +2808,9 @@ void ControlBar::mouseReleaseEvent(QMouseEvent *e)
     if (m_dragging) {
         m_dragging = false;
         const QRect track = sliderRect();
-        if (m_style == Style::Capsule) {
-            m_tip->hideNow();
-            if (track.contains(e->pos())) {
-                m_tip->hover(tipText(Action::PageSlider), mapToGlobal(track.center()));
-            }
+        m_tip->hideNow();
+        if (track.contains(e->pos())) {
+            m_tip->hover(tipText(Action::PageSlider), mapToGlobal(track.center()));
         }
         update();
         if (pressedIndex >= 0 && pressedIndex < items().size()
@@ -2796,9 +2839,6 @@ void ControlBar::mouseMoveEvent(QMouseEvent *e)
 {
     m_capsulePointer = e->position();
     if (m_dragging && (e->buttons() & Qt::LeftButton)) {
-        if (m_style != Style::Capsule) {
-            m_tip->hideNow();
-        }
         applyPageFromX(e->pos().x());
         showCapsulePageWhileDragging();
         return;
@@ -3426,26 +3466,73 @@ void StatusOverlay::setSmallFont(bool small)
     update();
 }
 
+void StatusOverlay::setDockStyle(ControlBar::Style style)
+{
+    if (m_dockStyle == style) {
+        return;
+    }
+    m_dockStyle = style;
+    update();
+}
+
+void StatusOverlay::setDockVisible(bool visible)
+{
+    if (m_dockVisible == visible) {
+        return;
+    }
+    m_dockVisible = visible;
+    update();
+}
+
+void StatusOverlay::setDockState(ControlBar::Style style, bool visible)
+{
+    if (m_dockStyle == style && m_dockVisible == visible) {
+        return;
+    }
+    m_dockStyle = style;
+    m_dockVisible = visible;
+    update();
+}
+
+int StatusOverlay::effectiveBottomGap() const
+{
+    // 兼容口：旧调用方用 setBottomInset 传「额外抬升量」，按旧基线 9px + inset
+    // 计算，确保 MainWindow Wave 1 的胶片栏 / 播放栏避让仍成立。
+    if (m_bottomInset > 0) {
+        return 9 + m_bottomInset;
+    }
+    return ChromeLayoutMath::statusBottomGap(
+        m_dockVisible, m_dockStyle == ControlBar::Style::Edge);
+}
+
 void StatusOverlay::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+    const bool light = UiStyle::isLight();
     p.setFont(uiFont(m_smallFont ? 10 : 11));
-    const int baselineTop = height() - 25 - m_bottomInset;
-    const QRect infoRect(16, baselineTop, width() / 2, 16);
-    const QRect counterRect(width() / 2, baselineTop, width() / 2 - 17, 16);
-    // 信息行叠在图片上：深色主题补一层 1px 暗影，亮图上也能读清。
-    if (!UiStyle::isLight()) {
-        p.setPen(QColor(0, 0, 0, 150));
-        p.drawText(infoRect.translated(0, 1), Qt::AlignVCenter | Qt::AlignLeft, m_info);
-        p.drawText(counterRect.translated(0, 1), Qt::AlignVCenter | Qt::AlignRight, m_counter);
-    }
-    // 左下信息与右下序号同用次要文字令牌 muted（深 #92979e / 浅 #6b7075）。
-    // 改前是两处各写一档更暗的灰（#797d82/#85898e 族），10px 小字实测对比度
-    // 深色 4.45:1、浅色 3.19:1（Temp/panel-unify-20261114/before 实测），
-    // 用户把两角看成「空白」；规范 §5 的 4.5:1 目标按令牌口径达成。
-    p.setPen(UiStyle::muted());
-    p.drawText(infoRect, Qt::AlignVCenter | Qt::AlignLeft, m_info);
+
+    // #115：底角元信息错层——Floating/Capsule 距底 5px，Edge 距底 50px，
+    // 底栏收起时落回 8px；带可读性投影（深色暗影 / 浅色亮影）。
+    const int gap = effectiveBottomGap();
+    const int textH = 15;
+    const int top = height() - gap - textH;
+    const QFontMetrics fm = p.fontMetrics();
+    const int counterW = m_counter.isEmpty() ? 0 : fm.horizontalAdvance(m_counter);
+    const int leftX = 14;
+    const int rightX = width() - 14;
+    const int infoW = qMax(0, rightX - counterW - 12 - leftX);
+    const QRect infoRect(leftX, top, infoW, textH);
+    const QRect counterRect(qMax(leftX, rightX - counterW - 2), top,
+                            qMin(width() - leftX, counterW + 4), textH);
+    const QColor shadow = HIG::statusShadow(light);
+    const QColor ink = HIG::fg2(light);
+    const QString info = fm.elidedText(m_info, Qt::ElideRight, qMax(0, infoRect.width()));
+    p.setPen(shadow);
+    p.drawText(infoRect.translated(0, 1), Qt::AlignVCenter | Qt::AlignLeft, info);
+    p.drawText(counterRect.translated(0, 1), Qt::AlignVCenter | Qt::AlignRight, m_counter);
+    p.setPen(ink);
+    p.drawText(infoRect, Qt::AlignVCenter | Qt::AlignLeft, info);
     p.drawText(counterRect, Qt::AlignVCenter | Qt::AlignRight, m_counter);
 }
 
@@ -3484,52 +3571,81 @@ QRect EmptyState::openButtonRect() const
     return primaryRect();
 }
 
+int EmptyState::contentTop() const
+{
+    // #115：居中无框构图——总块高 242（图标瓦片 + 标题 + 副标题 + 状态行 + 主按钮 + 快捷键）。
+    // 顶栏 38px 覆盖在画布上，内容在顶栏下方的可视区垂直居中（对齐原型 .sv-empty）。
+    const int topBar = ChromeLayoutMath::kTopBarHeight;
+    const int avail = qMax(0, height() - topBar);
+    return topBar + qMax(16, (avail - 242) / 2);
+}
+
 QRect EmptyState::primaryRect() const
 {
-    const int y = (height() - 340) / 2;
-    // 单一主按钮居中（2026-11-21 打开入口单）：原「打开图片 / 选择文件夹」两钮
-    // 合并为一个「打开」，同一个选择器里既能选图片也能确认文件夹。
-    return QRect(width() / 2 - 80, y + 197, 160, 36);
+    // 单一主按钮居中：Apple Blue 主按钮（高 34、圆角 8、图标+文字居中）。
+    const QFont f = uiFont(13, QFont::DemiBold);
+    const QString label = QCoreApplication::translate("EmptyState", "打开图片");
+    const int textW = QFontMetrics(f).horizontalAdvance(label);
+    const int w = 24 * 2 + 15 + 7 + textW;
+    return QRect(width() / 2 - w / 2, contentTop() + 174, w, 34);
 }
 
 void EmptyState::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+    const bool light = UiStyle::isLight();
+    const int top = contentTop();
+    const int cx = width() / 2;
 
-    const int top = (height() - 340) / 2;
-    const QRectF iconRect(width() / 2.0 - 38, top, 76, 76);
+    // 暗角瓷砖图标：58×58、圆角 15、卡片底 + 细描边 + 顶部内高光 + 柔和投影。
+    const QRectF tile(cx - 29, top, 58, 58);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#232323", "#f4f4f4"))));
-    p.drawRoundedRect(iconRect, 18, 18);
-    drawIcon(p, "image",
-             QRectF(iconRect.center().x() - 17, iconRect.center().y() - 17, 34, 34),
-             QColor(QString::fromLatin1(UiStyle::pick("#bdbdbd", "#444444"))));
+    p.setBrush(QColor(0, 0, 0, light ? 16 : 46));
+    p.drawRoundedRect(tile.translated(0, 3).adjusted(-2, 0, 2, 0), 17, 17);
+    QPainterPath tilePath;
+    tilePath.addRoundedRect(tile, 15, 15);
+    p.setPen(Qt::NoPen);
+    p.setBrush(HIG::card(light));
+    p.drawPath(tilePath);
+    p.save();
+    p.setClipPath(tilePath);
+    p.setPen(QPen(HIG::spec(light), 1));
+    p.drawLine(QPointF(tile.left() + 8, tile.top() + 1.0),
+               QPointF(tile.right() - 8, tile.top() + 1.0));
+    p.restore();
+    p.setPen(QPen(HIG::cardBorder(light), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(tilePath);
+    p.save();
+    p.setOpacity(0.85);
+    drawIcon(p, "image", QRectF(cx - 14, top + 15, 28, 28), HIG::fg2(light));
+    p.restore();
 
-    p.setFont(uiFont(22, QFont::Medium));
-    p.setPen(QColor(QString::fromLatin1(UiStyle::pick("#f3f3f3", "#3a3a3a"))));
-    p.drawText(QRect(0, top + 94, width(), 30), Qt::AlignCenter,
+    // 标题 17px SemiBold。
+    QFont titleFont = uiFont(17, QFont::DemiBold);
+    titleFont.setLetterSpacing(QFont::AbsoluteSpacing, -0.15);
+    p.setFont(titleFont);
+    p.setPen(HIG::fg(light));
+    p.drawText(QRect(0, top + 74, width(), 24), Qt::AlignCenter,
                QCoreApplication::translate("EmptyState", "开始查看图片"));
 
+    // 副标题 13px 次要前景色。
     p.setFont(uiFont(13));
-    p.setPen(QColor(QString::fromLatin1(UiStyle::pick("#999999", "#666666"))));
-    p.drawText(QRect(0, top + 132, width(), 22), Qt::AlignCenter,
+    p.setPen(HIG::fg2(light));
+    p.drawText(QRect(0, top + 108, width(), 18), Qt::AlignCenter,
                QCoreApplication::translate("EmptyState", "把图片拖到这里，或点「打开」选择图片或文件夹"));
-    // 加载/失败状态行（连续翻页派单 §二）：仅首次打开（画布无上一张）时可见，
-    // 等待用中性灰，失败用警示色，不挤占按钮与快捷键提示的布局位。
+
+    // 加载 / 失败状态行（保持稳定占位，不挤动按钮与快捷键提示）。
     if (!m_status.isEmpty()) {
         p.setFont(uiFont(12, QFont::Medium));
         const QFontMetrics fm = p.fontMetrics();
-        const QColor statusInk = m_statusError
-                                     ? QColor(QString::fromLatin1(UiStyle::fluent::error()))
-                                     : QColor(QString::fromLatin1(UiStyle::pick("#8a8f96", "#5a5f66")));
-        // 静态提示按语义配 Fluent 图标（2026-11-19 定稿）：失败 Error Circle，
-        // 等待/加载 Info。图标与文字作为一组居中，避免文字单边漂移。
+        const QColor statusInk = m_statusError ? HIG::danger(light) : HIG::fg2(light);
         const int iconPx = 16;
         const int gap = 6;
         const int textW = fm.horizontalAdvance(m_status);
         const qreal groupX = (width() - (iconPx + gap + textW)) / 2.0;
-        const qreal rowY = top + 176;
+        const qreal rowY = top + 144;
         const bool drew = drawIcon(p, m_statusError ? "error-circle" : "info",
                                    QRectF(groupX, rowY + 2, iconPx, iconPx), statusInk);
         p.setPen(statusInk);
@@ -3538,22 +3654,49 @@ void EmptyState::paintEvent(QPaintEvent *)
                    Qt::AlignVCenter | Qt::AlignLeft, m_status);
     }
 
+    // Apple Blue 主按钮（高 34、圆角 8、图标 + 文字居中）。
     const QRect primary = primaryRect();
+    const QColor accent = HIG::accent(light);
+    QColor btnBg = accent;
+    if (m_press == 0) {
+        btnBg = blendColor(accent, QColor(0, 0, 0), 0.06);
+    } else if (m_hover == 0) {
+        btnBg = blendColor(accent, QColor(255, 255, 255), 0.08);
+    }
+    const QRectF btnRect = QRectF(primary).adjusted(0.5, 0.5, -0.5, -0.5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(accent.red(), accent.green(), accent.blue(), light ? 28 : 46));
+    p.drawRoundedRect(btnRect.adjusted(-2, 1, 2, 3), 10, 10);
+    QPainterPath btnPath;
+    btnPath.addRoundedRect(btnRect, 8, 8);
+    p.setPen(Qt::NoPen);
+    p.setBrush(btnBg);
+    p.drawPath(btnPath);
+    p.save();
+    p.setClipPath(btnPath);
+    p.setPen(QPen(QColor(255, 255, 255, 71), 1));
+    p.drawLine(QPointF(btnRect.left() + 8, btnRect.top() + 1.0),
+               QPointF(btnRect.right() - 8, btnRect.top() + 1.0));
+    p.restore();
 
-    p.setPen(QPen(QColor(QStringLiteral("#2485b3")), 1));
-    p.setBrush(m_hover == 0 ? QColor(QStringLiteral("#0e7fb5"))
-                            : QColor(QStringLiteral("#0b6f9f")));
-    p.drawRoundedRect(QRectF(primary).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    const QFont btnFont = uiFont(13, QFont::DemiBold);
+    const QString btnLabel = QCoreApplication::translate("EmptyState", "打开图片");
+    const int iconPx = 15;
+    const int iconGap = 7;
+    const int textW = QFontMetrics(btnFont).horizontalAdvance(btnLabel);
+    const int groupW = iconPx + iconGap + textW;
+    const int startX = primary.center().x() - groupW / 2;
     drawIcon(p, "folder-open",
-             QRectF(primary.x() + 18, primary.center().y() - 8, 16, 16),
+             QRectF(startX, primary.center().y() - iconPx / 2.0, iconPx, iconPx),
              QColor(Qt::white),
              m_openPickerActive ? AppIcon::Style::Filled : AppIcon::Style::Regular);
-    p.setFont(uiFont(12, QFont::DemiBold));
+    p.setFont(btnFont);
     p.setPen(QColor(Qt::white));
-    p.drawText(QRect(primary.x() + 40, primary.y(), primary.width() - 44, primary.height()),
-               Qt::AlignVCenter | Qt::AlignLeft, QCoreApplication::translate("EmptyState", "打开"));
+    p.drawText(QRect(startX + iconPx + iconGap, primary.y(),
+                     textW + 4, primary.height()),
+               Qt::AlignVCenter | Qt::AlignLeft, btnLabel);
 
-    // 快捷键提示
+    // 快捷键提示：<kbd> 小键帽 + 说明，整体居中。
     struct KbdGroup {
         QStringList keys;
         QString label;
@@ -3563,7 +3706,7 @@ void EmptyState::paintEvent(QPaintEvent *)
         { { QStringLiteral("F11") }, QCoreApplication::translate("EmptyState", "全屏查看") },
         { { QStringLiteral("F5") }, QCoreApplication::translate("EmptyState", "设置") },
     };
-    const QFont keyFont = uiFont(11);
+    const QFont keyFont = uiFont(11, QFont::Medium);
     const QFont labelFont = uiFont(12);
     auto groupWidth = [&](const KbdGroup &g) {
         QFontMetrics kfm(keyFont);
@@ -3578,28 +3721,40 @@ void EmptyState::paintEvent(QPaintEvent *)
     for (const KbdGroup &g : groups) {
         total += groupWidth(g);
     }
-    total += 18 * (groups.size() - 1);
+    total += 16 * (groups.size() - 1);
     int x = (width() - total) / 2;
-    const int sy = top + 259;
+    const int sy = top + 222;
     for (const KbdGroup &g : groups) {
         for (const QString &key : g.keys) {
             QFontMetrics kfm(keyFont);
             const int kw = kfm.horizontalAdvance(key) + 12;
             const QRect kr(x, sy, kw, 20);
-            p.setPen(QPen(QColor(QString::fromLatin1(UiStyle::pick("#444444", "#bbbbbb"))), 1));
-            p.setBrush(QColor(QString::fromLatin1(UiStyle::pick("#292929", "#e2e2e2"))));
-            p.drawRoundedRect(QRectF(kr).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+            const QRectF keyRect = QRectF(kr).adjusted(0.5, 0.5, -0.5, -0.5);
+            QPainterPath keyPath;
+            keyPath.addRoundedRect(keyRect, 5, 5);
+            p.setPen(Qt::NoPen);
+            p.setBrush(HIG::card(light));
+            p.drawPath(keyPath);
+            p.save();
+            p.setClipPath(keyPath);
+            p.setPen(QPen(HIG::spec(light), 1));
+            p.drawLine(QPointF(keyRect.left() + 3, keyRect.top() + 1.0),
+                       QPointF(keyRect.right() - 3, keyRect.top() + 1.0));
+            p.restore();
+            p.setPen(QPen(HIG::cardBorder(light), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(keyPath);
             p.setFont(keyFont);
-            p.setPen(QColor(QString::fromLatin1(UiStyle::pick("#aaaaaa", "#555555"))));
+            p.setPen(HIG::fg2(light));
             p.drawText(kr, Qt::AlignCenter, key);
             x += kw + 5;
         }
         p.setFont(labelFont);
-        p.setPen(QColor(QString::fromLatin1(UiStyle::pick("#737373", "#8c8c8c"))));
+        p.setPen(HIG::fg3(light));
         QFontMetrics lfm(labelFont);
         const int lw = lfm.horizontalAdvance(g.label);
         p.drawText(QRect(x, sy, lw, 20), Qt::AlignVCenter | Qt::AlignLeft, g.label);
-        x += lw + 18;
+        x += lw + 16;
     }
 }
 
