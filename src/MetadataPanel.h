@@ -12,45 +12,42 @@
 #include <QString>
 #include <QWidget>
 
-#include "UiStyle.h"   // hud:: 材质令牌用于成员默认值
+#include "UiStyle.h"   // hud:: 尺寸/材质令牌用于成员默认值
 #include "ImagePerf.h"
 #include "FileMetaProbe.h"
 
 class QCheckBox;
-class QGridLayout;
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
+class QHBoxLayout;
 class QFrame;
+class QTimer;
 
 class HistogramView;
 class HudBackdrop;
 class HudEffect;
-class WrappingLabel;
+class HudCard;
 class PageSegments;
 class PerfBar;
+class MemBar;
 
-// 图片信息 HUD（左上覆盖层，Tab-HUD 设计定稿 2026-11-13）。
-// 结构：30px 标题栏（「图片信息」+ 右侧 28×28 复制/关闭）→ 28px 两段式分段控件
-//       （信息｜性能，#67）→ 信息页键值 grid（键列 76、列间 8、行框 18、行间 2；
-//       组间 4+1px 细分隔+4；有值才显示，长值 WrapAnywhere 换行读全，Tooltip/复制
-//       保留全文）→ GPS 行下「在地图中查看」中性文字链接 → 底部可折叠直方图。
-//       「性能」页展示真实加载链路耗时（PerfProbe 阶段时间戳）与进程资源占用，
-//       不改变信息页任何内容与顺序；切换只改可见性。
-// 材质：固定深色（亮暗主题同套）。磨砂材质开（config/ui/blur_material）时背板
-//       实时采样画布做 ~20px 模糊 + #212121@91% 染色；关/不可用时回退 #242424
-//       实底。外圆角 12、1px 白 16% 边界，阴影经 HudEffect（下 5 / 模糊 18 / 强度随主题）。
-// 动效：开 110ms（透明度 0→1、缩放 0.99→1，原点左上）；关 85ms 仅淡出；
-//       系统减少动效时直接切换。HudEffect 常驻（静息时只画阴影）。
-// 交互：非模态浮层，画布焦点保留；Esc 优先关闭由 MainWindow::keyPressEvent 分支；
-//       应用失活（点桌面或切到别的应用）保持可见，仅由 Tab / Esc / 关闭按钮 / 菜单关闭。
-// 布局：宽度自适应 [314, 340]，确需扩宽 ≤440 且受 MainWindow 下发的可用宽约束；
-//       位置（含全屏贴顶）由 MainWindow::applyChromeLayout 决定，不参与
-//       updateCanvasInsets，不挤压画布。
+// 图片信息 / 性能 HUD（左上覆盖层，#115 2026-12-16 Apple HIG 定稿原型）。
+// 宽度 292px。头部：全宽 Apple 分段控件（信息｜性能）+ 复制全部 + 关闭。
+// 信息页：可折叠 RGB+亮度直方图卡片 + 文件 / 相机与参数 / 拍摄时间与位置
+//         分组 EXIF 卡片 + 「在地图中查看 ↗」；参数行悬停浮出复制图标，
+//         单击整行复制该项值并短暂反馈「✓ 已复制」。
+// 性能页：38×22 Apple 蓝开关（性能检测）+ 清理缓存/重新测速按钮 + 四色链路
+//         耗时条（信息探测/图像解码/色彩转换/渲染上屏）+ 概览 + 资源占用。
+// 材质：深/浅两套 --sv-glass-strong 毛玻璃与发丝描边（HudBackdrop 异步采样节流），
+//       开合仍走 HudEffect / hudAnimateShow / hudAnimateDismiss 110ms/85ms。
+// 兼容：#115 Wave 1 保持 MainWindow 现有全部公开接口与探针成员不变。
 class MetadataPanel : public QWidget
 {
     Q_OBJECT
 public:
+    static constexpr int PanelWidth = 292;
+
     explicit MetadataPanel(QWidget *parent = nullptr);
 
     // knownBytes / knownModified：包内条目没有磁盘 stat 可读，由调用方（ArchiveStore）
@@ -60,7 +57,7 @@ public:
                    const QSize &declaredSize = QSize());
 
     // 与信息浮层同源的键值文本（多行，组间空行）；供「复制 EXIF 数据」使用，
-    // 口径与浮层「复制参数」按钮完全一致，不另搞一套字段。
+    // 口径与浮层「复制全部」按钮完全一致，不另搞一套字段。
     QString copyText();
 
     // #53：内容代次失效（目录监视事件 / 外部覆盖）。丢掉已缓存的元数据并推进代次，
@@ -68,7 +65,7 @@ public:
     void invalidateFileMeta();
 
     // 「用小字体显示 EXIF / 文件信息」：键值行 12px ↔ 10px。切换后按最近一次
-    // showImage 的入参重建 grid，宽度与折行随之更新。
+    // showImage 的入参重建卡片，宽度随之更新。
     void setSmallFont(bool small);
     // 当前字号档位（SET-02 即时预览：设置页开窗时快照运行态用）
     bool smallFont() const { return m_smallFont; }
@@ -98,11 +95,11 @@ public:
 
     // 验收探针：直方图折叠开关（smoke 命令 histtoggle 触发 click）
     QPushButton *m_histToggle = nullptr;
-    // 验收探针：复制参数按钮（smoke 命令 hudcopy 触发 click，验证真实剪贴板动作）
+    // 验收探针：复制全部参数按钮（smoke 命令 hudcopy 触发 click）
     QPushButton *m_copyBtn = nullptr;
 
     // —— 性能页（Issue #67）——
-    // 0 = 信息页（原布局原样），1 = 性能页。切换只改可见性，不重建信息页内容。
+    // 0 = 信息页，1 = 性能页。切换只改可见性，不重建信息页内容。
     int page() const { return m_page; }
     void setPage(int index);
     // 段位命中区（面板坐标）：与 HdrPanel 同口径，冒烟探针按它发真实点击。
@@ -118,9 +115,13 @@ public:
     QPushButton *m_perfRetestBtn = nullptr;
     QCheckBox *m_perfSwitch = nullptr;
 
+    QSize sizeHint() const override;
+
 signals:
     void closed();
-    void copied();   // 复制参数成功（MainWindow 负责 toast 反馈）
+    void copied();   // 复制全部参数成功（MainWindow 负责 toast 反馈）
+    // 单行单击复制：值为复制到剪贴板的单项参数值（Wave 2 可接轻量提示）。
+    void valueCopied(const QString &value);
     void heightChanged();   // 直方图折叠/展开改了内容高度（MainWindow 重排浮层几何）
     // 性能页真实动作：清理主帧缓存 / 绕过缓存重新解码 / 采集开关变化。
     void clearCacheRequested();
@@ -134,6 +135,7 @@ protected:
 
 private:
     void buildUi();
+    void buildInfoPage();
     void buildPerfPage();
     void applyPerfTheme();
     void syncPageVisibility();
@@ -147,37 +149,48 @@ private:
         QString value;
         bool strong = false;   // 文件名 600 字重
     };
-    void addGroup(const QList<Row> &rows);
-    void addGroupGap();
-    void finishLayout();   // 组装完 grid 后算宽度/行高
-    void updateHeights();   // 确定性总高：键值 grid + 标题栏 + 直方图逐项求和
+    // 追加一张参数卡片；包含行值复制交互与可选地图入口。返回卡片高度。
+    int addCard(const QString &title, const QList<Row> &rows,
+                const QString &hint = QString(), bool withMap = false);
+    void finishLayout();   // 组装完卡片后算宽度/总高
+    void updateHeights();  // 确定性总高：标题栏 + 当前页内容高度
     void renderHistogram(const QImage &image);
     void updateFocusProperty(QObject *watched, QEvent *event);
+    QString panelQss() const;
+    void flashCopied();
 
     QStringList m_copyLines;     // 与界面行序一致的「键: 值」文本（组间为空行）
+    QList<int> m_cardHeights;    // 当前信息页动态卡片高度（确定性总高用）
 
     QWidget *m_body = nullptr;
     QVBoxLayout *m_bodyLayout = nullptr;
-    QWidget *m_gridHolder = nullptr;
-    QGridLayout *m_grid = nullptr;
+    QWidget *m_pageHost = nullptr;
+    QWidget *m_header = nullptr;
+    QWidget *m_infoPage = nullptr;
+    QWidget *m_perfPage = nullptr;
+    QWidget *m_histCard = nullptr;
+    QWidget *m_cardsHost = nullptr;
+    QVBoxLayout *m_cardsLayout = nullptr;
+    QWidget *m_gridHolder = nullptr;   // 兼容旧探针字段名：指向 m_cardsHost
     QPushButton *m_mapBtn = nullptr;
     QString m_mapUrl;
+    QTimer *m_copyFlashTimer = nullptr;
 
     QWidget *m_histBody = nullptr;
     HistogramView *m_histogram = nullptr;
-    QFrame *m_histSep = nullptr;
-    QWidget *m_histSepHolder = nullptr;
     // 直方图展开态独立于当前页：切到性能页再切回不改变用户此前的折叠选择。
     bool m_histExpanded = true;
 
     // —— 性能页（Issue #67）——
     PageSegments *m_segments = nullptr;
-    QWidget *m_perfPage = nullptr;
     PerfBar *m_perfBar = nullptr;
+    MemBar *m_memBar = nullptr;
     QLabel *m_perfStatus = nullptr;
     QLabel *m_perfTotalVal = nullptr;
     QLabel *m_perfRouteVal = nullptr;
     QLabel *m_perfCacheVal = nullptr;
+    QLabel *m_perfMemTotal = nullptr;
+    QLabel *m_perfCachePoolVal = nullptr;
     QLabel *m_perfLinkVal[5] = {};
     QLabel *m_perfResVal[4] = {};
     QList<QLabel *> m_perfDots;
@@ -190,13 +203,9 @@ private:
     HudEffect *m_effect = nullptr;
     bool m_closing = false;
 
-    QList<QPair<WrappingLabel *, int>> m_valueRows;   // 值标签 → grid 行（行高按折行数求出）
-    QHash<int, int> m_fixedRows;   // 固定高行（组分隔 9 / 地图链接 20）→ 行高
-    int m_gridRow = 0;             // 自管行号：Qt6 空 QGridLayout::rowCount() 返回 1，不可信
-
-    int m_contentWidth = UiStyle::hud::WidthBase;   // 两列 grid 的自然宽度（钳到 [314, 440]）
+    int m_contentWidth = PanelWidth;
+    int m_fixedHeight = 200;      // 与 updateHeights 的确定性总高同源（sizeHint 用）
     int m_availW = 0;            // MainWindow 下发的窗口可用宽约束（0 = 不约束）
-    int m_maxValW = 0;           // 自然宽度的值列度量（单行宽，钳 330）
     bool m_smallFont = false;    // 键值行字号档位（false=12px，true=10px）
     bool m_contentPending = false;
     QString m_lastPath;          // 最近一次 showImage 的入参（字号切换时重建用）

@@ -1,17 +1,24 @@
 #include "LayerPanel.h"
 
 #include <QAbstractButton>
+#include <QEnterEvent>
+#include <QEvent>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSizePolicy>
-#include <QStyleOptionButton>
-#include <QStylePainter>
 #include <QVBoxLayout>
+
+#include <cmath>
+#include <functional>
 
 #include "AppIcon.h"
 #include "HudShell.h"
@@ -19,8 +26,23 @@
 
 namespace {
 
-// 自绘眼睛按钮：图形走 AppIcon（Fluent），颜色全部走 UiStyle 令牌，跟随深浅主题。
-// 可见/隐藏用 eye、eye_off 两个家族，不再手绘眼睛轮廓（图标派单 2026-11-18）。
+constexpr int kHeaderH = 38;
+constexpr int kBodyTop = 9;
+constexpr int kBodyBottom = 11;
+constexpr int kBodyInsetX = 9;
+constexpr int kCompositeH = 32;
+constexpr int kDividerBlock = 8;   // 3 + 1 + 4
+constexpr int kRowH = 36;
+constexpr int kRowGap = 4;
+constexpr int kHintH = 44;
+
+QString cssRgba(const QColor &c)
+{
+    return QStringLiteral("rgba(%1,%2,%3,%4)")
+        .arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
+}
+
+// 自绘眼睛按钮：可见 Filled 苹果蓝 / 隐藏 Regular 次要色，悬停有轻底。
 class EyeButton : public QAbstractButton
 {
 public:
@@ -29,6 +51,7 @@ public:
         setCheckable(true);
         setFixedSize(24, 24);
         setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
     }
 
 protected:
@@ -36,202 +59,407 @@ protected:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
-        const QRectF button = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         if (underMouse() || isDown()) {
             p.setPen(Qt::NoPen);
-            p.setBrush(isDown() ? UiStyle::accentSoft()
-                                : UiStyle::color(UiStyle::setRowHover()));
-            p.drawRoundedRect(button, 5, 5);
+            p.setBrush(isDown() ? HudStyle::press() : HudStyle::hover());
+            p.drawRoundedRect(r, 6, 6);
         }
         if (hasFocus()) {
-            p.setPen(QPen(UiStyle::accent(), 1));
+            p.setPen(QPen(HudStyle::accentRing(), 1.5));
             p.setBrush(Qt::NoBrush);
-            p.drawRoundedRect(button, 5, 5);
+            p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
         }
-
-        p.translate(QRectF(rect()).center());
-        // 16×16 逻辑尺寸对齐 Fluent 16px 网格（第 3 批实测：14px 时眼形退化成
-        // 一条弧线加一个点，用户认不出是「显示/隐藏」开关）。
-        // 可见是持续状态，用 filled；隐藏切 eye-off 线性（2026-11-19 定稿状态规则）。
+        const QColor ink = isChecked() ? HudStyle::accentHi()
+                         : (underMouse() ? HudStyle::text() : HudStyle::secondary());
+        p.translate(QPointF(rect().center()));
         AppIcon::paint(p, isChecked() ? QStringLiteral("eye") : QStringLiteral("eye-off"),
-                       QRectF(-8, -8, 16, 16), UiStyle::muted(),
+                       QRectF(-7.5, -7.5, 15, 15), ink,
                        isChecked() ? AppIcon::Style::Filled : AppIcon::Style::Regular);
     }
 };
 
-class GroupButton : public QPushButton
+// 图层行：自绘行底 + 36×26 棋盘格缩略图 + 名称/混合·透明度两行读数；
+// 整行点击选择图层（预览），眼睛单独切显隐。
+class LayerRow : public QWidget
 {
 public:
-    GroupButton(const QString &name, bool collapsed, QWidget *parent)
-        : QPushButton(name, parent), m_collapsed(collapsed)
+    LayerRow(int index, const QString &name, const QImage &thumb, bool visible,
+             int opacity, const QString &blendKey, bool selected, QWidget *parent = nullptr)
+        : QWidget(parent), m_index(index), m_name(name), m_thumb(thumb),
+          m_opacity(opacity), m_selected(selected)
     {
-        setObjectName(QStringLiteral("layerFold"));
+        setFixedHeight(kRowH);
+        setMouseTracking(true);
+        setCursor(Qt::PointingHandCursor);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        const QString blend = (blendKey.isEmpty() || blendKey == QLatin1String("norm"))
+                                  ? tr("正常") : blendKey;
+        const int pct = qRound(qBound(0, opacity, 255) * 100.0 / 255.0);
+        m_meta = QStringLiteral("%1 · %2%").arg(blend).arg(pct);
+        m_visible = visible;
+
+        m_eye = new EyeButton(this);
+        m_eye->setChecked(visible);
+        m_eye->setGeometry(7, (kRowH - 24) / 2, 24, 24);
+        m_eye->setToolTip(visible ? tr("隐藏该图层") : tr("显示该图层"));
+        m_eye->setAccessibleName(QStringLiteral("%1，%2").arg(
+            name, visible ? tr("可见") : tr("隐藏")));
+        setAccessibleName(m_eye->accessibleName());
+        setToolTip(name);
+    }
+
+    std::function<void()> onEye;
+    std::function<void()> onActivate;
+    EyeButton *eyeButton() const { return m_eye; }
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && rect().contains(event->pos()) && onActivate) {
+            onActivate();
+        }
+        QWidget::mouseReleaseEvent(event);
+    }
+
+    void enterEvent(QEnterEvent *event) override
+    {
+        m_hover = true;
+        update();
+        QWidget::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        m_hover = false;
+        update();
+        QWidget::leaveEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        const QRectF row = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        if (m_selected) {
+            p.setPen(QPen(HudStyle::accentBorder(), 1));
+            p.setBrush(HudStyle::accentSoft());
+            p.drawRoundedRect(row, 8, 8);
+        } else if (m_hover) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(HudStyle::hover());
+            p.drawRoundedRect(row, 8, 8);
+        }
+
+        // 36×26 缩略图 + 透明棋盘格（每格 6px）
+        const QRectF thumb(39, 5, 36, 26);
+        QPainterPath thumbClip;
+        thumbClip.addRoundedRect(thumb, 4, 4);
+        p.save();
+        p.setClipPath(thumbClip);
+        const QColor chkA = HudStyle::light() ? QColor(160, 160, 168, 64)
+                                              : QColor(160, 160, 168, 72);
+        const QColor chkB = HudStyle::light() ? QColor(255, 255, 255, 150)
+                                              : QColor(220, 220, 226, 42);
+        for (int y = 0; y < 26; y += 6) {
+            for (int x = 0; x < 36; x += 6) {
+                const bool a = ((x / 6) + (y / 6)) % 2 == 0;
+                p.fillRect(QRectF(thumb.left() + x, thumb.top() + y, 6, 6),
+                           a ? chkA : chkB);
+            }
+        }
+        if (!m_thumb.isNull()) {
+            p.setOpacity(m_visible ? 0.94 : 0.42);
+            p.drawImage(thumb, m_thumb);
+            p.setOpacity(1.0);
+        }
+        p.restore();
+        p.setPen(QPen(HudStyle::cardBorder(), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(thumb.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+
+        // 名称 + 混合模式·透明度读数（隐藏行整体压到 46%）
+        p.setOpacity(m_visible ? 1.0 : 0.46);
+        const qreal metaX = 39 + 36 + 8;
+        const int metaW = qMax(20, int(width() - metaX - 7));
+        QFont nameFont = UiStyle::font(12);
+        p.setFont(nameFont);
+        p.setPen(HudStyle::text());
+        const QString elided = QFontMetrics(nameFont).elidedText(m_name, Qt::ElideRight, metaW);
+        p.drawText(QRectF(metaX, 4, metaW, 17), Qt::AlignLeft | Qt::AlignVCenter, elided);
+        QFont opFont = UiStyle::font(10);
+        p.setFont(opFont);
+        p.setPen(HudStyle::tertiary());
+        p.drawText(QRectF(metaX, 20, metaW, 13), Qt::AlignLeft | Qt::AlignVCenter,
+                   QFontMetrics(opFont).elidedText(m_meta, Qt::ElideRight, metaW));
+        p.setOpacity(1.0);
+    }
+
+private:
+    int m_index = -1;
+    QString m_name;
+    QString m_meta;
+    QImage m_thumb;
+    int m_opacity = 255;
+    bool m_visible = true;
+    bool m_selected = false;
+    bool m_hover = false;
+    EyeButton *m_eye = nullptr;
+};
+
+class GroupButton : public QAbstractButton
+{
+public:
+    GroupButton(const QString &name, bool collapsed, int depth, QWidget *parent)
+        : QAbstractButton(parent), m_collapsed(collapsed), m_depth(depth)
+    {
+        setText(name);
         setFixedHeight(32);
         setCursor(Qt::PointingHandCursor);
-        // 同 NameButton：组名也可能很长，不能凭 sizeHint 把滚动内容撑宽
+        setFocusPolicy(Qt::TabFocus);
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
 
 protected:
-    void paintEvent(QPaintEvent *event) override
+    void paintEvent(QPaintEvent *) override
     {
-        QPushButton::paintEvent(event);
         QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(UiStyle::muted(), 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.translate(12, height() / 2.0);
-        // 展开/折叠：chevron 家族，收起朝右、展开朝下；展开是持续状态用 filled。
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        const QRectF row = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        if (underMouse() || isDown()) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(isDown() ? HudStyle::press() : HudStyle::hover());
+            p.drawRoundedRect(row, 8, 8);
+        }
+        if (hasFocus()) {
+            p.setPen(QPen(HudStyle::accentRing(), 1.5));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(row.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+        }
+        const int indent = 4 + m_depth * 12;
+        const QColor ink = HudStyle::secondary();
         AppIcon::paint(p, m_collapsed ? QStringLiteral("chevron-right")
                                       : QStringLiteral("chevron-down"),
-                       QRectF(-6, -6, 12, 12), UiStyle::muted(),
+                       QRectF(12 + indent, height() / 2.0 - 6, 12, 12), ink,
                        m_collapsed ? AppIcon::Style::Regular : AppIcon::Style::Filled);
-
-        p.translate(24, 0);
-        AppIcon::paint(p, QStringLiteral("folder"), QRectF(-7, -7, 14, 14), UiStyle::muted());
+        AppIcon::paint(p, QStringLiteral("folder"),
+                       QRectF(28 + indent, height() / 2.0 - 7, 14, 14), ink);
+        QFont f = UiStyle::font(12);
+        f.setWeight(QFont::DemiBold);
+        p.setFont(f);
+        p.setPen(HudStyle::text());
+        const int textX = 48 + indent;
+        const int textW = qMax(10, width() - textX - 8);
+        const QString elided = QFontMetrics(f).elidedText(text(), Qt::ElideRight, textW);
+        p.drawText(QRectF(textX, 0, textW, height()), Qt::AlignLeft | Qt::AlignVCenter, elided);
     }
 
 private:
-    bool m_collapsed;
+    bool m_collapsed = false;
+    int m_depth = 0;
 };
 
-QLabel *makeThumb(const QImage &image)
-{
-    auto *lab = new QLabel;
-    lab->setFixedSize(36, 26);
-    lab->setScaledContents(false);
-    lab->setObjectName(QStringLiteral("layerThumb"));
-    if (!image.isNull()) {
-        // 透明区域用浅/深棋盘垫底，避免透明层和背景同色看不出来
-        QImage bg(36, 26, QImage::Format_ARGB32);
-        for (int y = 0; y < 26; ++y) {
-            for (int x = 0; x < 36; ++x) {
-                const bool a = ((x / 6) + (y / 6)) % 2 == 0;
-                bg.setPixel(x, y, a ? qRgb(190, 190, 190) : qRgb(230, 230, 230));
-            }
-        }
-        QPainter p(&bg);
-        p.drawImage(QRect(0, 0, 36, 26), image);
-        p.end();
-        lab->setPixmap(QPixmap::fromImage(bg));
-    }
-    return lab;
-}
+} // namespace
 
-// 行名按钮：超长图层名按可用宽度单行省略，不撑破面板、不换行。
-// QPushButton 默认是硬裁（字被切一半），观感差且看不出还有内容；这里在
-// paintEvent 里用 elidedText 画，截断时补一条全名 tooltip（派单 2026-11-09
-// 遗留项「超长图层名」的验收结论，2026-11-19 补）。
-class NameButton : public QPushButton
+// 顶部标题行：标题 + 可见/总数副标 + 关闭热区 + 底部分隔线。
+class LayerHeader : public QWidget
 {
 public:
-    using QPushButton::QPushButton;
+    explicit LayerHeader(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setFixedHeight(kHeaderH);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+    }
+
+    void setCountText(const QString &text)
+    {
+        if (m_count != text) {
+            m_count = text;
+            update();
+        }
+    }
+
+    HudToolButton *closeBtn = nullptr;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QWidget::resizeEvent(event);
+        if (closeBtn) {
+            closeBtn->move(width() - 7 - closeBtn->width(), (height() - closeBtn->height()) / 2);
+        }
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        const QString title = tr("图层");
+        QFont tf = UiStyle::font(13);
+        tf.setWeight(QFont::DemiBold);
+        p.setFont(tf);
+        p.setPen(HudStyle::text());
+        const QRectF titleRect(13, 0, width(), height());
+        p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter, title);
+        const int titleW = QFontMetrics(tf).horizontalAdvance(title);
+        if (!m_count.isEmpty()) {
+            QFont sf = UiStyle::font(11);
+            p.setFont(sf);
+            p.setPen(HudStyle::tertiary());
+            p.drawText(QRectF(13 + titleW + 6, 0, width(), height()),
+                       Qt::AlignLeft | Qt::AlignVCenter, m_count);
+        }
+        p.setPen(QPen(HudStyle::hairline(), 1));
+        p.drawLine(QPointF(0, height() - 0.5), QPointF(width(), height() - 0.5));
+    }
+
+private:
+    QString m_count;
+};
+
+// 整图（全部合成）一键还原按钮：自绘 Apple 卡片态。
+class CompositeButton : public QPushButton
+{
+public:
+    explicit CompositeButton(QWidget *parent = nullptr) : QPushButton(parent)
+    {
+        setObjectName(QStringLiteral("layerComposite"));
+        setCheckable(true);
+        setFixedHeight(kCompositeH);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        QStylePainter painter(this);
-        QStyleOptionButton opt;
-        initStyleOption(&opt);
-        // QSS 给 #layerRow 的是 padding 0 8px + 1px 边框；这里再留 2px 余量，
-        // 免得算出的省略宽度正好压在裁剪边界上把省略号也切掉。
-        const QString elided =
-            fontMetrics().elidedText(opt.text, Qt::ElideRight, width() - 20);
-        if (elided != opt.text) {
-            opt.text = elided;
-            if (!m_tipShown) {
-                m_tipShown = true;
-                setToolTip(text());   // 全名给 tooltip，截断后仍能看全
-            }
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const bool on = isChecked();
+        p.setPen(QPen(on ? HudStyle::accentBorder() : HudStyle::cardBorder(), 1));
+        if (on) {
+            p.setBrush(HudStyle::accentSoft());
+        } else if (underMouse() || isDown()) {
+            p.setBrush(isDown() ? HudStyle::press() : HudStyle::hover());
+        } else {
+            p.setBrush(HudStyle::cardBg());
         }
-        painter.drawControl(QStyle::CE_PushButton, opt);
+        p.drawRoundedRect(r, 8, 8);
+        if (hasFocus()) {
+            p.setPen(QPen(HudStyle::accentRing(), 1.5));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 7, 7);
+        }
+        QFont f = UiStyle::font(12);
+        p.setFont(f);
+        p.setPen(on ? HudStyle::accentHi() : HudStyle::text());
+        p.drawText(QRectF(11, 0, width() - 60, height()),
+                   Qt::AlignLeft | Qt::AlignVCenter, tr("整图（全部合成）"));
+        QFont sf = UiStyle::font(11);
+        p.setFont(sf);
+        p.setPen(on ? HudStyle::accentHi() : HudStyle::tertiary());
+        p.drawText(QRectF(10, 0, width() - 20, height()),
+                   Qt::AlignRight | Qt::AlignVCenter, on ? tr("当前") : tr("还原"));
     }
-
-private:
-    bool m_tipShown = false;
 };
-
-QWidget *makeRow(QWidget *host, const QString &text, bool selected)
-{
-    auto *row = new NameButton(text, host);
-    row->setObjectName(QStringLiteral("layerRow"));
-    row->setCheckable(true);
-    row->setChecked(selected);
-    row->setCursor(Qt::PointingHandCursor);
-    row->setFixedHeight(32);
-    // 水平 Ignored：QPushButton 的 sizeHint 带着整段文本宽度，会让滚动内容
-    // 比视口更宽、长出横向滚动条（超长名实测会这样）。忽略尺寸诉求，宽度
-    // 由行布局给，文本按实际宽度省略。
-    row->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    return row;
-}
-
-} // namespace
 
 LayerPanel::LayerPanel(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("layerPanel"));
-    setFixedWidth(248);
-    setStyleSheet(UiStyle::panelQss());
+    setFixedWidth(PanelWidth);
+    // 空壳：底板/文字全部自绘或由本地 QSS 管，不依赖共享 panelQss 的旧色值。
+    setAttribute(Qt::WA_StyledBackground, true);
 
-    // 外壳与信息浮层同源（HudShell）：磨砂底板 + 缓存投影 + 12px 圆角 +
-    // 1px 边界。底板由 HudBackdrop 自绘，本体透明，QSS 只管内容行与文字。
     m_backdrop = new HudBackdrop(this);
     m_backdrop->setGeometry(rect());
     m_backdrop->lower();
 
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(UiStyle::hud::PadH, UiStyle::hud::PadTop,
-                             UiStyle::hud::PadH, UiStyle::hud::PadBottom);
-    root->setSpacing(4);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    // —— 标题栏（30px）：「图层」左，关闭 28×28 热区右（信息浮层同款）——
-    auto *header = new QWidget(this);
-    header->setObjectName(QStringLiteral("layerPanelHead"));
-    header->setFixedHeight(UiStyle::hud::TitleH);
-    auto *hl = new QHBoxLayout(header);
-    hl->setContentsMargins(0, 0, 0, 0);
-    hl->setSpacing(2);
-    auto *title = new QLabel(tr("图层"), header);
-    title->setObjectName(QStringLiteral("panelTitle"));
-    QFont titleFont = UiStyle::font(14);
-    titleFont.setWeight(QFont::DemiBold);
-    title->setFont(titleFont);
-    hl->addWidget(title);
-    hl->addStretch(1);
-    auto *close = new HudToolButton(HudToolButton::Close, tr("关闭 (Tab)"), header);
+    m_header = new LayerHeader(this);
+    auto *close = new HudToolButton(HudToolButton::Close, tr("关闭 (Tab)"), m_header);
+    m_header->closeBtn = close;
     connect(close, &QPushButton::clicked, this, &LayerPanel::closeRequested);
-    hl->addWidget(close);
-    root->addWidget(header);
+    root->addWidget(m_header);
 
-    auto *composite = new QPushButton(tr("整图"), this);
-    composite->setObjectName(QStringLiteral("layerComposite"));
-    composite->setCheckable(true);
-    composite->setFixedHeight(32);
+    auto *body = new QWidget(this);
+    auto *bl = new QVBoxLayout(body);
+    bl->setContentsMargins(kBodyInsetX, kBodyTop, kBodyInsetX, kBodyBottom);
+    bl->setSpacing(0);
+    root->addWidget(body, 1);
+
+    auto *composite = new CompositeButton(body);
     connect(composite, &QPushButton::clicked, this, &LayerPanel::compositeSelected);
-    root->addWidget(composite);
+    bl->addWidget(composite);
+    bl->addSpacing(3);
+    auto *divider = new QFrame(body);
+    divider->setFixedHeight(1);
+    divider->setStyleSheet(QStringLiteral("background: %1; border: 0;")
+                               .arg(cssRgba(HudStyle::hairline())));
+    bl->addWidget(divider);
+    bl->addSpacing(4);
 
-    m_scroll = new QScrollArea(this);
+    m_scroll = new QScrollArea(body);
     m_scroll->setWidgetResizable(true);
     m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scroll->viewport()->setAutoFillBackground(false);
     auto *content = new QWidget;
+    content->setAutoFillBackground(false);
     m_rows = new QVBoxLayout(content);
-    m_rows->setContentsMargins(0, 2, 0, 2);
-    m_rows->setSpacing(2);
+    m_rows->setContentsMargins(0, 0, 0, 0);
+    m_rows->setSpacing(kRowGap);
     m_rows->addStretch(1);
     m_scroll->setWidget(content);
-    root->addWidget(m_scroll, 1);
+    bl->addWidget(m_scroll, 1);
 
-    m_hint = new QLabel(this);
+    m_hint = new QLabel(body);
     m_hint->setObjectName(QStringLiteral("layerHint"));
     m_hint->setWordWrap(true);
-    m_hint->setContentsMargins(8, 6, 8, 6);
+    m_hint->setFixedHeight(kHintH);
+    m_hint->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_hint->hide();
-    root->addWidget(m_hint);
+    bl->addWidget(m_hint);
 
-    // 常驻特效：静息只画缓存投影（信息浮层同款，下 5 / 模糊 18 / 黑 33%）
     m_effect = new HudEffect(this);
     setGraphicsEffect(m_effect);
+    refreshTheme();
+}
+
+void LayerPanel::refreshTheme()
+{
+    if (m_scroll) {
+        const QString thumb = cssRgba(HudStyle::light() ? QColor(0, 0, 0, 62)
+                                                        : QColor(255, 255, 255, 72));
+        m_scroll->setStyleSheet(QStringLiteral(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: 0; }"
+            "QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }"
+            "QScrollBar::handle:vertical { background: %1; border-radius: 3px; min-height: 24px; }"
+            "QScrollBar::add-line, QScrollBar::sub-line { height: 0; }"
+            "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }")
+                             .arg(thumb));
+    }
+    if (m_hint) {
+        m_hint->setStyleSheet(QStringLiteral(
+            "QLabel { color: %1; background: %2; border-radius: 5px; padding: 6px 8px;"
+            " font-size: 11px; }")
+            .arg(cssRgba(HudStyle::secondary()), cssRgba(HudStyle::cardBg())));
+    }
+    update();
+    for (QWidget *w : findChildren<QWidget *>()) {
+        w->update();
+    }
 }
 
 void LayerPanel::setBackdropSource(QWidget *canvasViewport)
@@ -271,6 +499,7 @@ void LayerPanel::hideNow()
 void LayerPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    refreshTheme();
     if (m_backdrop) {
         m_backdrop->invalidate();   // 面板位置/画布内容都可能变了
     }
@@ -283,6 +512,14 @@ void LayerPanel::resizeEvent(QResizeEvent *event)
     if (m_backdrop) {
         m_backdrop->setGeometry(rect());
         m_backdrop->invalidate();
+    }
+}
+
+void LayerPanel::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::StyleChange || event->type() == QEvent::PaletteChange) {
+        refreshTheme();
     }
 }
 
@@ -331,15 +568,14 @@ QVector<int> LayerPanel::visibleLayerIndexes() const
 
 int LayerPanel::preferredHeight() const
 {
-    // 与 rebuild() 共用同一份可见行判定，不再复制一遍折叠逻辑。
-    // 固定开销 = PadTop9 + 标题栏30 + 间距4 + 整图32 + 间距4
-    //          + 行容器上下边距 2+2 + PadBottom11 = 94，每行 32 + 行距 2 = 34。
-    // 即 94 + n*34 - 2 = 92 + n*34（简化提示行另加 ~44）。
-    // 这里原来写 90，比实际内容少 2px：面板高度够、行也对，但滚动区可视高
-    // 恒比内容矮 2px，于是哪怕只有 5 行也常驻一条滚动条。像素测量确认后改 92
-    //（派单 2026-11-09 遗留项「面板高度像素级测量」）。
+    // 与 rebuild() 同一份可见行判定。
+    // 固定开销：标题 38 + 上 9 + 整图 32 + 分隔块 8 + 下 11 = 98（取 100 含底缘）。
+    // 每行 36 + 行距 4（末行无行距）：rowsH = n*36 + (n-1)*4。
+    // 简化合成提示行另加 44。
     const int rows = visibleLayerIndexes().size();
-    int h = 92 + rows * 34 + (m_simplified ? 44 : 0);
+    const int rowsH = rows > 0 ? rows * kRowH + (rows - 1) * kRowGap : 0;
+    const int base = kHeaderH + kBodyTop + kCompositeH + kDividerBlock + kBodyBottom;
+    const int h = base + 2 + rowsH + (m_simplified ? kHintH : 0);
     return qBound(180, h, 620);
 }
 
@@ -348,6 +584,26 @@ void LayerPanel::toggleGroup(int index)
     if (index < 0 || index >= m_doc.layers.size()) return;
     m_collapsed[index] = !m_collapsed.value(index, false);
     rebuild();
+}
+
+void LayerPanel::updateHeaderCount()
+{
+    int total = 0;
+    int vis = 0;
+    for (int i = 0; i < m_doc.layers.size(); ++i) {
+        const PsdLayer &L = m_doc.layers.at(i);
+        if (L.groupStart || L.groupEnd) {
+            continue;
+        }
+        ++total;
+        if (i < m_visible.size() ? m_visible.at(i) : L.visible) {
+            ++vis;
+        }
+    }
+    if (m_header) {
+        m_header->setCountText(total > 0 ? QStringLiteral("%1 / %2").arg(vis).arg(total)
+                                         : QString());
+    }
 }
 
 void LayerPanel::setDocument(const PsdDocument &doc, const QVector<bool> &visible,
@@ -367,9 +623,9 @@ void LayerPanel::rebuild()
         if (it->widget()) delete it->widget();
         delete it;
     }
-    // 复合按钮（第 0 项之外的整图行）选中态
     if (auto *comp = findChild<QPushButton *>(QStringLiteral("layerComposite")))
         comp->setChecked(m_selected < 0);
+    updateHeaderCount();
 
     if (m_simplified) {
         m_hint->setText(tr("可见性预览为简化合成，不还原混合模式 / 蒙版；原始合成图未改动。"));
@@ -379,50 +635,31 @@ void LayerPanel::rebuild()
     }
 
     // psd_sdk 层顺序为「底层在前」，面板按文档顺序倒序显示（顶层在上）。
-    // 可见行由 visibleLayerIndexes() 统一判定：嵌套分组靠深度栈，父组折叠时
-    // 内层组及其子层一并隐藏。这里只负责把那些行造出来。
     for (int i : visibleLayerIndexes()) {
         const PsdLayer &L = m_doc.layers.at(i);
         if (L.groupStart) {
-            auto *row = new QWidget(this);
-            auto *rl = new QHBoxLayout(row);
-            rl->setContentsMargins(4 + L.groupDepth * 12, 0, 4, 0);
             const bool collapsed = m_collapsed.value(i, false);
-            auto *fold = new GroupButton(L.name, collapsed, row);
+            auto *fold = new GroupButton(L.name, collapsed, L.groupDepth, this);
             fold->setAccessibleName(tr("%1，%2").arg(
                 L.name, collapsed ? tr("已折叠") : tr("已展开")));
             fold->setToolTip(collapsed ? tr("展开分组") : tr("折叠分组"));
-            connect(fold, &QPushButton::clicked, this, [this, i]() { toggleGroup(i); });
-            rl->addWidget(fold);
-            m_rows->insertWidget(m_rows->count() - 1, row);
+            connect(fold, &QAbstractButton::clicked, this, [this, i]() { toggleGroup(i); });
+            m_rows->insertWidget(m_rows->count() - 1, fold);
             continue;
         }
 
-        auto *row = new QWidget(this);
-        row->setObjectName(QStringLiteral("layerItem"));
-        row->setAttribute(Qt::WA_StyledBackground);
-        row->setProperty("selected", m_selected == i);
-        auto *rl = new QHBoxLayout(row);
-        rl->setContentsMargins(4 + L.groupDepth * 12, 0, 4, 0);
-        rl->setSpacing(6);
-
-        auto *eye = new EyeButton(row);
-        eye->setChecked(i < m_visible.size() ? m_visible.at(i) : L.visible);
-        eye->setAccessibleName(tr("%1，%2").arg(L.name, eye->isChecked() ? tr("可见") : tr("隐藏")));
-        eye->setToolTip(eye->isChecked() ? tr("隐藏该图层") : tr("显示该图层"));
-        connect(eye, &QAbstractButton::clicked, this, [this, i]() { emit eyeToggled(i); });
-        rl->addWidget(eye);
-
-        rl->addWidget(makeThumb(L.image));
-
-        auto *name = makeRow(row, L.name, m_selected == i);
-        name->setAccessibleName(tr("%1，%2").arg(L.name,
-            (i < m_visible.size() ? m_visible.at(i) : L.visible) ? tr("可见") : tr("隐藏")));
-        if (!L.previewable)
-            name->setToolTip(L.limitation.isEmpty() ? tr("该图层无法单独预览") : L.limitation);
-        connect(static_cast<QPushButton *>(name), &QPushButton::clicked,
-                this, [this, i]() { emit layerSelected(i); });
-        rl->addWidget(name, 1);
+        const bool visible = i < m_visible.size() ? m_visible.at(i) : L.visible;
+        auto *row = new LayerRow(i, L.name, L.image, visible, L.opacity, L.blendKey,
+                                 m_selected == i);
+        if (!L.previewable) {
+            row->setToolTip(L.limitation.isEmpty() ? tr("该图层无法单独预览") : L.limitation);
+        }
+        auto *eye = row->eyeButton();
+        if (eye) {
+            QObject::connect(eye, &QAbstractButton::clicked, this,
+                             [this, i]() { emit eyeToggled(i); });
+        }
+        row->onActivate = [this, i]() { emit layerSelected(i); };
         m_rows->insertWidget(m_rows->count() - 1, row);
     }
     emit contentChanged();   // 折叠/展开后让主窗口按内容重排面板高度
