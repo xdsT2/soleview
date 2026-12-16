@@ -35,15 +35,14 @@
 
 namespace {
 
-// —— 统一规格（逻辑像素） ——
-// 轨道 40×22；圆角取轨道高一半；滑块 16（内边距 3，与上游 borderWidth*2 在
-// 22 高度上等比折算：22 - 3*2 = 16，滑块/轨道高 = 0.727，接近上游 12/16）；
-// 焦点环 2px，外扩 2px，环外再留 2px 到控件边缘 → 控件 48×30。
-constexpr int kTrackW = 40;
+// —— 统一规格（逻辑像素，2026-12-15 #110 按定稿原型 .ap-switch 对齐）——
+// 轨道 38×22；圆角取轨道高一半；滑块 18（内边距 2，与 CSS padding:2 + 18px thumb
+// 一致）；轨道不加描边（原型只有填色）；焦点环 2px，外扩 2px，环外再留 2px。
+constexpr int kTrackW = 38;
 constexpr int kTrackH = 22;
 constexpr qreal kTrackRadius = kTrackH / 2.0;
-constexpr int kHandleInset = 3;
-constexpr int kHandleD = kTrackH - kHandleInset * 2;   // 16
+constexpr int kHandleInset = 2;
+constexpr int kHandleD = kTrackH - kHandleInset * 2;   // 18
 constexpr int kRingWidth = 2;
 constexpr int kRingGap = 2;
 constexpr int kEdgePad = 2;
@@ -60,48 +59,30 @@ QColor mixColor(const QColor &from, const QColor &to, qreal t)
                   qRound(from.alpha() + (to.alpha() - from.alpha()) * k));
 }
 
-// 轨道填色（对应上游 switchGrooveColor）：开=绿、关=中性灰，悬停/按下只做加减
-// 明度，禁用向卡片底混色但保留色相与对比，保证「禁用 + 开」仍读得出是开。
+// 轨道填色（对应上游 switchGrooveColor）：开=主题强调蓝（#110 Apple HIG 定稿）、
+// 关=中性灰，悬停/按下只做加减明度，禁用向卡片底混色但保留色相与对比，
+// 保证「禁用 + 开」仍读得出是开。
 QColor grooveColor(bool on, bool hover, bool pressed, bool disabled)
 {
-    const QColor base = on ? UiStyle::fluent::switchOnColor()
-                           : UiStyle::fluent::switchOffColor();
+    const QColor base = on ? UiStyle::apple::switchOnColor()
+                           : UiStyle::apple::switchOffColor();
     if (disabled)
-        return mixColor(base, UiStyle::fluent::cardBgColor(), on ? 0.42 : 0.52);
+        return mixColor(base, UiStyle::apple::panelBgColor(), on ? 0.42 : 0.52);
     if (pressed)
         return mixColor(base, QColor(0, 0, 0), on ? 0.14 : 0.10);
     if (hover)
         return on ? mixColor(base, QColor(255, 255, 255), 0.12)
-                  : mixColor(base, UiStyle::fluent::textColor(), 0.14);
+                  : mixColor(base, UiStyle::apple::textColor(), 0.14);
     return base;
-}
-
-// 轨道描边（对应上游 switchGrooveBorderColor）。开启态在浅色主题沿用
-// #218941 内描边，其余按轨道色压暗 1 档，深浅两套都保证轨道边界清晰。
-QColor grooveBorderColor(bool on, bool disabled)
-{
-    if (disabled) {
-        const QColor offBase = UiStyle::fluent::switchOffColor();
-        const QColor onBase = UiStyle::fluent::switchOnColor();
-        return on ? mixColor(onBase, UiStyle::fluent::cardBgColor(), 0.42)
-                  : mixColor(offBase, UiStyle::fluent::cardBgColor(), 0.52);
-    }
-    if (on) {
-        return UiStyle::isLight() ? UiStyle::fluent::switchEdgeColor()
-                                  : mixColor(UiStyle::fluent::switchOnColor(),
-                                             QColor(0, 0, 0), 0.18);
-    }
-    return mixColor(UiStyle::fluent::switchOffColor(), QColor(0, 0, 0),
-                    UiStyle::isLight() ? 0.18 : 0.10);
 }
 
 // 滑块填色（对应上游 switchHandleColor）：恒为近白，悬停/按下轻微吸入轨道色，
 // 禁用向卡片底混色但保持正圆与位置。
 QColor handleColor(bool on, bool hover, bool pressed, bool disabled)
 {
-    const QColor knob = UiStyle::fluent::knobColor();
+    const QColor knob = UiStyle::apple::knobColor();
     if (disabled)
-        return mixColor(knob, UiStyle::fluent::cardBgColor(), 0.35);
+        return mixColor(knob, UiStyle::apple::panelBgColor(), 0.35);
     const QColor groove = grooveColor(on, false, false, false);
     if (pressed)
         return mixColor(knob, groove, 0.12);
@@ -210,22 +191,13 @@ void PillToggle::paintEvent(QPaintEvent *event)
 
     const QColor fill = mixColor(grooveColor(false, hover, pressed, disabled),
                                  grooveColor(true, hover, pressed, disabled), pos);
-    const QColor border = mixColor(grooveBorderColor(false, disabled),
-                                   grooveBorderColor(true, disabled), pos);
     const QColor knob = mixColor(handleColor(false, hover, pressed, disabled),
                                  handleColor(true, hover, pressed, disabled), pos);
 
-    // 轨道：填色矩形按上游做法内缩半个描边，再单独描 1px 边框。
-    const qreal halfBorder = 0.5;
-    const QRectF fillRect = track.adjusted(halfBorder, halfBorder,
-                                           -halfBorder, -halfBorder);
+    // 轨道：原型只有一层填色，不描边（开启态靠强调蓝本身拉开对比）。
     p.setPen(Qt::NoPen);
     p.setBrush(fill);
-    p.drawRoundedRect(fillRect, kTrackRadius, kTrackRadius);
-
-    p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(border, 1));
-    p.drawRoundedRect(fillRect, kTrackRadius, kTrackRadius);
+    p.drawRoundedRect(track, kTrackRadius, kTrackRadius);
 
     // 滑块：直径 = 轨道高 - 内边距 2 倍；左界 = 轨道左 + 内边距 + 可滑动余量 * 位置。
     const qreal grooveSpan = kTrackW - kHandleInset * 2 - kHandleD;
@@ -234,8 +206,13 @@ void PillToggle::paintEvent(QPaintEvent *event)
     if (pressed && !disabled)
         handleX += (pos >= 0.5 ? -1.0 : 1.0);
     const QRectF handle(handleX, track.top() + kHandleInset, kHandleD, kHandleD);
+    // 原型 .ap-switch::after：滑块带 0 1px 3px 的淡投影 + 0.5px 极淡描边，
+    // 深色主题下才读得出「浮在轨道上」。
     p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 28));
+    p.drawEllipse(handle.translated(0, 1));
     p.setBrush(knob);
+    p.setPen(QPen(QColor(0, 0, 0, 30), 0.5));
     p.drawEllipse(handle);
 
     // 焦点环：只在「键盘导航 + 当前持有焦点」时出现。鼠标点击后 SettingsDialog

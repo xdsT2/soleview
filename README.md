@@ -10,7 +10,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 > **Windows x64 下载** · 到[最新发布页](https://github.com/xdsT2/soleview/releases/latest)选择安装版或便携 ZIP。便携版解压即可运行，无需另装 Qt。
 > **官方网站**：[https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ 交流群**：`1134122173`
 
-> **0.9.2** 已发布：新增 **Ultra HDR JPEG（增益图）** 解码（随仓静态 `libultrahdr`）；HDR / EXR 自动曝光改为中灰锚定，可选 **AgX（默认）/ ACES Fitted / Khronos PBR Neutral / Reinhard** 四条色调映射曲线与 8bit 防色带抖动，曝光补偿仅本次会话有效；设置页支持每页「恢复本页默认」，补全 8 键鼠标/滚轮映射（右键 / X / Y 支持拖拽平移），翻页效果默认改为「无」；延续 0.9.1 的双图并排对比、110 种文件关联、360° 全景与实况照片组件默认安装及离线源兜底。完整清单见 [更新日志](CHANGELOG.md) 与 [v0.9.2 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.2)。
+> **0.9.3** 已发布：设置中心、主窗口顶底栏、左右 HUD / HDR 面板与右键、汉堡、顶栏菜单全面重构为 **Apple HIG** 风格——圆角毛玻璃实底、统一配色与 5px 子菜单贴合；设置中心 13 页重做并支持搜索高亮与自由布局；主窗口默认纯画布沉浸态，顶栏 / 底栏可热区呼出或锁定常驻，底栏新增长胶囊凹槽轨道与白色滑块；同时修复图片放大后缩小丢失缩放、HDR 浮层点击图片区无法关闭、右键菜单卡顿、顶栏悬停白块与 Windows 集成页首行暗条等问题。完整清单见 [更新日志](CHANGELOG.md) 与 [v0.9.3 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.3)。
 
 ![SoleView 主窗口：顶部栏与底部控制胶囊浮在照片上](docs/screenshots/01-main.webp)
 

@@ -73,6 +73,25 @@ int main()
         CHECK(near(clamped.y(), 1000.0));
     }
 
+    // 6. #115 右侧避让：LayerPanel 打开时鸟瞰图自动左移；默认位置逐像素不变
+    {
+        const QRectF vp(0, 0, 1080, 815);
+        const QSizeF mini(120, 80);
+        const QPointF def = MinimapMath::minimapTopLeft(vp, mini, 32, 0);
+        CHECK(near(def.x(), 1080 - 14 - 120));
+        CHECK(near(def.y(), 815 - 32 - 80));
+        const int avoid = 254 + 8;
+        const QPointF shifted = MinimapMath::minimapTopLeft(vp, mini, 32, avoid);
+        CHECK(near(shifted.x(), 1080 - 14 - avoid - 120));
+        CHECK(near(shifted.y(), def.y()));
+        // 避让后右缘 = 面板左缘（窗口右 14 + 254）再留 8px，不碰撞
+        const qreal panelLeft = 1080 - 14 - 254;
+        CHECK(shifted.x() + mini.width() <= panelLeft - 8 + 1e-6);
+        // 极窄视口钳制到左边距 8px，不画出界
+        const QPointF clamped = MinimapMath::minimapTopLeft(QRectF(0, 0, 200, 200), mini, 32, 400);
+        CHECK(near(clamped.x(), 8.0));
+    }
+
     if (g_failures == 0) {
         std::printf("minimap.pure: PASS\n");
         return 0;

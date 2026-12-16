@@ -149,36 +149,42 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         const QRectF r = rect().adjusted(0.5, 0.5, -0.5, -0.5);
 
-        const QColor base(UiStyle::isLight() ? QColor(255, 255, 255, 190)
-                                            : QColor(255, 255, 255, 16));
+        // #110：原型 .ap-dock-card —— card-sub 底 + 1px 发丝描边 + 10px 圆角，
+        // 选中时 1.5px 主题蓝描边 + 外发光；不再用整块白色底。
         p.setPen(Qt::NoPen);
-        p.setBrush(base);
+        p.setBrush(m_selected ? UiStyle::apple::accentSoftColor() : UiStyle::apple::cardSubColor());
         p.drawRoundedRect(r, 10, 10);
 
-        QColor border(QString::fromLatin1(UiStyle::pick("#3a3d42", "#c8ccd1")));
-        if (m_selected)
-            border = UiStyle::accent();
-        p.setPen(QPen(border, m_selected ? 1.6 : 1.0));
+        if (m_selected) {
+            p.setPen(QPen(UiStyle::apple::accentSoftColor(), 3));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(r.adjusted(-0.5, -0.5, 0.5, 0.5), 10.5, 10.5);
+            p.setPen(QPen(UiStyle::apple::accentColor(), 1.5));
+        } else {
+            p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
+        }
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(r, 10, 10);
 
-        // 上半：底栏缩略示意图
-        const QRectF glyph(rect().left() + 12, 12, rect().width() - 24, 52);
+        // 上半：底栏缩略示意图（原型内缩 11，示意高度 62）
+        const QRectF glyph(rect().left() + 11, 11, rect().width() - 22, 62);
         drawGlyph(p, glyph);
 
-        // 下半：标题 + 说明
-        const QColor ink(QString::fromLatin1(UiStyle::pick("#e6e7ea", "#1f2124")));
-        const QColor muted(QString::fromLatin1(UiStyle::pick("#9aa0a6", "#626365")));
-        const QRectF textRect(rect().left() + 12, glyph.bottom() + 8,
-                               rect().width() - 24, rect().bottom() - glyph.bottom() - 12);
+        // 下半：标题（12.5/600）+ 说明（11/次要色）
+        const QColor ink = UiStyle::apple::textColor();
+        const QColor muted = UiStyle::apple::mutedColor();
+        const QRectF textRect(rect().left() + 11, glyph.bottom() + 8,
+                               rect().width() - 22, rect().bottom() - glyph.bottom() - 11);
         QFont f = font();
-        f.setPixelSize(12);
+        f.setPixelSize(12.5);
+        f.setWeight(QFont::DemiBold);
         p.setFont(f);
         p.setPen(ink);
         const QRectF titleRect = QRectF(textRect.left(), textRect.top(),
                                         textRect.width(), 18);
         p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter, title);
-        f.setPixelSize(10);
+        f.setPixelSize(11);
+        f.setWeight(QFont::Normal);
         p.setFont(f);
         p.setPen(muted);
         const QRectF descRect = QRectF(textRect.left(), titleRect.bottom() + 2,
@@ -190,7 +196,7 @@ protected:
             const qreal d = 18;
             const QRectF badge(rect().right() - 12 - d, 10, d, d);
             p.setPen(Qt::NoPen);
-            p.setBrush(UiStyle::accent());
+            p.setBrush(UiStyle::apple::accentColor());
             p.drawEllipse(badge);
             const QPointF c = badge.center();
             p.setPen(QPen(QColor(255, 255, 255), 1.8, Qt::SolidLine,
@@ -209,11 +215,24 @@ protected:
 private:
     void drawGlyph(QPainter &p, const QRectF &area) const
     {
+        // The style cards show both the image canvas and its control bar.
+        p.setPen(QPen(UiStyle::apple::lineColor(), 1));
+        p.setBrush(UiStyle::apple::cardSubColor());
+        p.drawRoundedRect(area, 6, 6);
+        const QRectF canvas(area.center().x() - area.width() * 0.34,
+                            area.top() + 10, area.width() * 0.68, 25);
+        QLinearGradient image(canvas.topLeft(), canvas.bottomRight());
+        image.setColorAt(0, QColor(55, 105, 132, 145));
+        image.setColorAt(1, QColor(83, 73, 142, 145));
+        p.setPen(QPen(QColor(120, 145, 169, 85), 1));
+        p.setBrush(image);
+        p.drawRoundedRect(canvas, 3, 3);
         // 窗台基线（窗口下缘示意）
         const QColor line(QString::fromLatin1(UiStyle::pick("#43464b", "#d4d7db")));
         p.setPen(QPen(line, 1, Qt::SolidLine, Qt::RoundCap));
-        const qreal baseY = area.bottom() - 6;
-        p.drawLine(QPointF(area.left(), baseY), QPointF(area.right(), baseY));
+        const qreal baseY = area.bottom() - 2;
+        if (key == QLatin1String("edge"))
+            p.drawLine(QPointF(area.left(), baseY - 15), QPointF(area.right(), baseY - 15));
 
         const QColor bar(QString::fromLatin1(UiStyle::pick("#26282b", "#3a3d42")));
         const QColor track(QString::fromLatin1(UiStyle::pick("#55585e", "#8a8e94")));
@@ -258,15 +277,29 @@ private:
             p.drawRoundedRect(QRectF(gx, barY + 2, 8, 8), 2, 2);
             gx += 11;
         }
-        // 轨道 + 滑块（Capsule 轨道更粗、滑块更大）
+        // 轨道 + 滑块（Capsule：原型 20261216 的凹槽长胶囊轨道 + 白色大圆球）
         const qreal trackL = gx + 4;
         const qreal trackR = barRect.right() - 12;
-        p.setPen(QPen(track, capsule ? 3 : 2, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(trackL, barY + barH / 2), QPointF(trackR, barY + barH / 2));
-        p.setPen(Qt::NoPen);
-        p.setBrush(thumb);
-        const qreal tr = capsule ? 5.0 : 3.5;
-        p.drawEllipse(QPointF(trackL + (trackR - trackL) * 0.35, barY + barH / 2), tr, tr);
+        if (capsule) {
+            const qreal th = 5.5;
+            const QRectF groove(trackL, barY + barH / 2.0 - th / 2.0, trackR - trackL, th);
+            p.setPen(QPen(QColor(255, 255, 255, 26), 0.6));
+            p.setBrush(UiStyle::isLight() ? QColor(214, 216, 221, 235)
+                                          : QColor(14, 15, 18, 235));
+            p.drawRoundedRect(groove, th / 2.0, th / 2.0);
+            const QPointF c(trackL + (trackR - trackL) * 0.35, groove.center().y());
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 110));
+            p.drawEllipse(c + QPointF(0, 0.6), 4.0, 4.0);
+            p.setBrush(QColor(0xF5, 0xF5, 0xF7));
+            p.drawEllipse(c, 3.6, 3.6);
+        } else {
+            p.setPen(QPen(track, 2, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(trackL, barY + barH / 2), QPointF(trackR, barY + barH / 2));
+            p.setPen(Qt::NoPen);
+            p.setBrush(thumb);
+            p.drawEllipse(QPointF(trackL + (trackR - trackL) * 0.35, barY + barH / 2), 3.5, 3.5);
+        }
     }
 
     bool m_selected = false;
@@ -315,7 +348,7 @@ inline void drawDockZoomCapsule(QPainter &p, const QRectF &r, const QString &tex
     p.setPen(Qt::NoPen);
     p.setBrush(UiStyle::dockPreview::capsuleBg());
     p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-    p.setFont(UiStyle::font(9));
+    p.setFont(UiStyle::font(10));
     p.setPen(UiStyle::dockPreview::capsuleInk());
     p.drawText(r, Qt::AlignCenter, text);
     p.restore();
@@ -376,7 +409,7 @@ inline int dockEntryWidth(const QString &key)
     if (key == QLatin1String(DockLayout::Key::Pager))
         return kDockBtn * 2 + 8 + 40;   // 预览里滑条画 40px 示意
     if (key == QLatin1String(DockLayout::Key::ZoomValue))
-        return 56;   // 文字胶囊宽度（与 dockZoomCapsulePixmap 一致）
+        return 74;
     return kDockBtn;
 }
 } // namespace
@@ -387,7 +420,11 @@ class DockPreviewBar : public QWidget
 public:
     QStringList keys;
     std::function<void(const QStringList &)> onChanged;
+    std::function<void(int)> onSelect;   // 选中格变化（-1 = 未选中）
     QScrollArea *scrollHost = nullptr;
+    // #110：预览条跟随「底栏自定义」的样式联动（悬浮 / 胶囊 / 贴底）。
+    QString styleKey = QStringLiteral("floating");
+    int selected = -1;                   // 原型 .ap-dk-cell.selected
 
     explicit DockPreviewBar(QWidget *parent = nullptr) : QWidget(parent)
     {
@@ -405,6 +442,17 @@ public:
     {
         keys = k;
         focused = keys.isEmpty() ? -1 : qBound(0, focused, keys.size() - 1);
+        selected = keys.isEmpty() ? -1 : qBound(-1, selected, keys.size() - 1);
+        setMinimumWidth(sizeHint().width());
+        updateGeometry();
+        update();
+    }
+
+    void setStyleKey(const QString &key)
+    {
+        if (styleKey == key)
+            return;
+        styleKey = key;
         setMinimumWidth(sizeHint().width());
         updateGeometry();
         update();
@@ -412,7 +460,7 @@ public:
 
     QSize sizeHint() const override
     {
-        int w = kDockPad * 2;
+        int w = horizontalPad() * 2;
         for (const QString &k : keys)
             w += dockEntryWidth(k) + kDockGap;
         return QSize(w, 44);
@@ -423,13 +471,29 @@ protected:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
-        const QRectF r = rect().adjusted(0.5, 0.5, -0.5, -0.5);
-        p.setPen(QPen(UiStyle::isLight() ? QColor(0, 0, 0, 30) : QColor(255, 255, 255, 34), 1));
-        p.setBrush(UiStyle::isLight() ? QColor(255, 255, 255, 220) : QColor(45, 47, 51));
-        p.drawRoundedRect(r, 10, 10);
+        const int barWidth = styleKey == QLatin1String("edge") ? width() : qMin(width(), sizeHint().width() + 32);
+        const QRectF r((width() - barWidth) / 2.0 + 0.5, 0.5, barWidth - 1.0, height() - 1.0);
+        // #110：原型 .ap-dock-bar-live —— card-solid 底 + 强发丝描边 + 44 高，
+        // 胶囊档全圆角、贴底档只留下方圆角。
+        const qreal radius = styleKey == QLatin1String("capsule") ? r.height() / 2.0
+                        : styleKey == QLatin1String("edge")    ? 9.0
+                                                               : 10.0;
+        QPainterPath shape;
+        if (styleKey == QLatin1String("edge")) {
+            shape.addRoundedRect(r, radius, radius);
+            QPainterPath squareTop;
+            squareTop.addRect(QRectF(r.left(), r.top(), r.width(), radius));
+            shape = shape.united(squareTop);
+        } else {
+            shape.addRoundedRect(r, radius, radius);
+        }
+        p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1));
+        p.setBrush(UiStyle::isLight() ? QColor(255, 255, 255, 235) : QColor(0x28, 0x28, 0x2b));
+        p.drawPath(shape);
 
         const QColor ink(QString::fromLatin1(UiStyle::pick("#d7d9dc", "#26282a")));
-        int x = kDockPad;
+        const QColor selInk = UiStyle::apple::accentColor();
+        int x = contentStart();
         int idx = 0;
         for (const QString &key : keys) {
             const int w = dockEntryWidth(key);
@@ -443,9 +507,14 @@ protected:
                 ++idx;
                 continue;
             }
-            if (idx == hovered) {
+            if (idx == selected) {
+                // 原型 .ap-dk-cell.selected：强调色淡染 + 强调色描边 + 图标转蓝。
+                p.setPen(QPen(selInk, 1.2));
+                p.setBrush(UiStyle::apple::accentSoftColor());
+                p.drawRoundedRect(QRectF(cell), 7, 7);
+            } else if (idx == hovered) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(UiStyle::feedback::hover());
+                p.setBrush(UiStyle::apple::hoverColor());
                 p.drawRoundedRect(QRectF(cell), 7, 7);
             }
             if (idx == focused && hasFocus()) {
@@ -453,25 +522,49 @@ protected:
                 p.setBrush(Qt::NoBrush);
                 p.drawRoundedRect(QRectF(cell).adjusted(1, 1, -1, -1), 7, 7);
             }
+            const QColor cellInk = idx == selected ? selInk : ink;
             if (key == QLatin1String(DockLayout::Key::Pager)) {
-                // 实机底栏用 18px 图标；这里不能用 30px 命中缺失的 24 档资源，
-                // 否则翻页箭头静默消失，只剩一条裸横线（#80 排查现象 1）。
+                // #124 小细节：预览条与主窗口真实底栏一致，`<` `>` 并排放在
+                // 进度滑条左侧（原先是 `<` 左、`>` 右把滑条夹在中间）。
                 const QRectF left(cell.left(), cell.center().y() - 9, 18, 18);
-                const QRectF right(cell.right() - 18, cell.center().y() - 9, 18, 18);
-                AppIcon::paint(p, QStringLiteral("chevron-left"), left, ink);
-                AppIcon::paint(p, QStringLiteral("chevron-right"), right, ink);
-                const qreal trackL = cell.left() + kDockBtn + 6;
-                const qreal trackR = cell.right() - kDockBtn - 6;
-                const QRectF track(trackL, cell.center().y() - 1.5, trackR - trackL, 3);
-                p.setPen(Qt::NoPen);
-                p.setBrush(UiStyle::dockPreview::track());
-                p.drawRoundedRect(track, 1.5, 1.5);
-                p.setBrush(UiStyle::dockPreview::thumb());
-                p.drawEllipse(QPointF(trackL + track.width() * 0.35, track.center().y()), 5, 5);
+                const QRectF right(cell.left() + 19, cell.center().y() - 9, 18, 18);
+                AppIcon::paint(p, QStringLiteral("chevron-left"), left, cellInk);
+                AppIcon::paint(p, QStringLiteral("chevron-right"), right, cellInk);
+                const qreal trackL = cell.left() + 42;
+                const qreal trackR = cell.right() - 4;
+                if (styleKey == QLatin1String("capsule")) {
+                    // #124：长胶囊预览同步为 20px（示意）凹槽长胶囊轨迹 + 白色圆球。
+                    const qreal th = 20.0;
+                    const QRectF groove(trackL, cell.center().y() - th / 2.0 + 0.5,
+                                        trackR - trackL, th);
+                    p.setPen(QPen(UiStyle::isLight() ? QColor(0, 0, 0, 36)
+                                                     : QColor(255, 255, 255, 24), 0.8));
+                    p.setBrush(UiStyle::isLight() ? QColor(214, 216, 221, 235)
+                                                  : QColor(14, 15, 18, 235));
+                    p.drawRoundedRect(groove, th / 2.0, th / 2.0);
+                    const QPointF c(trackL + 8 + (trackR - trackL - 16) * 0.35,
+                                    groove.center().y());
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(0, 0, 0, 90));
+                    p.drawEllipse(c + QPointF(0, 1.0), 6.0, 6.0);
+                    p.setBrush(QColor(0xF5, 0xF5, 0xF7));
+                    p.drawEllipse(c, 5.5, 5.5);
+                } else {
+                    const qreal trackHeight = 3;
+                    const QRectF track(trackL, cell.center().y() - trackHeight / 2,
+                                       trackR - trackL, trackHeight);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(UiStyle::dockPreview::track());
+                    p.drawRoundedRect(track, 1.5, 1.5);
+                    p.setBrush(Qt::white);
+                    p.setPen(QPen(QColor(0, 0, 0, 55), 1));
+                    p.drawEllipse(QPointF(track.center().x() - track.width() * 0.15,
+                                          track.center().y()), 5, 5);
+                }
             } else if (key == QLatin1String(DockLayout::Key::Lock)) {
                 const bool locked = Config::instance().dockLocked();
                 AppIcon::paint(p, QLatin1String(locked ? "lock-closed" : "lock-open"),
-                               QRectF(cell.left() + 6, cell.top() + 6, 18, 18), ink,
+                               QRectF(cell.left() + 6, cell.top() + 6, 18, 18), cellInk,
                                locked ? AppIcon::Style::Filled : AppIcon::Style::Regular);
             } else if (key == QLatin1String(DockLayout::Key::ZoomValue)) {
                 drawDockZoomCapsule(p, QRectF(cell.left(), cell.center().y() - 10, w, 20),
@@ -479,7 +572,7 @@ protected:
             } else {
                 const QString id = DockLayout::iconId(key);
                 if (!id.isEmpty())
-                    AppIcon::paint(p, id, QRectF(cell.left() + 6, cell.top() + 6, 18, 18), ink);
+                    AppIcon::paint(p, id, QRectF(cell.left() + 6, cell.top() + 6, 18, 18), cellInk);
             }
             x += w + kDockGap;
             ++idx;
@@ -493,7 +586,13 @@ protected:
         pressed = indexAt(e->position().toPoint());
         if (pressed >= 0) {
             focused = pressed;
+        }
+        // 原型：点格子 = 选中（右侧选中栏显示名称 + 移出底栏），点空白 = 取消选中。
+        if (selected != pressed) {
+            selected = pressed;
             update();
+            if (onSelect)
+                onSelect(selected);
         }
         pressPos = e->position().toPoint();
     }
@@ -518,7 +617,7 @@ protected:
         case Qt::Key_End: focused = keys.size() - 1; break;
         default: QWidget::keyPressEvent(event); return;
         }
-        int left = kDockPad;
+        int left = contentStart();
         for (int index = 0; index < focused; ++index) {
             left += dockEntryWidth(keys.at(index)) + kDockGap;
         }
@@ -616,6 +715,16 @@ protected:
     }
 
 private:
+    int horizontalPad() const
+    {
+        return kDockPad + (styleKey == QLatin1String("capsule") ? 6 : 0);
+    }
+
+    int contentStart() const
+    {
+        return qMax(0, (width() - sizeHint().width()) / 2) + horizontalPad();
+    }
+
     bool acceptsDrag(const QDropEvent *e) const
     {
         const DockLayout::DragPayload p = dockMimePayload(e->mimeData());
@@ -631,7 +740,7 @@ private:
     }
     int indexAt(const QPoint &pos) const
     {
-        int x = kDockPad;
+        int x = contentStart();
         for (int i = 0; i < keys.size(); ++i) {
             const int w = dockEntryWidth(keys.at(i)) + kDockGap;
             if (pos.x() >= x && pos.x() < x + w && pos.y() >= 0 && pos.y() <= height())
@@ -642,7 +751,7 @@ private:
     }
     int insertIndexAt(const QPoint &pos) const
     {
-        int x = kDockPad;
+        int x = contentStart();
         for (int i = 0; i < keys.size(); ++i) {
             const int w = dockEntryWidth(keys.at(i)) + kDockGap;
             if (pos.x() < x + w / 2)
@@ -668,20 +777,25 @@ public:
 
     explicit DockPaletteButton(QWidget *parent = nullptr) : QToolButton(parent)
     {
-        setAutoRaise(true);
+        setObjectName(QStringLiteral("dockPaletteTile"));
+        setAutoRaise(false);
         setFocusPolicy(Qt::StrongFocus);
         setCursor(Qt::OpenHandCursor);
-        setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        setIconSize(QSize(20, 20));
+        setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        setIconSize(QSize(16, 16));
         setMinimumWidth(84);
-        setFixedHeight(58);
+        setFixedHeight(34);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        connect(this, &QToolButton::clicked, this, [this]() {
+            if (onActivate)
+                onActivate(key);
+        });
     }
 
 protected:
     void mouseDoubleClickEvent(QMouseEvent *e) override
     {
-        if (e->button() == Qt::LeftButton && onActivate) {
-            onActivate(key);
+        if (e->button() == Qt::LeftButton) {
             e->accept();
             return;
         }
@@ -998,18 +1112,18 @@ inline const char *navGlyphId(NavGlyph glyph)
 {
     switch (glyph) {
     case NavGlyph::Gear:        return "settings";        // 一般
-    case NavGlyph::Eye:         return "apps";            // 浏览
+    case NavGlyph::Eye:         return "eye";             // 浏览
     case NavGlyph::Image:       return "color";           // 主题与材质：配色/主题
-    case NavGlyph::Dock:        return "list";            // 底栏与工具栏：底岛/工具条
-    case NavGlyph::Picture:     return "eye";             // 画面信息：画面上的浮层与提示
-    case NavGlyph::Doc:         return "image-edit";      // 渲染与画质
+    case NavGlyph::Dock:        return "monitor";         // 底栏与工具栏
+    case NavGlyph::Picture:     return "image";           // 画面信息
+    case NavGlyph::Doc:         return "sparkle";         // 渲染与画质
     case NavGlyph::Cache:       return "stack";           // 缓存与载入：缓存层
-    case NavGlyph::Link:        return "link";            // 格式关联
+    case NavGlyph::Link:        return "apps";            // Windows 集成
     case NavGlyph::Keyboard:    return "keyboard";        // 键盘
     case NavGlyph::Mouse:       return "cursor";          // 鼠标
     case NavGlyph::Bookmark:    return "bookmark";        // 书签
     case NavGlyph::Menu:        return "text-bullet-list";// 上下文菜单
-    case NavGlyph::ContextMenu: return "list-tree";       // 查看器右键菜单（大纲）
+    case NavGlyph::ContextMenu: return "text-bullet-list";// 查看器右键菜单
     case NavGlyph::More:        return "options";         // 杂项
     case NavGlyph::Globe:       return "language";        // 语言
     case NavGlyph::Info:        return "info";            // 关于
@@ -1046,43 +1160,53 @@ protected:
         // 整行选中 / 悬停底色由 QSS 的 #navItem:checked / :hover 绘制。
         p.drawControl(QStyle::CE_PushButton, opt);
 
-        // 定稿：20×20 实色圆角底板（半径 5）+ 16×16 网格白色线性图形。
-        // 主题切换保留类别色，选中只用整行底色与 600 字重表达。
-        const int plateSize = 22;   // v2：底板 22×22、圆角 6
-        const int pad = 10;
-        const QRect plate(pad, (height() - plateSize) / 2, plateSize, plateSize);
-        QColor plateColor = m_muted ? UiStyle::color(UiStyle::fluent::neutralIcon())
-                                    : UiStyle::fluent::categoryColor(m_category);
+        // #110 定稿「苹果极简线标」（原型 .ap-stage.nav-pro）：18×18 图标位、
+        // 线标本体 15×15、左内缩 9px、图标与文字间距 9px；不画彩色方块底板。
+        const int glyphSize = 15;
+        const int iconBox = 18;
+        const int pad = 9;
+        const QRect glyphBox(pad + (iconBox - glyphSize) / 2,
+                             (height() - glyphSize) / 2, glyphSize, glyphSize);
+        QColor glyphColor = UiStyle::apple::mutedColor();
         if (!isEnabled())
-            plateColor.setAlpha(140);
+            glyphColor = UiStyle::color(UiStyle::apple::disabled());
+        else if (isChecked())
+            glyphColor = UiStyle::apple::accentColor();
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(Qt::NoPen);
-        p.setBrush(plateColor);
-        p.drawRoundedRect(plate, 6, 6);
-
-        const int glyphSize = 16;
-        // 设置导航：选中项 Filled，其余 Regular（2026-11-19 定稿状态规则）。
-        paintNavGlyph(p, m_glyph,
-                      QRect(plate.x() + (plateSize - glyphSize) / 2,
-                            plate.y() + (plateSize - glyphSize) / 2,
-                            glyphSize, glyphSize),
-                      QColor(255, 255, 255),
-                      isChecked() ? AppIcon::Style::Filled : AppIcon::Style::Regular);
+        paintNavGlyph(p, m_glyph, glyphBox, glyphColor, AppIcon::Style::Regular);
 
         QFont f = font();
         if (isChecked())
             f.setWeight(QFont::DemiBold);
         p.setFont(f);
-        QColor labelColor = UiStyle::fluent::textColor();
+        QColor labelColor = UiStyle::apple::textColor();
         if (!isEnabled())
-            labelColor = UiStyle::fluent::descColor();
-        else if (isChecked())
-            labelColor = UiStyle::fluent::navSelTextColor();
+            labelColor = UiStyle::apple::mutedColor();
         p.setPen(labelColor);
         const int gap = 9;
-        const int textX = plate.right() + gap;
-        p.drawText(QRect(textX, 0, width() - textX - 8, height()),
-                   Qt::AlignVCenter | Qt::AlignLeft, label);
+        const int textX = pad + iconBox + gap;
+        int right = width() - 8;
+        const int quickCount = property("quickSlotCount").toInt();
+        if (quickCount > 0) {
+            QFont small = f;
+            small.setPixelSize(11);
+            small.setWeight(QFont::Medium);
+            const QString badgeText = QCoreApplication::translate("SettingsDialog", "%1 格").arg(quickCount);
+            const int badgeW = QFontMetrics(small).horizontalAdvance(badgeText) + 10;
+            const QRect badge(right - badgeW, (height() - 17) / 2, badgeW, 17);
+            p.setPen(Qt::NoPen);
+            p.setBrush(UiStyle::apple::hoverColor());
+            p.drawRoundedRect(badge, 8, 8);
+            p.setFont(small);
+            p.setPen(UiStyle::apple::mutedColor());
+            p.drawText(badge, Qt::AlignCenter, badgeText);
+            right = badge.left() - 6;
+            p.setFont(f);
+            p.setPen(labelColor);
+        }
+        const int available = qMax(0, right - textX);
+        p.drawText(QRect(textX, 0, available, height()), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetrics(f).elidedText(label, Qt::ElideRight, available));
     }
 
     void enterEvent(QEnterEvent *e) override
@@ -1295,3 +1419,355 @@ private:
     bool m_wasEditing = false;
 };
 
+
+// ===========================================================================
+// #110 Apple HIG 页内控件套件（分段控制器 / 主题预览卡 / 状态徽标）
+// 色值与尺寸逐条照抄原型：
+//   .ap-seg      8px 底槽 + 2px 内距 + 6px 滑块 + 12px 字
+//   .ap-theme-card  16:10 缩略图 + 2px 选中描边 + 8px 间距 + 12px 标签
+//   .ap-status   ● 圆点 + 12px/500 文字（ok 绿 / warn 琥珀 / 默认次要色）
+// ===========================================================================
+
+class AppleSegmentedControl : public QWidget
+{
+public:
+    std::function<void(const QString &)> onChange;
+
+    explicit AppleSegmentedControl(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setFixedHeight(28);   // 2 + 24 + 2（原型 .ap-seg 总高）
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+        setFocusPolicy(Qt::StrongFocus);
+    }
+
+    void addItem(const QString &value, const QString &label)
+    {
+        m_values.append(value);
+        m_labels.append(label);
+        m_hover = -1;
+        updateGeometry();
+        update();
+    }
+
+    void setValue(const QString &value, bool notify = false)
+    {
+        int idx = m_values.indexOf(value);
+        if (idx < 0)
+            idx = 0;
+        if (idx == m_current) {
+            update();
+            return;
+        }
+        m_current = idx;
+        update();
+        if (notify && onChange)
+            onChange(m_values.value(m_current));
+    }
+
+    QString value() const { return m_values.value(m_current); }
+    int count() const { return m_values.size(); }
+
+    QSize sizeHint() const override
+    {
+        const QFontMetrics fm(font());
+        int w = 4;   // 左右各 2px 内距
+        for (int i = 0; i < m_labels.size(); ++i)
+            w += fm.horizontalAdvance(m_labels.at(i)) + 22;   // 4px 11px 左右 pad
+        if (m_labels.size() > 1)
+            w += 2 * (m_labels.size() - 1);                   // 段间 2px
+        return QSize(w, 28);
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF box = rect().adjusted(0, 1, 0, -1);
+        p.setPen(Qt::NoPen);
+        p.setBrush(UiStyle::apple::segTrackColor());
+        p.drawRoundedRect(box, 8, 8);
+
+        const QFontMetrics fm(font());
+        qreal x = box.left() + 2;
+        for (int i = 0; i < m_labels.size(); ++i) {
+            const qreal w = fm.horizontalAdvance(m_labels.at(i)) + 22;
+            const QRectF item(x, box.top() + 2, w, box.height() - 4);
+            if (i == m_current) {
+                p.setPen(QPen(UiStyle::apple::lineStrongColor(), 0.5));
+                p.setBrush(UiStyle::apple::segThumbColor());
+                p.drawRoundedRect(item, 6, 6);
+            } else if (i == m_hover) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(UiStyle::apple::hoverColor());
+                p.drawRoundedRect(item, 6, 6);
+            }
+            QFont f = font();
+            f.setPixelSize(12);
+            f.setWeight(i == m_current ? QFont::DemiBold : QFont::Medium);
+            p.setFont(f);
+            p.setPen(i == m_current ? UiStyle::apple::textColor()
+                                   : UiStyle::apple::mutedColor());
+            p.drawText(item, Qt::AlignCenter, m_labels.at(i));
+            x += w + 2;
+        }
+    }
+
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        const int idx = indexAt(e->pos());
+        if (idx >= 0 && idx != m_current) {
+            m_current = idx;
+            update();
+            if (onChange)
+                onChange(m_values.value(m_current));
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent *e) override
+    {
+        const int idx = indexAt(e->pos());
+        if (idx != m_hover) {
+            m_hover = idx;
+            update();
+        }
+    }
+
+    void leaveEvent(QEvent *) override
+    {
+        if (m_hover != -1) {
+            m_hover = -1;
+            update();
+        }
+    }
+
+    void keyPressEvent(QKeyEvent *e) override
+    {
+        int next = m_current;
+        if (e->key() == Qt::Key_Left || e->key() == Qt::Key_Up)
+            next = qMax(0, m_current - 1);
+        else if (e->key() == Qt::Key_Right || e->key() == Qt::Key_Down)
+            next = qMin(m_values.size() - 1, m_current + 1);
+        else {
+            QWidget::keyPressEvent(e);
+            return;
+        }
+        if (next != m_current) {
+            m_current = next;
+            update();
+            if (onChange)
+                onChange(m_values.value(m_current));
+        }
+    }
+
+private:
+    int indexAt(const QPoint &pos) const
+    {
+        const QFontMetrics fm(font());
+        qreal x = 2;
+        for (int i = 0; i < m_labels.size(); ++i) {
+            const qreal w = fm.horizontalAdvance(m_labels.at(i)) + 22;
+            if (pos.x() >= x && pos.x() < x + w)
+                return i;
+            x += w + 2;
+        }
+        return -1;
+    }
+
+    QStringList m_values;
+    QStringList m_labels;
+    int m_current = 0;
+    int m_hover = -1;
+};
+
+// 主题预览卡：16:10 缩略图（浅 / 深 / 跟随系统）+ 选中蓝描边 + 标签变色。
+class AppleThemeCard : public QWidget
+{
+public:
+    QString key;   // light | dark | system
+    QString title;
+
+    explicit AppleThemeCard(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+        setFocusPolicy(Qt::StrongFocus);
+        setMinimumWidth(120);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    void setSelected(bool on)
+    {
+        if (property("appleSelected").toBool() == on)
+            return;
+        setProperty("appleSelected", on);
+        update();
+    }
+    bool isSelected() const { return property("appleSelected").toBool(); }
+
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int w) const override { return w * 10 / 16 + 28; }
+    QSize sizeHint() const override { return QSize(180, 146); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const int thumbH = width() * 10 / 16;
+        const QRectF thumb(0.5, 0.5, width() - 1.0, thumbH);
+
+        // 缩略图底：浅色 / 深色 / 左右对半（跟随系统）
+        QLinearGradient g(thumb.topLeft(), thumb.bottomRight());
+        if (key == QLatin1String("light")) {
+            g.setColorAt(0, QColor(0xf5, 0xf5, 0xf7));
+            g.setColorAt(1, QColor(0xe2, 0xe8, 0xf0));
+            p.setBrush(g);
+            p.setPen(Qt::NoPen);
+            p.drawRoundedRect(thumb, 9, 9);
+        } else if (key == QLatin1String("dark")) {
+            g.setColorAt(0, QColor(0x2c, 0x2c, 0x2e));
+            g.setColorAt(1, QColor(0x14, 0x14, 0x16));
+            p.setBrush(g);
+            p.setPen(Qt::NoPen);
+            p.drawRoundedRect(thumb, 9, 9);
+        } else {
+            QPainterPath clip;
+            clip.addRoundedRect(thumb, 9, 9);
+            p.save();
+            p.setClipPath(clip);
+            p.fillRect(QRectF(thumb.left(), thumb.top(), thumb.width() / 2, thumb.height()),
+                       QColor(0xf5, 0xf5, 0xf7));
+            p.fillRect(QRectF(thumb.center().x(), thumb.top(), thumb.width() / 2, thumb.height()),
+                       QColor(0x1c, 0x1c, 0x1e));
+            p.restore();
+        }
+
+        // 缩略图内的小窗口：30% 侧栏 + 70% 正文 + 三颗红绿灯 + 三行占位
+        const QRectF mini = thumb.adjusted(thumb.width() * 0.12, thumb.height() * 0.14,
+                                           -thumb.width() * 0.12, -thumb.height() * 0.14);
+        const bool isLight = key == QLatin1String("light");
+        const bool followsSystem = key == QLatin1String("system");
+        const QColor lightSurface(255, 255, 255);
+        const QColor darkSurface(0x1e, 0x1e, 0x20);
+        const QRectF sb(mini.left(), mini.top(), mini.width() * 0.30, mini.height());
+        p.setPen(Qt::NoPen);
+        QPainterPath clipMini;
+        clipMini.addRoundedRect(mini, 5, 5);
+        p.save();
+        p.setClipPath(clipMini);
+        p.fillRect(mini, isLight ? lightSurface : darkSurface);
+        if (followsSystem)
+            p.fillRect(QRectF(mini.left(), mini.top(), mini.width() / 2, mini.height()), lightSurface);
+        p.fillRect(sb, isLight || followsSystem ? QColor(0xeb, 0xeb, 0xf0)
+                                                : QColor(0x2a, 0x2a, 0x2d));
+        // 红绿灯
+        const qreal dot = qMax(2.0, mini.height() * 0.055);
+        const QColor lights[3] = { QColor(0xff, 0x5f, 0x57), QColor(0xfe, 0xbc, 0x2e),
+                                   QColor(0x28, 0xc8, 0x40) };
+        for (int i = 0; i < 3; ++i) {
+            p.setBrush(lights[i]);
+            p.drawEllipse(QPointF(sb.left() + 5 + i * (dot + 2.5), sb.top() + 5 + dot / 2),
+                          dot / 2, dot / 2);
+        }
+        // 三行占位
+        const qreal lineX = mini.left() + mini.width() * 0.30 + 7;
+        const qreal lineW = mini.width() * 0.70 - 16;
+        for (int i = 0; i < 3; ++i) {
+            const qreal lw = i == 2 ? lineW * 0.72 : (i == 0 ? lineW * 0.55 : lineW);
+            const QRectF line(lineX, mini.top() + 7 + i * 6.0, lw, 3.2);
+            p.setBrush(i == 0 ? UiStyle::apple::accentColor()
+                              : QColor(128, 128, 136, 90));
+            p.drawRoundedRect(line, 1.6, 1.6);
+        }
+        p.restore();
+        p.setPen(QPen(UiStyle::apple::lineStrongColor(), 0.8));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(clipMini);
+
+        // 选中态：2px 主题蓝描边 + 外发光；未选中只有内描边
+        if (isSelected()) {
+            p.setPen(QPen(UiStyle::apple::accentColor(), 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(thumb.adjusted(1, 1, -1, -1), 8, 8);
+            p.setPen(QPen(UiStyle::apple::accentSoftColor(), 3));
+            p.drawRoundedRect(thumb.adjusted(-0.5, -0.5, 0.5, 0.5), 9.5, 9.5);
+        } else {
+            p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(thumb, 9, 9);
+        }
+        if (hasFocus() && property("kbFocus").toBool()) {
+            p.setPen(QPen(UiStyle::apple::accentColor(), 1, Qt::DashLine));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(thumb.adjusted(4, 4, -4, -4), 6, 6);
+        }
+
+        QFont f = font();
+        f.setPixelSize(12);
+        f.setWeight(isSelected() ? QFont::DemiBold : QFont::Normal);
+        p.setFont(f);
+        p.setPen(isSelected() ? UiStyle::apple::accentColor() : UiStyle::apple::bodyColor());
+        p.drawText(QRectF(0, thumbH + 7, width(), 18), Qt::AlignCenter, title);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *e) override
+    {
+        if (e->button() == Qt::LeftButton && rect().contains(e->pos()) && onPick)
+            onPick(key);
+    }
+
+    void keyPressEvent(QKeyEvent *e) override
+    {
+        if ((e->key() == Qt::Key_Space || e->key() == Qt::Key_Return
+             || e->key() == Qt::Key_Enter) && onPick) {
+            onPick(key);
+            return;
+        }
+        QWidget::keyPressEvent(e);
+    }
+
+public:
+    std::function<void(const QString &)> onPick;
+};
+
+// 状态徽标：● + 12px/500 文字（原型 .ap-status ok/warn/默认）。
+inline QLabel *makeAppleStatusPill(const QString &text, const char *kind,
+                                   QWidget *parent = nullptr)
+{
+    auto *lab = new QLabel(QStringLiteral("\u25CF  ") + text, parent);
+    QString color = QString::fromLatin1(UiStyle::apple::muted());
+    if (qstrcmp(kind, "ok") == 0)
+        color = QString::fromLatin1(UiStyle::apple::ok());
+    else if (qstrcmp(kind, "warn") == 0)
+        color = QString::fromLatin1(UiStyle::apple::warn());
+    else if (qstrcmp(kind, "danger") == 0)
+        color = QString::fromLatin1(UiStyle::apple::danger());
+    lab->setStyleSheet(QStringLiteral("color:%1;font-size:12px;font-weight:500;"
+                                      "background:transparent;").arg(color));
+    lab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    return lab;
+}
+
+// 色板圆点（原型 .ap-swatch 22px 圆 + 选中 2px 主题蓝描边）。
+inline QPushButton *makeAppleSwatch(const QString &colorHex, bool active,
+                                    QWidget *parent = nullptr)
+{
+    auto *btn = new QPushButton(parent);
+    btn->setObjectName(QStringLiteral("appleSwatch"));
+    btn->setFixedSize(22, 22);
+    btn->setCursor(Qt::PointingHandCursor);
+    btn->setAccessibleName(colorHex);
+    btn->setStyleSheet(QStringLiteral(
+        "QPushButton{background:%1;border:2px solid %2;border-radius:11px;"
+        "padding:0;min-width:18px;max-width:18px;min-height:18px;max-height:18px;}"
+        "QPushButton:hover{border-color:%3;}")
+        .arg(colorHex,
+             active ? QString::fromLatin1(UiStyle::apple::accent())
+                    : QStringLiteral("transparent"),
+             QString::fromLatin1(UiStyle::apple::lineStrong())));
+    return btn;
+}

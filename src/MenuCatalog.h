@@ -1,8 +1,14 @@
 #pragma once
 
 #include <QCoreApplication>
+#include <QHash>
+#include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QVector>
+
+#include <algorithm>
+#include <climits>
 
 // 应用内右键菜单目录（右键菜单派单 2026-11-14「全量配置修订」专用）。
 // ---------------------------------------------------------------------------
@@ -84,7 +90,9 @@ inline const Node kNodes[] = {
     {"view_fitwidth",  "fit-width",    Leaf,   true,  "parent_view"},
     {"view_two_l2r",   "book",         Leaf,   true,  "parent_view"},
     {"view_two_r2l",   "book",         Leaf,   true,  "parent_view"},
-    {"parent_zoom",    "zoom",         Parent, false, "group_browse"},
+    // #124：缩放工具是基础查看能力，出厂必须默认可见（0.9.2.3 误置 false 导致
+    // 右键菜单丢失放大/缩小入口）；用户仍可在设置页关闭整组。
+    {"parent_zoom",    "zoom",         Parent, true,  "group_browse"},
     {"zoom_in",        "zoom-in",      Leaf,   true,  "parent_zoom"},
     {"zoom_out",       "zoom-out",     Leaf,   true,  "parent_zoom"},
     {"zoom_lock",      "lock",         Leaf,   true,  "parent_zoom"},
@@ -155,6 +163,17 @@ inline const Node *find(const QString &id)
         }
     }
     return nullptr;
+}
+
+// A leaf of an actual submenu may be placed directly in the first-level
+// menu. Root actions and structural nodes are already at their own level.
+inline bool canPromote(const QString &id)
+{
+    const Node *node = find(id);
+    if (!node || (node->kind != Leaf && node->kind != Fixed))
+        return false;
+    const Node *parent = find(QLatin1String(node->parent));
+    return parent && (parent->kind == Parent || parent->kind == Group);
 }
 
 inline bool defaultOn(const QString &id)
@@ -432,6 +451,9 @@ inline QString shortcut(const QString &id)
 // 「收藏 / 另存为 / 全屏」等目前不是应用内右键菜单命令（只在顶栏与快捷键），
 // 不在 kNodes 里，故不进候选池：宁可少一项，也不放一个正文无回退位的格子。
 constexpr int kMaxQuickActions = 5;
+// #110：原型「顶栏 5 格 / 6 格」分段控制器 —— 出厂 5 格，允许用户切到 6 格。
+// 超过 6 格会让右键菜单首行在小窗里放不下，这里就是硬上限。
+constexpr int kMaxQuickActionsCeiling = 6;
 
 struct QuickItem {
     const char *id;     // 与 MenuCatalog::Node::id 同一套命名
@@ -503,19 +525,20 @@ inline QString quickLabel(const QString &id)
 }
 
 // 归一化：去空白、去空项、去重（保留首次出现）、丢掉不在候选池里的 id、
-// 按原顺序截断到 kMaxQuickActions。非法 id 一律丢弃，避免拼错的键把菜单
-// 塞进一个没有图标/没有正文回退位的空壳按钮。
-inline QStringList normalizeQuickActions(const QStringList &raw)
+// 按原顺序截断到 max 格（默认出厂 5，可到 6）。非法 id 一律丢弃，避免拼错的键
+// 把菜单塞进一个没有图标/没有正文回退位的空壳按钮。
+inline QStringList normalizeQuickActions(const QStringList &raw, int max = kMaxQuickActions)
 {
+    const int limit = qBound(1, max, kMaxQuickActionsCeiling);
     QStringList out;
-    out.reserve(qMin<int>(raw.size(), kMaxQuickActions));
+    out.reserve(qMin<int>(raw.size(), limit));
     for (const QString &value : raw) {
         const QString id = value.trimmed();
         if (id.isEmpty() || !isQuickCandidate(id) || out.contains(id)) {
             continue;
         }
         out.append(id);
-        if (out.size() >= kMaxQuickActions) {
+        if (out.size() >= limit) {
             break;
         }
     }
@@ -528,6 +551,244 @@ inline QStringList normalizeQuickActions(const QStringList &raw)
 inline bool bodyHiddenByQuick(const QStringList &quickIds, const QString &id)
 {
     return quickIds.contains(id);
+}
+
+// ---------------------------------------------------------------------------
+// #110 自由布局（顺序 + 父级覆盖）
+// ---------------------------------------------------------------------------
+// 设置页「查看器右键菜单」允许在「一级主菜单 ↔ 现有二级分组」之间拖动排序与
+// 升降级（最多两级；不新建空分组、不自定义分隔线）。持久化拆成两枚键：
+//   config/appmenu/layout_order   逗号分隔的节点 id 序列（决定同级先后）
+//   config/appmenu/layout_parent  分号分隔的 id=目标容器（目标为 main 或现有
+//                                 Group/Parent 节点 id；未写 = 沿用出厂父级）
+// 旧的 promoted_actions 继续读写，作为已发布版本 / MainWindow 的兼容面：
+// 解析时把 promoted 项补成 parent=main，写盘时把可提升且当前在 main 的项同步
+// 回 promoted_actions。
+struct Layout {
+    QStringList order;                 // 节点 id 的全序（含结构节点，保持出厂顺序兜底）
+    QHash<QString, QString> parents;   // 仅记录显式覆盖（非出厂父级）
+};
+
+inline bool isStructuralNode(const Node &n)
+{
+    return n.kind == Section || n.kind == Group;
+}
+
+// 可被拖动改父级的节点：单命令 / 固定项 / 末级子命令。
+// Group / Section 是收纳结构，Parent 是一级子菜单入口，关键入口 settings 固定主菜单。
+inline bool canReparentNode(const QString &id)
+{
+    const Node *n = find(id);
+    if (!n || n->kind == Section || n->kind == Group || n->kind == Parent)
+        return false;
+    if (isCriticalEntry(id))
+        return false;
+    return true;
+}
+
+inline bool canMoveToContainer(const QString &id, const QString &target)
+{
+    if (!canReparentNode(id))
+        return false;
+    if (target == QLatin1String("main"))
+        return true;
+    if (target.isEmpty() || target == id)
+        return false;
+    const Node *t = find(target);
+    if (!t || (t->kind != Group && t->kind != Parent))
+        return false;
+    for (const Node &n : kNodes) {
+        if (QLatin1String(n.id) != target)
+            continue;
+        for (QString p = QLatin1String(n.parent); !p.isEmpty(); p = parentOf(p)) {
+            if (p == id)
+                return false;
+        }
+        break;
+    }
+    return true;
+}
+
+inline QString effectiveParent(const Node &n, const Layout &layout)
+{
+    if (isStructuralNode(n) || isCriticalEntry(QLatin1String(n.id)))
+        return QLatin1String(n.parent);
+    const QString id = QLatin1String(n.id);
+    const QString override = layout.parents.value(id);
+    return override.isEmpty() ? QLatin1String(n.parent) : override;
+}
+
+inline bool isMainEntryNode(const Node &n, const Layout &layout)
+{
+    if (n.kind == Section || n.kind == Group || n.kind == Parent)
+        return false;
+    const QString ep = effectiveParent(n, layout);
+    if (ep == QLatin1String("main"))
+        return true;
+    const Node *p = find(ep);
+    return p && p->kind == Section;
+}
+
+inline bool isPromotedToMain(const QString &id, const Layout &layout)
+{
+    const Node *n = find(id);
+    if (!n || isStructuralNode(*n) || isCriticalEntry(id))
+        return false;
+    if (effectiveParent(*n, layout) != QLatin1String("main"))
+        return false;
+    const Node *factoryParent = find(QLatin1String(n->parent));
+    return factoryParent && factoryParent->kind != Section;
+}
+
+inline int layoutOrderIndex(const Layout &layout, const QString &id)
+{
+    const int index = layout.order.indexOf(id);
+    return index >= 0 ? index : INT_MAX;
+}
+
+// 按布局返回某个容器的直接子项（已按 layout.order 排序）：
+//   parent == ""      → 顶层 Section
+//   parent == "main"  → 一级主菜单单命令（含已提升的 Leaf / Fixed）
+//   parent == 节点 id → 该节点下的子项（Group 的子项 / Parent 的子项）
+inline QVector<const Node *> sortedChildren(const QString &parent, const Layout &layout)
+{
+    QVector<const Node *> out;
+    for (const Node &n : kNodes) {
+        const QString ep = effectiveParent(n, layout);
+        bool match = false;
+        if (parent.isEmpty()) {
+            match = ep.isEmpty();
+        } else if (parent == QLatin1String("main")) {
+            if (n.kind == Section || n.kind == Group || n.kind == Parent)
+                continue;
+            if (ep == QLatin1String("main")) {
+                match = true;
+            } else {
+                const Node *p = find(ep);
+                match = p && p->kind == Section;
+            }
+        } else {
+            match = ep == parent;
+        }
+        if (match)
+            out.append(&n);
+    }
+    std::stable_sort(out.begin(), out.end(), [&layout](const Node *a, const Node *b) {
+        return layoutOrderIndex(layout, QLatin1String(a->id))
+               < layoutOrderIndex(layout, QLatin1String(b->id));
+    });
+    return out;
+}
+
+// 某行所属的拖放容器：main / Group id / Parent id。
+// Group / Section 行本身不是可拖动项；它们作为卡片标题时按「拖入该组」处理。
+inline QString rowContainerId(const QString &id, const Layout &layout)
+{
+    const Node *n = find(id);
+    if (!n)
+        return QStringLiteral("main");
+    if (isMainEntryNode(*n, layout))
+        return QStringLiteral("main");
+    if (n->kind == Group || n->kind == Section) {
+        const QString ep = effectiveParent(*n, layout);
+        return ep.isEmpty() ? QStringLiteral("main") : ep;
+    }
+    const QString ep = effectiveParent(*n, layout);
+    if (ep.isEmpty() || ep == QLatin1String("main"))
+        return QStringLiteral("main");
+    const Node *p = find(ep);
+    if (!p || p->kind == Section)
+        return QStringLiteral("main");
+    return ep;
+}
+
+inline Layout normalizeLayout(const QStringList &rawOrder,
+                              const QHash<QString, QString> &rawParents)
+{
+    Layout out;
+    for (const Node &n : kNodes) {
+        const QString id = QLatin1String(n.id);
+        if (isStructuralNode(n) || isCriticalEntry(id))
+            continue;
+        const QString want = rawParents.value(id).trimmed();
+        if (want.isEmpty())
+            continue;
+        if (want == QLatin1String(n.parent))
+            continue;   // 与出厂一致：不记冗余覆盖
+        if (canMoveToContainer(id, want))
+            out.parents.insert(id, want);
+    }
+    QSet<QString> seen;
+    for (const QString &raw : rawOrder) {
+        const QString id = raw.trimmed();
+        if (id.isEmpty() || seen.contains(id) || !find(id))
+            continue;
+        seen.insert(id);
+        out.order.append(id);
+    }
+    for (const Node &n : kNodes) {
+        const QString id = QLatin1String(n.id);
+        if (!seen.contains(id)) {
+            seen.insert(id);
+            out.order.append(id);
+        }
+    }
+    return out;
+}
+
+inline Layout parseLayout(const QString &orderText, const QString &parentText,
+                          const QStringList &promotedIds = {})
+{
+    QStringList rawOrder;
+    QString orderNorm = orderText;
+    orderNorm.replace(QLatin1Char(','), QLatin1Char('|'));
+    for (const QString &part : orderNorm.split(QLatin1Char('|'), Qt::SkipEmptyParts))
+        rawOrder.append(part.trimmed());
+    QHash<QString, QString> parents;
+    QString parentNorm = parentText;
+    parentNorm.replace(QLatin1Char(';'), QLatin1Char('|'));
+    for (const QString &part : parentNorm.split(QLatin1Char('|'), Qt::SkipEmptyParts)) {
+        const int eq = part.indexOf(QLatin1Char('='));
+        if (eq <= 0)
+            continue;
+        const QString id = part.left(eq).trimmed();
+        const QString target = part.mid(eq + 1).trimmed();
+        if (!id.isEmpty() && !target.isEmpty())
+            parents.insert(id, target);
+    }
+    for (const QString &id : promotedIds) {
+        if (!parents.contains(id) && canMoveToContainer(id, QStringLiteral("main")))
+            parents.insert(id, QStringLiteral("main"));
+    }
+    return normalizeLayout(rawOrder, parents);
+}
+
+inline QString serializeLayoutOrder(const Layout &layout)
+{
+    return layout.order.join(QLatin1Char('|'));
+}
+
+inline QString serializeLayoutParents(const Layout &layout)
+{
+    QStringList parts;
+    for (const Node &n : kNodes) {
+        const QString id = QLatin1String(n.id);
+        const QString target = layout.parents.value(id);
+        if (!target.isEmpty())
+            parts.append(id + QLatin1Char('=') + target);
+    }
+    return parts.join(QLatin1Char('|'));
+}
+
+inline QStringList promotedFromLayout(const Layout &layout)
+{
+    QStringList out;
+    for (const Node &n : kNodes) {
+        const QString id = QLatin1String(n.id);
+        if (isPromotedToMain(id, layout) && canPromote(id))
+            out.append(id);
+    }
+    return out;
 }
 
 } // namespace AppMenu

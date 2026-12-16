@@ -95,7 +95,9 @@ int main(int argc, char **argv)
         { Style::Capsule,  "capsule-wide",   1600, 0 },
         { Style::Edge,     "edge-wide",      1600, 0 },
         { Style::Floating, "floating-medium",  458, 1 },
-        { Style::Capsule,  "capsule-medium",   458, 1 },
+        // #124：长胶囊中档自然宽 452 + 两侧呼吸 48 = 500；pending 加保存钮后中档阈值约 533，
+        // 改 560 同时覆盖 clean 与 pending 的中档。
+        { Style::Capsule,  "capsule-medium",   560, 1 },
         { Style::Edge,     "edge-medium",      458, 1 },
         { Style::Floating, "floating-narrow",   240, 2 },
         { Style::Capsule,  "capsule-narrow",    240, 2 },

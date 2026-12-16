@@ -13,6 +13,8 @@
 #include <QVector>
 #include <QWidget>
 
+#include "UiStyle.h"
+
 class QTimer;
 class QGraphicsOpacityEffect;
 class QPropertyAnimation;
@@ -28,6 +30,17 @@ class QContextMenuEvent;
 // 视觉参数来自 Temp/soleview-win11-prototype.html。
 // ---------------------------------------------------------------------------
 namespace Chrome {
+
+// ===========================================================================
+// 主界面 Apple HIG 融合令牌（20261216 定稿原型 --sv-* 局部收敛）
+// ---------------------------------------------------------------------------
+// 颜色数值逐条对齐《SoleView-主界面Apple风格融合重设计-定稿原型-20261216.html》
+// 的深/浅两套 --sv-* 变量；Wave 2 统一上提到 UiStyle.h 前先集中在这里，
+// 避免 Chrome / 胶片栏 / 总览 / 实况芯片各自散写裸色。
+// ===========================================================================
+// 主界面 Apple HIG 融合令牌统一上提到 UiStyle::apple::main（唯一真源）；
+// 这里保留 HIG 命名空间别名，Chrome.cpp / 总览 / 胶片栏 / 实况芯片调用点不变。
+namespace HIG = UiStyle::apple::main;
 
 // resources/skin 目录解析（构建树与部署树都覆盖）
 QString skinDir();
@@ -132,13 +145,22 @@ public:
     // 三个独立状态中的两个：顶部工具栏锁定 / 图片窗口置顶。
     // 底栏锁定由 ControlBar 自己持有，三者互不代管。
     void setTopLocked(bool locked);
+    // 兼容口：旧版按「总览 / 空态」切换实底。等价于 setSolidBackground(on)。
     void setOverlayBackground(bool on);
+    // #115：显式控制顶栏实底态（overview / empty 用实底，单图用毛玻璃半透）。
+    void setSolidBackground(bool solid);
+    bool isSolidBackground() const { return m_solidBackground; }
     bool isTopLocked() const { return m_topLocked; }
     void setPinned(bool pinned);
     bool isPinned() const { return m_pinned; }
     void setLayerButtonVisible(bool visible);
     void setLayerState(bool available, bool open);
     bool layersAvailable() const { return m_layersAvailable; }
+    // #115：浏览 / HDR 按钮的持续激活态（总览、双页并排或弹层打开时亮显）。
+    void setBrowseActive(bool active);
+    bool isBrowseActive() const { return m_browseActive; }
+    void setHdrActive(bool active);
+    bool isHdrActive() const { return m_hdrActive; }
     // 「打开」选择器对话框存续期间，本顶栏发起按钮保持 Filled（2026-11-25 填充态跟随生命周期单）。
     void setOpenPickerActive(bool active);
     bool isOpenPickerActive() const { return m_openPickerActive; }
@@ -216,11 +238,14 @@ private:
     QString m_title;
     bool m_topLocked = false;
     bool m_overlayBackground = false;
+    bool m_solidBackground = false;
     bool m_pinned = false;
     bool m_showLayers = false;
     bool m_layersAvailable = false;
     bool m_layersOpen = false;
     bool m_openPickerActive = false;
+    bool m_browseActive = false;
+    bool m_hdrActive = false;
     int m_hover = -1;
     int m_press = -1;
     int m_focus = -1;
@@ -240,6 +265,10 @@ public:
     explicit ControlBar(QWidget *parent = nullptr);
 
     void setPage(int current, int total);
+    // #115：进度滑条悬停 / 拖拽浮标显示「N / Total · 文件名」。
+    // 文件名由宿主同步；为空时退化为「N / Total」。
+    void setCurrentFileName(const QString &fileName);
+    QString currentFileName() const { return m_currentFileName; }
     // 图片总览入口的选中态（总览打开时保持按下样式）。
     void setOverviewActive(bool active);
     // 总览内的分组态：为真时按钮点亮（Filled 图标 + 中性底板）。
@@ -424,6 +453,7 @@ private:
     bool m_savePending = false;   // #6：有待无损写回的几何变更
     int m_page = 1;              // 1-based 当前页
     int m_pageCount = 0;         // 0 = 未打开；1 = 单张（滑杆禁用）
+    QString m_currentFileName;   // #115：滑条浮标里的当前文件名
     QPointF m_capsulePointer{-1, -1};
     int m_pressPage = 1;
     QString m_zoomText = QStringLiteral("100%");
@@ -533,9 +563,19 @@ public:
     // 「用小字体显示 EXIF / 文件信息」：底部信息行 11px ↔ 10px。
     void setSmallFont(bool small);
     bool smallFont() const { return m_smallFont; }
-    // 底部控制岛显示时把信息行抬到岛上方，避免被岛压住半行字。
+    // 兼容口：额外把信息行再向上抬 inset 像素（胶片栏 / 播放栏避让沿用）。
     void setBottomInset(int inset);
     int bottomInset() const { return m_bottomInset; }
+    // #115：底角元信息错层。显式感知当前底栏形态与显隐：
+    //   Floating / Capsule 可见 → 距底 5px；Edge 可见 → 距底 50px；
+    //   底栏收起 → 距底 8px。底栏自身抬升 25px 由 ChromeLayoutMath 提供。
+    void setDockStyle(ControlBar::Style style);
+    ControlBar::Style dockStyle() const { return m_dockStyle; }
+    void setDockVisible(bool visible);
+    bool dockVisible() const { return m_dockVisible; }
+    void setDockState(ControlBar::Style style, bool visible);
+    // 当前实际生效的距底像素（兼容 inset 优先，便于探针与单测核对）。
+    int effectiveBottomGap() const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -545,6 +585,8 @@ private:
     QString m_counter;
     bool m_smallFont = false;
     int m_bottomInset = 0;
+    ControlBar::Style m_dockStyle = ControlBar::Style::Floating;
+    bool m_dockVisible = false;
 };
 
 // ============================ 空状态 ============================
@@ -577,6 +619,7 @@ protected:
 
 private:
     QRect primaryRect() const;
+    int contentTop() const;
     int m_hover = -1;
     int m_press = -1;
     QString m_status;

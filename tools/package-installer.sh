@@ -68,6 +68,12 @@ OUT_WIN="$(cygpath -w "$SETUP")"
 # 早期用 /x "extensions\*.*" 排除的做法实测没拦住（0.5.6 静默安装后组件照样
 # 落进安装目录的 extensions\），改成目录隔离后不再依赖排除规则。
 EXT_WIN="$(cygpath -w "$OUT_DIR/_pano-payload")"
+# beta 独立通道：SOLEVIEW_BETA=1 时给 NSIS 打开 BETA_CHANNEL（独立 APPNAME /
+# 安装目录 / 卸载项，并跳过壳扩展与文件关联注册），正式版不带这个开关。
+BETA_DEFINE=()
+if [ "${SOLEVIEW_BETA:-0}" = "1" ]; then
+    BETA_DEFINE=("/DBETA_CHANNEL")
+fi
 rm -f "$SETUP"
 cd "$REPO_ROOT"
 MSYS2_ARG_CONV_EXCL='*' "$MAKENSIS" \
@@ -76,6 +82,7 @@ MSYS2_ARG_CONV_EXCL='*' "$MAKENSIS" \
     "/DOUTFILE=$OUT_WIN" \
     "/DAPPVERSION=$VERSION" \
     "/DAPPVERSION_RC=$VERSION_RC" \
+    "${BETA_DEFINE[@]}" \
     "packaging/soleview.nsi"
 
 echo "[3/3] 校验产物"

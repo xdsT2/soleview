@@ -122,9 +122,12 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
         }
         QTimer::singleShot(600, this, [this, out, scrollTo, steps]() {
             auto *sc = qobject_cast<QScrollArea *>(m_appMenuOutline);
-            const auto rows = m_appMenuPage->findChildren<QWidget *>(QStringLiteral("appMenuRow"));
-            auto rowById = [&rows](const QString &id) -> QWidget * {
-                for (QWidget *row : rows) {
+            // 行控件在「恢复默认菜单」等布局提交后会重建，探针不能缓存旧指针。
+            auto rowsNow = [this]() {
+                return m_appMenuPage->findChildren<QWidget *>(QStringLiteral("appMenuRow"));
+            };
+            auto rowById = [&rowsNow](const QString &id) -> QWidget * {
+                for (QWidget *row : rowsNow()) {
                     if (row->property("appMenuId").toString() == id)
                         return row;
                 }
@@ -133,6 +136,7 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
             auto *find = m_appMenuPage->findChild<QLineEdit *>(QStringLiteral("appMenuFind"));
             QStringList states;
             auto snapshot = [&, this](const QString &label) {
+                const auto rows = rowsNow();
                 const int top = sc->verticalScrollBar()->value();
                 const QWidget *focus = QApplication::focusWidget();
                 QString focused;
@@ -363,7 +367,74 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
     });
 }
 
-// —— 批次23 语言页三项（#87/#88/#89）验收探针（--smoke langprobe:<root>）——
+// #110 原型对照取证（--smoke settingsshots:<dir>|<W>x<H>）：
+// 13 页 × 深色/浅色各抓一张整个设置窗。QWidget::grab() 是离屏自渲染，不依赖桌面
+// 会话，也不会像屏幕截图那样只拍到主窗口。
+void SettingsDialog::probeAllPageShots(const QString &outDir, int w, int h)
+{
+    static const char *const kNames[13] = {
+        "01-general", "02-browse", "03-theme", "04-dock", "05-picture",
+        "06-render", "07-cache", "08-keyboard", "09-mouse", "10-ctxmenu",
+        "11-windows", "12-extensions", "13-about",
+    };
+    QDir().mkpath(outDir);
+    // 取证用：把最终生效的窗口级 QSS 落一份，便于核对令牌替换与规则顺序。
+    if (QFile dump(outDir + QStringLiteral("/_stylesheet.qss")); dump.open(QIODevice::WriteOnly)) {
+        dump.write(styleSheet().toUtf8());
+    }
+
+    const int kPageCount = 13;
+    const int kStepGap = 650;   // 切页后等延后构建 + 布局落位
+    const int darkStart = 500;
+    const int themeSwitchAt = darkStart + kPageCount * kStepGap;
+    const int lightStart = themeSwitchAt + 1600;   // 主题下发 + 整套 QSS 重刷
+
+    if (w > 0 && h > 0) {
+        QTimer::singleShot(200, this, [this, w, h]() { resize(w, h); });
+    }
+
+    auto schedule = [this, outDir, kStepGap, kPageCount](int start, int themeIdx) {
+        for (int page = 0; page < kPageCount; ++page) {
+            const int t0 = start + page * kStepGap;
+            QTimer::singleShot(t0, this, [this, page]() {
+                selectPage(page);
+                QApplication::processEvents();
+            });
+            QTimer::singleShot(t0 + 420, this, [this, outDir, page, themeIdx]() {
+                QApplication::processEvents();
+                const QString file = QStringLiteral("%1/%2-%3.png")
+                                         .arg(outDir, QLatin1String(kNames[page]),
+                                              themeIdx == 0 ? QStringLiteral("dark")
+                                                            : QStringLiteral("light"));
+                grab().save(file);
+            });
+        }
+    };
+
+    // 先钉死深色（预置配置可能是浅色 / 跟随系统），再在第二段切浅色。
+    // 主题下拉在懒构建的主题页里：必须先把该页建出来再设值，否则上一轮跑完配置
+    // 已被写成浅色，这一轮深色段会整段拍成浅色。
+    QTimer::singleShot(120, this, [this]() {
+        if (m_themePageIndex >= 0)
+            ensurePageBuilt(m_themePageIndex);
+        if (!m_themeCombo)
+            return;
+        const int idx = m_themeCombo->findData(QStringLiteral("dark"));
+        if (idx >= 0)
+            m_themeCombo->setCurrentIndex(idx);
+    });
+    schedule(darkStart, 0);
+    QTimer::singleShot(themeSwitchAt, this, [this]() {
+        if (!m_themeCombo)
+            return;
+        const int idx = m_themeCombo->findData(QStringLiteral("light"));
+        if (idx >= 0)
+            m_themeCombo->setCurrentIndex(idx);
+    });
+    schedule(lightStart, 1);
+    QTimer::singleShot(lightStart + kPageCount * kStepGap + 900, qApp,
+                       &QCoreApplication::quit);
+}
 // 全部走真实控件：逐档切换界面语言（含缺 .qm 的档位）、打开语言文件夹的新建 /
 // 已存在 / 系统拒绝打开 / 建目录失败、下载更多语言的成功 / 失败。
 // 外部打开一律走 QUIKVIEW_TEST_OPENURL 注入，不真的拉起浏览器或文件管理器；

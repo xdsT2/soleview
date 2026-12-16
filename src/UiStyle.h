@@ -55,21 +55,16 @@ inline void polishMenu(QMenu *menu)
     if (!menu) {
         return;
     }
+    // #124：菜单一律自绘不透明实底（menuSolid）+ 13px 圆角。Qt Widgets 无法按
+    // 圆角裁剪 DWM Acrylic，开启亚克力会在圆角外露出白色三角并让菜单透出棋盘格；
+    // 这里不再调用 DwmSetWindowAttribute，也不提前 winId()（少一次同步窗口合成，
+    // 右击弹菜单更跟手）。保留每像素 alpha 窗口，四角由 paintEvent 清成透明。
+    menu->setProperty("appmenu.opaque", true);
     menu->setAttribute(Qt::WA_TranslucentBackground, true);
+    menu->setAttribute(Qt::WA_NoSystemBackground, true);
+    menu->setAutoFillBackground(false);
     menu->setWindowFlag(Qt::FramelessWindowHint, true);
     menu->setWindowFlag(Qt::NoDropShadowWindowHint, true);
-#if defined(Q_OS_WIN)
-    if (blurMaterial()) {
-        // 真正的亚克力必须由 DWM 合成，QSS 只能给半透明底。窗口句柄在首次
-        // winId() 时创建；失败（Win10 / 旧版 Win11）就退回纯半透明，不报错。
-        HWND hwnd = reinterpret_cast<HWND>(menu->winId());
-        if (hwnd) {
-            const DWORD kBackdropAttr = 38;   // DWMWA_SYSTEMBACKDROP_TYPE
-            int type = 3;                     // DWMSBT_TRANSIENTWINDOW (Acrylic)
-            DwmSetWindowAttribute(hwnd, kBackdropAttr, &type, sizeof(type));
-        }
-    }
-#endif
 }
 
 // —— 原型 :root 色板 ——
@@ -208,16 +203,21 @@ inline QColor interactiveSoft() { return isLight() ? QColor(22,136,248,31) : QCo
 // Windows 上再出现整窗黑块，把这个 true 改回 false 即可回退。
 inline void polishSubmenu(QMenu *menu, bool rounded = false)
 {
+    Q_UNUSED(rounded);
     if (!menu) {
         return;
     }
+    // #124：一级/二级菜单统一同一套不透明实底（menuSolid）、同一 13px 圆角与
+    // 1px 发丝边框，四角真透明、配色完全一致；不再用 autoFillBackground 补方角
+    // （浅色下会补出白色方角）。
     menu->setProperty("appmenu.opaque", true);
-    menu->setAttribute(Qt::WA_TranslucentBackground, rounded);
+    menu->setAttribute(Qt::WA_TranslucentBackground, true);
+    menu->setAttribute(Qt::WA_NoSystemBackground, true);
     menu->setWindowFlag(Qt::FramelessWindowHint, true);
     menu->setWindowFlag(Qt::NoDropShadowWindowHint, true);
-    menu->setAutoFillBackground(!rounded);
+    menu->setAutoFillBackground(false);
     QPalette pal = menu->palette();
-    pal.setColor(QPalette::Window, QColor(surfaceMenu()));
+    pal.setColor(QPalette::Window, color(pick("#1e1e22", "#fbfbfd")));
     menu->setPalette(pal);
 }
 
@@ -314,6 +314,182 @@ inline QColor categoryColor(int index)
     return color(colors[(index >= 0 && index < kCount) ? index : 8]);
 }
 } // namespace fluent
+
+// —— 设置窗 Apple HIG 语义层（#110，2026-12-15）——
+// 取值唯一真源：定稿原型
+//   E:\A1\XiaoMiFeng\资料与设计\设计\SoleView-设置界面Apple风格全量重设计-原型-20261215.html
+// 的 `--ap-*` CSS 变量块（深色在第 25–78 行，浅色在第 86–139 行），数值逐条照抄，
+// 不做主观微调。只服务设置窗，主窗口与其它对话框仍走 namespace fluent / 全局
+// QSS，零回归。强调色浅 #007AFF / 深 #0A84FF；开关开启态取强调蓝（单内锁定）。
+namespace apple {
+inline const char *windowBg()   { return pick("#1e1e20", "#f5f5f7"); }  // --ap-win-bg
+inline const char *sidebarBg()  { return pick("#252528", "#eaeaef"); }  // --ap-sidebar
+// 深色卡片是半透明白 4.8%（压在窗口底上≈#282828），不是实色，浅色才是纯白。
+inline const char *panelBg()    { return pick("rgba(255,255,255,0.048)", "#ffffff"); }  // --ap-card
+inline const char *panelSub()   { return pick("rgba(255,255,255,0.032)", "#f6f6f9"); } // --ap-card-sub
+inline const char *text()       { return pick("#f5f5f7", "#1d1d1f"); }  // --ap-text
+inline const char *body()       { return pick("#e5e5ea", "#2c2c2e"); }  // --ap-body
+inline const char *muted()      { return pick("#98989d", "#6e6e73"); }  // --ap-muted
+inline const char *dim()        { return pick("#6e6e73", "#8e8e93"); }  // --ap-dim
+// 描边全是半透明：深色半透明白 / 浅色半透明黑，不是实色灰。
+inline const char *line()       { return pick("rgba(255,255,255,0.075)", "rgba(0,0,0,0.065)"); } // --ap-card-border / --ap-sep
+inline const char *lineStrong() { return pick("rgba(255,255,255,0.13)", "rgba(0,0,0,0.12)"); }   // --ap-sep-strong
+inline const char *fieldBg()    { return pick("rgba(255,255,255,0.075)", "rgba(0,0,0,0.055)"); } // --ap-input-bg
+inline const char *hoverBg()    { return pick("rgba(255,255,255,0.06)", "rgba(0,0,0,0.042)"); }  // --ap-hover
+inline const char *pressedBg()  { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.075)"); }  // --ap-press
+inline const char *accent()     { return pick("#0a84ff", "#007aff"); }  // --ap-accent
+inline const char *accentOn()   { return "#ffffff"; }                   // --ap-accent-text
+inline const char *accentSoft() { return pick("rgba(10,132,255,0.16)", "rgba(0,122,255,0.12)"); } // --ap-accent-soft
+// 侧栏选中胶囊（定稿 nav-pro）：中性胶囊 = 文字色 11%（color-mix），不是蓝底；
+// 蓝色只出现在选中项的线标上。
+inline const char *navCapsule() { return pick("rgba(245,245,247,0.11)", "rgba(29,29,31,0.11)"); }
+inline const char *switchOn()   { return pick("#0a84ff", "#007aff"); }
+inline const char *switchOff()  { return pick("rgba(255,255,255,0.18)", "rgba(0,0,0,0.16)"); } // --ap-switch-off
+inline const char *knob()       { return "#ffffff"; }                   // --ap-switch-thumb
+inline const char *danger()     { return pick("#ff453a", "#ff3b30"); }  // --ap-red
+inline const char *ok()         { return pick("#30d158", "#28cd41"); }  // --ap-green
+inline const char *warn()       { return pick("#ff9f0a", "#ff9500"); }  // --ap-amber
+inline const char *link()       { return pick("#0a84ff", "#0066cc"); }
+// 下拉弹层：毛玻璃底（半透明 + 描边 + 大阴影），没有真实模糊时也读得出层次。
+inline const char *menuBg()     { return pick("rgba(38,38,42,0.88)", "rgba(252,252,254,0.88)"); } // --ap-menu-bg
+inline const char *menuSolid()  { return pick("#26262a", "#fcfcfe"); }
+inline const char *menuBorder() { return pick("rgba(255,255,255,0.15)", "rgba(0,0,0,0.12)"); }   // --ap-menu-border
+inline const char *keycap()     { return pick("#48484a", "#ffffff"); }
+inline const char *track()      { return pick("rgba(255,255,255,0.10)", "rgba(0,0,0,0.07)"); }
+inline const char *disabled()   { return pick("#6e6e73", "#8e8e93"); }  // --ap-dim
+
+inline QColor accentColor()    { return color(accent()); }
+inline QColor textColor()      { return color(text()); }
+inline QColor mutedColor()     { return color(muted()); }
+// 半透明令牌不能走 color()（QColor 的字符串构造不认 CSS rgba()，会得到无效色
+// 而被画成黑色），QColor 形态一律在这里显式给 alpha。
+inline QColor navCapsuleColor(){ return isLight() ? QColor(29, 29, 31, 28)
+                                                  : QColor(245, 245, 247, 28); }
+inline QColor panelBgColor()   { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 12); }
+inline QColor switchOnColor()  { return color(switchOn()); }
+inline QColor switchOffColor() { return isLight() ? QColor(0, 0, 0, 41)
+                                                 : QColor(255, 255, 255, 46); }
+inline QColor knobColor()      { return color(knob()); }
+// —— 页内自绘控件用色（原型 .ap-card / .ap-seg / .ap-btn / .ap-status 逐条取值）——
+inline QColor cardColor()      { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 12); }   // --ap-card
+inline QColor cardSubColor()   { return isLight() ? QColor(0xf6, 0xf6, 0xf9)
+                                                  : QColor(255, 255, 255, 8); }    // --ap-card-sub
+inline QColor cardBorderColor(){ return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-card-border
+inline QColor lineColor()      { return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-sep
+inline QColor lineStrongColor(){ return isLight() ? QColor(0, 0, 0, 31)
+                                                  : QColor(255, 255, 255, 33); }   // --ap-sep-strong
+inline QColor bodyColor()      { return color(body()); }
+inline QColor dimColor()       { return color(dim()); }
+inline QColor hoverColor()     { return isLight() ? QColor(0, 0, 0, 11)
+                                                  : QColor(255, 255, 255, 15); }   // --ap-hover
+inline QColor accentSoftColor(){ return isLight() ? QColor(0, 122, 255, 31)
+                                                  : QColor(10, 132, 255, 41); }    // --ap-accent-soft
+inline QColor dangerColor()    { return color(danger()); }
+inline QColor okColor()        { return color(ok()); }
+inline QColor warnColor()      { return color(warn()); }
+inline QColor inputBgColor()   { return isLight() ? QColor(0, 0, 0, 14)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-input-bg
+inline QColor inputBorderColor(){ return isLight() ? QColor(0, 0, 0, 23)
+                                                   : QColor(255, 255, 255, 28); }  // --ap-input-border
+inline QColor buttonBgColor()  { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 24); }   // --ap-btn-bg
+inline QColor buttonBorderColor(){ return isLight() ? QColor(0, 0, 0, 31)
+                                                    : QColor(255, 255, 255, 31); } // --ap-btn-border
+inline QColor segTrackColor()  { return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 22); }   // --ap-seg-bg
+inline QColor segThumbColor()  { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(0x3a, 0x3a, 0x3e); }    // --ap-seg-thumb
+inline QColor menuBgColor()    { return isLight() ? QColor(252, 252, 254, 224)
+                                                  : QColor(38, 38, 42, 224); }     // --ap-menu-bg
+
+// —— 主界面 Apple HIG 融合层（#115，2026-12-16 定稿原型 --sv-* 唯一真源）——
+// 取值来自《SoleView-主界面Apple风格融合重设计-定稿原型-20261216.html》的深/浅
+// 两套 --sv-* 变量：顶底栏、左右 HUD、HDR 弹层、右键/汉堡菜单共享同一张色表。
+// 所有函数都带默认参数 light = isLight()，既可显式传主题（Chrome::HIG::xxx(light)），
+// 也可无参直取当前主题（HudStyle::xxx()），两套调用点从此不再各自维护色值。
+namespace main {
+inline bool light() { return isLight(); }
+inline QColor rgba(int r, int g, int b, qreal a)
+{
+    return QColor(r, g, b, qRound(qBound(0.0, a, 1.0) * 255.0));
+}
+// HudStyle 历史令牌使用 0..255 整数 alpha，保留同等语义避免透明度被钳成 1。
+inline QColor rgba8(int r, int g, int b, int a)
+{
+    return QColor(r, g, b, qBound(0, a, 255));
+}
+
+// 画布 / 顶底栏 / 表面 / 交互反馈
+inline QColor canvasBg(bool l = isLight())     { return l ? QColor(0xEF, 0xEF, 0xF2) : QColor(0x14, 0x14, 0x16); }
+inline QColor fg(bool l = isLight())           { return l ? rgba(24, 24, 28, 0.92) : rgba(255, 255, 255, 0.92); }
+inline QColor fg2(bool l = isLight())          { return l ? rgba(24, 24, 28, 0.58) : rgba(255, 255, 255, 0.62); }
+inline QColor fg3(bool l = isLight())          { return l ? rgba(24, 24, 28, 0.38) : rgba(255, 255, 255, 0.40); }
+inline QColor topbarBg(bool l = isLight())     { return l ? rgba(246, 246, 249, 0.80) : rgba(24, 24, 27, 0.74); }
+inline QColor topbarSolid(bool l = isLight())  { return l ? rgba(247, 247, 250, 0.95) : rgba(26, 26, 29, 0.94); }
+inline QColor glass(bool l = isLight())        { return l ? rgba(251, 251, 253, 0.84) : rgba(30, 30, 34, 0.78); }
+inline QColor glassStrong(bool l = isLight())  { return l ? rgba(252, 252, 254, 0.93) : rgba(32, 32, 37, 0.88); }
+inline QColor popover(bool l = isLight())      { return l ? rgba(252, 252, 254, 0.95) : rgba(34, 34, 39, 0.92); }
+inline QColor card(bool l = isLight())         { return l ? rgba(0, 0, 0, 0.032) : rgba(255, 255, 255, 0.048); }
+inline QColor cardBorder(bool l = isLight())   { return l ? rgba(0, 0, 0, 0.07) : rgba(255, 255, 255, 0.075); }
+inline QColor hover(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.065) : rgba(255, 255, 255, 0.09); }
+inline QColor press(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.11) : rgba(255, 255, 255, 0.15); }
+inline QColor hairline(bool l = isLight())     { return l ? rgba(0, 0, 0, 0.085) : rgba(255, 255, 255, 0.09); }
+inline QColor spec(bool l = isLight())         { return l ? rgba(255, 255, 255, 0.88) : rgba(255, 255, 255, 0.16); }
+inline QColor winBorder(bool l = isLight())    { return l ? rgba(0, 0, 0, 0.14) : rgba(255, 255, 255, 0.13); }
+inline QColor track(bool l = isLight())        { return l ? rgba(0, 0, 0, 0.16) : rgba(255, 255, 255, 0.20); }
+inline QColor thumb(bool l = isLight())        { return QColor(0xFF, 0xFF, 0xFF); }
+inline QColor statusShadow(bool l = isLight()) { return l ? rgba(255, 255, 255, 0.75) : rgba(0, 0, 0, 0.88); }
+
+// 强调色（--sv-accent，Apple Blue）
+inline QColor accent(bool l = isLight())       { return l ? QColor(0x00, 0x7A, 0xFF) : QColor(0x0A, 0x84, 0xFF); }
+inline QColor accentHi(bool l = isLight())     { return l ? QColor(0x00, 0x66, 0xD6) : QColor(0x38, 0x98, 0xFF); }
+inline QColor accentSoft(bool l = isLight())   { return l ? rgba(0, 122, 255, 0.14) : rgba(10, 132, 255, 0.20); }
+inline QColor accentRing(bool l = isLight())   { return l ? rgba(0, 122, 255, 0.55) : rgba(10, 132, 255, 0.68); }
+inline QColor accentBorder(bool l = isLight()) { return l ? rgba8(0, 122, 255, 115) : rgba8(10, 132, 255, 120); }
+inline QColor onAccent()                       { return QColor(255, 255, 255); }
+inline QColor blue()                           { return accent(); }
+
+// HUD 毛玻璃（--sv-glass-strong / --sv-card / --sv-hairline / --sv-hover）
+inline QColor glassTint(bool l = isLight())    { return l ? rgba8(252, 252, 254, 237) : rgba8(32, 32, 37, 224); }
+inline QColor glassSolid(bool l = isLight())   { return l ? rgba8(250, 250, 252, 255) : rgba8(26, 26, 30, 255); }
+inline QColor glassBorder(bool l = isLight())  { return l ? rgba8(0, 0, 0, 22) : rgba8(255, 255, 255, 23); }
+inline QColor glassSpecular(bool l = isLight()){ return l ? rgba8(255, 255, 255, 210) : rgba8(255, 255, 255, 40); }
+inline QColor cardBg(bool l = isLight())       { return l ? rgba8(0, 0, 0, 8) : rgba8(255, 255, 255, 13); }
+
+// 文字三级（text / secondary / tertiary）
+inline QColor text(bool l = isLight())         { return l ? rgba8(24, 24, 28, 235) : rgba8(255, 255, 255, 235); }
+inline QColor secondary(bool l = isLight())    { return l ? rgba8(24, 24, 28, 148) : rgba8(245, 245, 247, 158); }
+inline QColor tertiary(bool l = isLight())     { return l ? rgba8(24, 24, 28, 100) : rgba8(245, 245, 247, 102); }
+
+// 语义色
+inline QColor danger(bool l = isLight())       { return l ? QColor(0xFF, 0x3B, 0x30) : QColor(0xFF, 0x45, 0x3A); }
+inline QColor dangerSoft(bool l = isLight())   { return l ? rgba8(255, 59, 48, 31) : rgba8(255, 69, 58, 41); }
+inline QColor green(bool l = isLight())        { return l ? QColor(0x28, 0xCD, 0x41) : QColor(0x30, 0xD1, 0x58); }
+inline QColor greenSoft(bool l = isLight())    { return l ? rgba8(40, 205, 65, 31) : rgba8(48, 209, 88, 36); }
+inline QColor amber(bool l = isLight())        { return l ? QColor(0xFF, 0x95, 0x00) : QColor(0xFF, 0x9F, 0x0A); }
+inline QColor purple(bool l = isLight())       { return l ? QColor(0xAF, 0x52, 0xDE) : QColor(0xBF, 0x5A, 0xF2); }
+
+// 开关
+inline QColor switchOff(bool l = isLight())    { Q_UNUSED(l); return rgba8(120, 120, 128, 87); }
+inline QColor knob(bool l = isLight())         { Q_UNUSED(l); return QColor(255, 255, 255); }
+
+// 菜单 / 弹层（popover 玻璃 + 边框 + shortcut 色）
+inline QColor menuGlass(bool l = isLight())    { return l ? rgba8(252, 252, 254, 235) : rgba8(34, 34, 38, 235); }
+inline QColor menuSolid(bool l = isLight())    { return l ? rgba8(251, 251, 253, 255) : rgba8(30, 30, 34, 255); }
+inline QColor menuBorder(bool l = isLight())   { return l ? rgba8(0, 0, 0, 31) : rgba8(255, 255, 255, 36); }
+inline QColor menuShortcut(bool l = isLight()) { return l ? rgba8(24, 24, 28, 125) : rgba8(245, 245, 247, 135); }
+
+// 共享尺寸（292 / 254 / 245 / 236）
+inline constexpr int MetadataPanelWidth = 292;   // 左侧信息 / 性能 HUD
+inline constexpr int LayerPanelWidth    = 254;   // 右侧 PSD 图层 HUD
+inline constexpr int ContextMenuWidth   = 245;   // 查看器右键菜单
+inline constexpr int HamburgerMenuWidth = 236;   // 汉堡主菜单
+} // namespace main
+} // namespace apple
 
 // —— 图片信息 HUD 材质（Tab-HUD 设计定稿 2026-11-13）——
 // HUD 是固定深色材质，不随主题翻转；颜色只在这里登记，绘制在 MetadataPanel。
@@ -523,7 +699,7 @@ QDialog { background: %1; color: #f2f2f2; }
 QWidget { color: #f2f2f2; }
 
 QMenu { background: @menuBg@; color: @menuText@;
-        border-radius: 8px; padding: 4px; }
+        border: 0px; border-radius: 0px; padding: 4px; }
 QMenu::item { height: 32px; padding: 0 12px 0 26px; border-radius: 6px; font-size: 14px; }
 QMenu::item:selected { background: @menuHover@; }
 QMenu::item:disabled { color: @menuDisabled@; }
@@ -621,12 +797,8 @@ QTabBar::tab { background: transparent; color: #92979e; padding: 7px 13px;
 QTabBar::tab:selected { color: #55c0f0; border-bottom-color: #55c0f0; }
 QTabBar::tab:hover { color: #ffffff; }
 )").arg(QLatin1String(DialogBg));
-    // 磨砂材质开：菜单给半透明底，剩下的交给 DWM 合成（polishMenu 里设 Acrylic）；
-    // 关：保持纯色，避免「半透明但没模糊」的糊字。
-    if (blurMaterial()) {
-        qss.replace(QStringLiteral("QMenu { background: @menuBg@;"),
-                    QStringLiteral("QMenu { background: rgba(39,41,45,0.82);"));
-    }
+    // 磨砂材质开关不再影响菜单：菜单统一走自绘不透明实底（#124），避免半透明
+    // 无模糊糊字与圆角白角。
     return resolveQss(qss);
 }
 
@@ -639,7 +811,7 @@ QDialog { background: #f2f3f5; color: #1b1b1b; }
 QWidget { color: #1b1b1b; }
 
 QMenu { background: @menuBg@; color: @menuText@;
-        border-radius: 8px; padding: 4px; }
+        border: 0px; border-radius: 0px; padding: 4px; }
 QMenu::item { height: 32px; padding: 0 12px 0 26px; border-radius: 6px; font-size: 14px; }
 QMenu::item:selected { background: @menuHover@; color: @menuText@; }
 QMenu::item:disabled { color: @menuDisabled@; }
@@ -738,11 +910,7 @@ QTabBar::tab { background: transparent; color: #6b7075; padding: 7px 13px;
 QTabBar::tab:selected { color: #1688f8; border-bottom-color: #1688f8; }
 QTabBar::tab:hover { color: #1b1b1b; }
 )");
-    // 磨砂开：白菜单半透明，DWM 合成交给 polishMenu。
-    if (blurMaterial()) {
-        qss.replace(QStringLiteral("QMenu { background: @menuBg@;"),
-                    QStringLiteral("QMenu { background: rgba(255,255,255,0.82);"));
-    }
+    // 菜单统一走自绘不透明实底（#124），不再做半透明替换。
     return resolveQss(qss);
 }
 

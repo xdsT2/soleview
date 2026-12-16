@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SoleView VERSION 0.9.2 LANGUAGES CXX)
+project(SoleView VERSION 0.9.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -387,8 +387,7 @@ target_include_directories(soleview PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shar
 # 别再各写各的字面量。
 target_compile_definitions(soleview PRIVATE SOLEVIEW_VERSION="${PROJECT_VERSION}")
 
-# beta 独立通道（release/0.9.0-beta）：应用名 / 配置目录 / 单实例键 / AppUserModelID
-# 与正式版隔离，允许与正式版并存。合入正式线前删除本块。
+
 
 # 数字版本（四段纯数字）只给安装包与 PE 版本资源用：VIProductVersion / FILEVERSION
 # 不接受 "0.4.0" 这种三段式，也不接受 -rc1 后缀。project(VERSION) 永远纯数字，
@@ -1042,6 +1041,15 @@ if(BUILD_TESTING)
             -DSOLEVIEW_WORK_ROOT=${CMAKE_BINARY_DIR}/ctest-perfbudget
             -P ${CMAKE_SOURCE_DIR}/tests/perf_budget_settings.cmake)
     set_tests_properties(perf-budget-settings PROPERTIES TIMEOUT 180)
+
+    # 缩放回归冒烟：右键菜单缩放工具入口默认可见，菜单真实 QAction 放大/缩小使 zoom 变化。
+    add_test(NAME zoom-assert.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_SOURCE_DIR=${CMAKE_SOURCE_DIR}
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_BINARY_DIR}/ctest-zoom
+            -P ${CMAKE_SOURCE_DIR}/tests/zoom_assert.cmake)
+    set_tests_properties(zoom-assert.smoke PROPERTIES TIMEOUT 45)
 
     # #50：异步删除纯逻辑（提示文案映射 / 防重复状态机 / 延迟 env），不依赖 COM。
     add_executable(soleview-async-trash-test

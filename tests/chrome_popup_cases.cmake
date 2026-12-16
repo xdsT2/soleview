@@ -119,12 +119,12 @@ soleview_chrome_case(dock_slider_drag
     "dock=2;dockvis=1;dockop=1.00;popup=0;docklock=0"
     "")
 
-# The standard window's bottom island is 62 logical pixels from the window edge
-# （底栏改 596x44 后从 72 变为 62：44 高 + 18 外边距）。
+# #115 Apple HIG 定稿：悬浮控制岛距窗口底边 25px（44 高 + 25 外边距 + 1px 窗口框
+# = 70）。旧版 17px 外边距时为 62，布局锚点统一收口到 ChromeLayoutMath::dockTopY。
 soleview_chrome_case(filmstrip_toggle
     "hover:540:400,lockdock,browser,report,browser,report"
-    "filmstrip=1;filmcurrent=0;filminview=1;dockbottom=62;margins=0,0,0,0;dockvis=1"
-    "filmstrip=0;dockbottom=62;margins=0,0,0,0;dockvis=1")
+    "filmstrip=1;filmcurrent=0;filminview=1;dockbottom=70;margins=0,0,0,0;dockvis=1"
+    "filmstrip=0;dockbottom=70;margins=0,0,0,0;dockvis=1")
 
 soleview_chrome_case(filmstrip_navigation
     "hover:540:400,browser,filmright,report,filmclick,report"

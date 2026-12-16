@@ -120,33 +120,33 @@ void SettingsDialog::buildKeyboardPage(QWidget *page)
     // 与热键表同处一页；键名、默认值、即时下发链路均不变。
     {
         QWidget *escSec = beginSection(page, tr("退出行为"));
-        escSec->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-        auto *escExit = addSwitchRow(escSec, tr("按 ESC 退出"), QString(),
+        auto *escExit = addSwitchRow(escSec, tr("按 ESC 退出"),
+                                     tr("查看器主窗口下按 Esc 直接关闭程序"),
                                      "esc_exit", false, true);
         m_liveChecks.append({ escExit, "esc_exit", false, false });
     }
 
     // 页首说明：默认态 / 录入态两种文案（规格 §焦点与键盘状态）。冲突时由
-    // 红条顶替，不叠两条提示（设计图 06）。
+    // 红条顶替，不叠两条提示（原型同页只留一条）。
     m_keyHint = new QLabel(page);
     m_keyHint->setObjectName(QStringLiteral("pageHint"));
     m_keyHint->setWordWrap(true);
-    // 退出行为组与热键说明之间留一段呼吸：说明属于整张键盘表，不是上一组的尾部。
-    m_keyHint->setContentsMargins(pageGenRowPadX(), 16, pageGenRowPadX(), 6);
-    m_keyHint->setText(tr("双击热键录入，Esc 清空。勾选即时生效，改绑需保存。"));
+    m_keyHint->setContentsMargins(12, 12, 12, 2);
+    m_keyHint->setText(tr("点击右侧键帽即可按下新快捷键录入（按 Esc 清空）。"
+                          "启用开关即时生效，改绑后点击底栏「保存更改」落盘。"));
     pageLay->addWidget(m_keyHint);
 
-    // 冲突红条：指出涉及的动作与键位，修正后自动消失（可被辅助技术读到）。
+    // 冲突红条：原型 .ap-banner-err（红底淡染 + 32% 红描边 + 18px 感叹号圆点）。
     m_keyBanner = new QWidget(page);
     m_keyBanner->setObjectName(QStringLiteral("keyBanner"));
     m_keyBanner->setAttribute(Qt::WA_StyledBackground, true);
     auto *bannerLay = new QHBoxLayout(m_keyBanner);
-    bannerLay->setContentsMargins(10, 7, 10, 7);
-    bannerLay->setSpacing(8);
+    bannerLay->setContentsMargins(13, 10, 13, 10);
+    bannerLay->setSpacing(9);
     auto *bannerIcon = new QLabel(QStringLiteral("!"), m_keyBanner);
     bannerIcon->setObjectName(QStringLiteral("keyBannerIcon"));
     bannerIcon->setAlignment(Qt::AlignCenter);
-    bannerIcon->setFixedSize(16, 16);
+    bannerIcon->setFixedSize(18, 18);
     bannerLay->addWidget(bannerIcon, 0, Qt::AlignVCenter);
     m_keyBannerText = new QLabel(m_keyBanner);
     m_keyBannerText->setObjectName(QStringLiteral("keyBannerText"));
@@ -155,42 +155,6 @@ void SettingsDialog::buildKeyboardPage(QWidget *page)
     bannerLay->addWidget(m_keyBannerText, 1);
     m_keyBanner->hide();
     pageLay->addWidget(m_keyBanner);
-
-    auto *table = new QFrame(page);
-    table->setObjectName(QStringLiteral("keyTable"));
-    auto *tl = new QVBoxLayout(table);
-    tl->setContentsMargins(0, 0, 0, 0);
-    tl->setSpacing(0);
-
-    // 表头 30px：操作 / 热键 / 启用（规格 §布局与文字）。
-    auto *head = new QWidget(table);
-    head->setObjectName(QStringLiteral("keyHead"));
-    head->setFixedHeight(30);
-    auto *hl = new QHBoxLayout(head);
-    hl->setContentsMargins(0, 0, 0, 0);
-    hl->setSpacing(0);
-    auto makeHeadCell = [head](const QString &text, int width, int leftPad = 8) {
-        auto *lab = new QLabel(text, head);
-        lab->setObjectName(QStringLiteral("keyHeadCell"));
-        lab->setContentsMargins(leftPad, 0, 8, 0);
-        if (width > 0)
-            lab->setFixedWidth(width);
-        return lab;
-    };
-    hl->addWidget(makeHeadCell(tr("操作"), 0, pageGenRowPadX()), 1);
-    hl->addWidget(makeHeadCell(tr("热键"), 160, 0));
-    hl->addWidget(makeHeadCell(tr("启用"), 52, 0));
-    hl->addSpacing(8);
-    tl->addWidget(head);
-
-    // 单一滚动区：表头固定，分组头与行一起滚（窄窗 900×660 用同一支）。
-    auto *rowsArea = new KeyRowsArea(table);
-    rowsArea->setObjectName(QStringLiteral("keyRowsArea"));
-    auto *rowsBox = new QWidget;
-    rowsBox->setObjectName(QStringLiteral("keyRowsBox"));
-    auto *rl0 = new QVBoxLayout(rowsBox);
-    rl0->setContentsMargins(0, 0, 0, 6);
-    rl0->setSpacing(0);
 
     // 默认键位 = MainWindow 出厂硬编码值（PortableText；幻灯片出厂无单键）。
     // 四个分组按文件、浏览、显示与缩放、编辑与其他排列（规格 §焦点与键盘状态）。
@@ -224,131 +188,80 @@ void SettingsDialog::buildKeyboardPage(QWidget *page)
         { "edit", QT_TR_NOOP("编辑与其他") },
     };
 
-    QString currentGroup;
-    int groupCount = 0;
-    int groupHeadTotal = 0;   // 交给行区：分组头也占纵向空间
-    constexpr int kKeyRowH = 36;
-    constexpr int kKeyGroupHeadH = 22;
+    // #110：原型是「分组标题 + 卡片 + 行（名称 / 冲突标 / 键帽 / 开关）」，
+    // 不再用带表头的老表格；每行仍是 settingRow，行高与控件列由 applyPageRhythm 统一。
+    for (const auto &g : groups) {
+        QWidget *sec = beginSection(page, tr(g.title));
+        for (int i = 0; i < int(sizeof(defs) / sizeof(defs[0])); ++i) {
+            const KeyDef &def = defs[i];
+            if (qstrcmp(def.group, g.id) != 0)
+                continue;
 
-    for (int i = 0; i < int(sizeof(defs) / sizeof(defs[0])); ++i) {
-        const KeyDef &def = defs[i];
-        const QString groupId = QString::fromLatin1(def.group);
-        if (groupId != currentGroup) {
-            currentGroup = groupId;
-            auto *gh = new QWidget(table);
-            gh->setObjectName(QStringLiteral("keyGroupHead"));
-            gh->setAttribute(Qt::WA_StyledBackground, true);
-            gh->setFixedHeight(kKeyGroupHeadH);
-            auto *gl = new QHBoxLayout(gh);
-            gl->setContentsMargins(pageGenRowPadX(), 0, 8, 0);
-            auto *gt = new QLabel(gh);
-            gt->setObjectName(QStringLiteral("keyGroupTitle"));
-            for (const auto &g : groups) {
-                if (groupId == QLatin1String(g.id)) {
-                    gt->setText(tr(g.title));
-                    break;
-                }
+            SettingsDialog::SettingRowParts parts = addSettingRow(sec, tr(def.label), QString());
+            // 冲突标记：固定 34px 槽位常驻，红字出现/消失时键帽不会横向跳动。
+            auto *tagHost = new QWidget(parts.row);
+            tagHost->setFixedWidth(34);
+            auto *tagLay = new QHBoxLayout(tagHost);
+            tagLay->setContentsMargins(0, 0, 0, 0);
+            tagLay->setSpacing(0);
+            auto *stateLab = new QLabel(tagHost);
+            stateLab->setObjectName(QStringLiteral("keyRowState"));
+            stateLab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            stateLab->hide();
+            tagLay->addWidget(stateLab);
+            parts.controls->addWidget(tagHost, 0, Qt::AlignVCenter);
+
+            // 键帽：原型 .ap-kbd-cap（26 高、最小 96 宽、等宽字体、文字居中）。
+            auto *edit = new QKeySequenceEdit(parts.row);
+            edit->setObjectName(QStringLiteral("keyCap"));
+            edit->setFixedHeight(26);
+            edit->setMinimumWidth(96);
+            edit->setMaximumWidth(112);
+            new KeySeqPlaceholderFixer(edit);
+            new KeySeqEscClearFilter(edit);
+            new KeySeqStateFilter(edit, [this]() { refreshKeyEditingState(); });
+            if (auto *le = edit->findChild<QLineEdit *>()) {
+                le->setAlignment(Qt::AlignCenter);
+                QFont mono(QStringLiteral("Consolas"));
+                mono.setPixelSize(12);
+                mono.setWeight(QFont::Medium);
+                le->setFont(mono);
             }
-            gl->addWidget(gt);
-            gl->addStretch(1);
-            rl0->addWidget(gh);
-            groupHeadTotal += kKeyGroupHeadH;
-            ++groupCount;
-        } else {
-            auto *line = new QFrame(table);
-            line->setObjectName(QStringLiteral("keyRowLine"));
-            line->setFixedHeight(1);
-            rl0->addWidget(line);
+            parts.controls->addWidget(edit, 0, Qt::AlignVCenter);
+
+            auto *chk = new PillToggle(parts.row);
+            chk->setObjectName(QStringLiteral("keyEnable"));
+            chk->setAccessibleName(tr("%1 启用").arg(tr(def.label)));
+            parts.controls->addWidget(chk, 0, Qt::AlignVCenter);
+
+            // 任一字段改动即重算冲突：红条、行内标记与保存按钮一起变。
+            connect(chk, &QCheckBox::toggled, this, [this]() { refreshKeyConflictBanner(); });
+            connect(edit, &QKeySequenceEdit::keySequenceChanged, this,
+                    [this]() { refreshKeyConflictBanner(); });
+
+            KeyRow kr;
+            kr.cb = chk;
+            kr.edit = edit;
+            kr.actionLab = parts.label;
+            kr.row = parts.row;
+            kr.action = QString::fromUtf8(def.action);
+            // 旧槽位名 → 命令 ID（CommandCatalog 的 legacy 列）。键盘页从此按命令
+            // 读写键位；找不到映射时留空，读写退回旧键行为。
+            if (const CommandCatalog::Entry *ce =
+                    CommandCatalog::findLegacy(kr.action)) {
+                kr.cmd = QString::fromLatin1(ce->id);
+            }
+            kr.defHotkey = QString::fromUtf8(def.hotkey);
+            kr.label = tr(def.label);
+            kr.stateLab = stateLab;
+            m_keyRows.append(kr);
+
+            // 批次13：行建好即按当前配置判定「启用」可用性（出厂空键的动作在没有任何
+            // 热键时灰显，避免出现勾了却永远按不动的假开关）。
+            refreshKeyRowAvail(m_keyRows.size() - 1);
         }
-
-        auto *row = new QWidget(table);
-        row->setObjectName(QStringLiteral("keyRow"));
-        row->setFixedHeight(kKeyRowH - 1);
-        row->setAttribute(Qt::WA_StyledBackground, true);
-        row->setAttribute(Qt::WA_Hover, true);
-        auto *rl = new QHBoxLayout(row);
-        rl->setContentsMargins(0, 0, 0, 0);
-        rl->setSpacing(0);
-
-        auto *actionLab = new QLabel(tr(def.label), row);
-        actionLab->setObjectName(QStringLiteral("keyAction"));
-        actionLab->setContentsMargins(pageGenRowPadX(), 0, 8, 0);
-        rl->addWidget(actionLab, 1);
-
-        // 热键列：键帽固定 88 宽、左对齐；右侧留出行内状态文字
-        // （「正在录入」/「冲突」），不挤压键帽本身。
-        auto *editHost = new QWidget(row);
-        editHost->setFixedWidth(160);
-        auto *el = new QHBoxLayout(editHost);
-        el->setContentsMargins(0, 0, 0, 0);
-        el->setSpacing(6);
-        auto *edit = new QKeySequenceEdit(editHost);
-        edit->setFixedSize(88, 26);
-        new KeySeqPlaceholderFixer(edit);
-        new KeySeqEscClearFilter(edit);
-        new KeySeqStateFilter(edit, [this]() { refreshKeyEditingState(); });
-        el->addWidget(edit, 0, Qt::AlignVCenter);
-        auto *stateLab = new QLabel(editHost);
-        stateLab->setObjectName(QStringLiteral("keyRowState"));
-        stateLab->hide();
-        el->addWidget(stateLab, 0, Qt::AlignVCenter);
-        el->addStretch(1);
-        rl->addWidget(editHost);
-
-        auto *chkHost = new QWidget(row);
-        chkHost->setFixedWidth(52);
-        auto *cl2 = new QHBoxLayout(chkHost);
-        cl2->setContentsMargins(0, 0, 0, 0);
-        // 启用列统一用 checkbox（表格内逐项启用），不再是 mini switch。
-        auto *chk = new V2CheckBox(chkHost);
-        chk->setObjectName(QStringLiteral("keyEnable"));
-        chk->setAccessibleName(tr("%1 启用").arg(tr(def.label)));
-        cl2->addWidget(chk, 0, Qt::AlignCenter);
-        rl->addWidget(chkHost);
-        rl->addSpacing(8);
-
-        // 任一字段改动即重算冲突：红条、行内标记与保存按钮一起变。
-        connect(chk, &QCheckBox::toggled, this, [this]() { refreshKeyConflictBanner(); });
-        connect(edit, &QKeySequenceEdit::keySequenceChanged, this,
-                [this]() { refreshKeyConflictBanner(); });
-
-        KeyRow kr;
-        kr.cb = chk;
-        kr.edit = edit;
-        kr.actionLab = actionLab;
-        kr.row = row;
-        kr.action = QString::fromUtf8(def.action);
-        // 旧槽位名 → 命令 ID（CommandCatalog 的 legacy 列）。键盘页从此按命令
-        // 读写键位；找不到映射时留空，读写退回旧键行为。
-        if (const CommandCatalog::Entry *ce =
-                CommandCatalog::findLegacy(kr.action)) {
-            kr.cmd = QString::fromLatin1(ce->id);
-        }
-        kr.defHotkey = QString::fromUtf8(def.hotkey);
-        kr.label = tr(def.label);
-        kr.stateLab = stateLab;
-        m_keyRows.append(kr);
-        // 批次13：行建好即按当前配置判定「启用」可用性（出厂空键的动作在没有任何
-        // 热键时灰显，避免出现勾了却永远按不动的假开关）。
-        refreshKeyRowAvail(m_keyRows.size() - 1);
-        rl0->addWidget(row);
     }
 
-    // 视口高于表格内容时，把多余空间留在最后一行下方。
-    rl0->addStretch(1);
-    rowsArea->setWidget(rowsBox);
-    // 单一表格滚动区（规格 §审图索引）：表格吃满页面剩余高度，表头在滚动区
-    // 之外固定，分组头与 13 行一起滚；900×660 与 1068×822 用同一支布局，
-    // 只由可用高度决定露出多少行。不再做整行吸附——设计图 08 本身就允许
-    // 末行被视口边缘自然截断。
-    tl->addWidget(rowsArea, 1);
-    table->ensurePolished();
-    table->setMaximumHeight(head->height() + rowsBox->sizeHint().height()
-                            + 2 * table->frameWidth());
-    pageLay->addWidget(table, 1);
     pageLay->addStretch();
-
     applyPageRhythm(page);
 }
-
-

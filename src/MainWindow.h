@@ -528,6 +528,8 @@ private:
     void composePendingSpread(const QImage &second); // 第二页后台就绪后补拼跨页
     void updateCanvasLogo();
     void updateInfoOverlay();
+    // #115：同步胶片栏 / 总览卡片的 HDR / 实况 / PSD 角标（宿主按目录文件下标喂入）。
+    void syncFileBadges();
     // 播放控制栏：当前图是否 eligible（多帧可播、非双页、设置开关开）；同步栏上状态。
     bool playBarEligible() const;
     void syncPlayBarState();
@@ -833,6 +835,12 @@ private:
     QPropertyAnimation *m_browserMoveAnim = nullptr;
     bool m_topLocked = false;
     bool m_dockLocked = false;
+    // #115：HDR 弹层「自动识别 HDR 元数据」开关（会话内状态，HdrPanel signal 同步）。
+    bool m_hdrAutoMetadata = true;
+    // 角标缓存（目录文件列表 + 实况状态未变时不重复重算）。
+    QStringList m_badgeFilesCache;
+    QString m_badgeLiveKey;
+    bool m_badgeCacheValid = false;
     struct PictureBorderlessState {
         QRect normalGeometry;
         QPointF imageCenter;

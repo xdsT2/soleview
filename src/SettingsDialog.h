@@ -192,6 +192,10 @@ public:
     void probeAppMenuWindow(const QString &out, int w = 0, int h = 0,
                             const QString &scrollTo = QString(),
                             const QString &steps = QString());
+    // #110 原型对照取证（--smoke settingsshots:<dir>|<W>x<H>）：13 页 × 深色/浅色
+    // 各抓一张「整个设置窗」PNG（QWidget::grab，不经屏幕，绕开截图只能拍到主窗口
+    // 的老问题）。文件名 <序号>-<页 id>-<dark|light>.png；跑完自动退出。
+    void probeAllPageShots(const QString &outDir, int w = 0, int h = 0);
     // 设置导出 / 导入验收探针（--smoke setio:<steps>，非交互路径）：
     // steps 用 '+' 分隔，支持 page（切到杂项页）/ export|<path> / import|<path> /
     // grab|<out>（整窗渲染落盘）。导出/导入走与按钮槽同一条核心链路，
@@ -347,7 +351,8 @@ private:
     // —— 统一设置行工厂（全部走布局，不绝对定位）——
     // beginSection：分组标题 + 卡片壳；标题与行文案共享同一条左边线。
     // topGap < 0 时用全局默认 kGroupTop；一般页样板传 24 拉开分组层次。
-    QWidget *beginSection(QWidget *page, const QString &title, int topGap = -1);
+    QWidget *beginSection(QWidget *page, const QString &title, int topGap = -1,
+                          QWidget *headerRight = nullptr);
     // 带图标与状态摘要的分组头（查看器右键菜单页用）：图标 + 名称 + 已开启/总数。
     // 折叠交互已停用（用户实测反馈点标题会误收），卡片始终展开；iconName 为空则不显示图标。
     // 返回的分组壳与 beginSection 同构，groupCard() 仍能找到卡片。
@@ -398,6 +403,11 @@ private:
                            const char *key, const QString &def,
                            const QList<QPair<QString, QString>> &options,
                            int minWidth = 0);
+    // #110：互斥值行改成 Apple 分段控制器（原型 .ap-seg）。数据孪生是一条隐藏的
+    // PopupComboBox，绑定表 / 回填 / 恢复默认 / 即时下发全部沿用原链路，返回它。
+    QComboBox *addSegRow(QWidget *section, const QString &label, const QString &desc,
+                         const char *key, const QString &def,
+                         const QList<QPair<QString, QString>> &options);
     QLabel *addHint(QWidget *section, const QString &text);
     // 胶囊拨动开关行：左侧标题 + 说明，右侧开关（右对齐）；返回三件套便于
     // 禁用态联动（跟随系统开启时「浅色模式」整块灰显）。
@@ -585,6 +595,9 @@ private:
 
     QList<QWidget *> m_pages;              // 各页内容 widget（QScrollArea 的 widget）
     QList<QAbstractButton *> m_tabs;       // 左侧 navItem
+    // #110 侧栏 5 组（基础 / 外观 / 图像与性能 / 交互 / 系统与关于）：组间用一枚
+    // 可隐藏的留白控件区隔。key = 该组的首个页下标，过滤搜索时整组隐藏连同留白一起隐藏。
+    QHash<int, QWidget *> m_navGroupGaps;
     QStringList m_pageTitles;
     QStringList m_pageDescs;
     // 延后构建状态：与 m_pages 同下标。只建了壳、未建内容的页为 false。
@@ -593,9 +606,9 @@ private:
     bool m_allPagesBuilt = false;
     QStackedWidget *m_stack = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
-    // 「通用」样板外壳：只有 index 0 把内容列限到 748 并居中、隐藏页头分隔线、
-    // 页标题与卡片左缘对齐；切到其他页时逐项还原，保证其余十页零变化。
-    QWidget *m_contentColumn = nullptr;
+    // #110：每页一个内容列（与 m_pages 同下标），在铺满正文的滚动区里居中限宽。
+    QList<QWidget *> m_pageColumns;
+    QRect currentColumnRect() const;      // 当前页内容列在正文外壳坐标系里的矩形
     QVBoxLayout *m_contentLay = nullptr;
     // —— 正文外侧留白滚轮（派单 2026-11-22）——
     // 内容列居中限宽（kGenContentMaxW），页内滚动区只覆盖列宽；窗口拉宽后
@@ -604,13 +617,8 @@ private:
     QWidget *m_contentPane = nullptr;
     bool m_wheelForwarding = false;     // 转发重入保护：到边界的事件会再冒泡回来
     QScrollArea *wheelTarget(const QPoint &contentPos) const;
-    QFrame *m_headLine = nullptr;
-    QSpacerItem *m_headGapTop = nullptr;     // 页头说明与分隔线之间（一般页收窄）
-    QSpacerItem *m_headGapBottom = nullptr;  // 分隔线与内容之间
-    QSpacerItem *m_footerGap = nullptr;      // 底栏提示与卡片左缘对齐的弹性间隔
     // v2 紧凑档需要按窗口宽度改这些外壳尺寸
     QWidget *m_navRail = nullptr;
-    QWidget *m_titleBar = nullptr;
     QWidget *m_footer = nullptr;
     bool m_compact = false;
     // 拖动改尺寸的状态机（2026-12-14）：m_liveResize 由 WM_ENTERSIZEMOVE /
@@ -621,11 +629,12 @@ private:
     // 输入来源追踪：只有键盘导航才让控件显示焦点环（v2 焦点规则）。
     friend class InputModeWatcher;
     InputModeWatcher *m_inputMode = nullptr;
+    // 页头（原型 .ap-topbar）：标题 + 状态胶囊（ModeChip，类型只在 .cpp 匿名命名空间里）。
     QLabel *m_pageTitle = nullptr;
-    QLabel *m_pageDesc = nullptr;
-    // 页头右侧动作位：目前只有「查看器右键菜单」页用（恢复默认菜单），
-    // 其它页为空且隐藏，不改变既有页头排版。
+    QWidget *m_modeChip = nullptr;
+    // 页头右侧动作位：「恢复本页默认」与右键菜单页专属的「恢复默认菜单」按页切换。
     QWidget *m_pageActionHost = nullptr;
+    QPushButton *m_btnResetAppMenu = nullptr;  // 右键菜单页「恢复默认菜单」
     QWidget *m_appMenuPage = nullptr;        // 大纲视图所在页（selectPage 用来切动作位）
     int m_appMenuPageIndex = -1;             // 该页在 m_pages 的下标（列宽按页放宽用）
     // Windows 集成页「支持的格式」折叠体与展开按钮（默认收起）。
@@ -636,14 +645,12 @@ private:
     QLabel *m_extStatus = nullptr;        // 未安装 / 安装中 42% / 已安装 0.5.6 / 安装失败
     QProgressBar *m_extProgress = nullptr; // 仅安装中显示
     QPushButton *m_extAction = nullptr;    // 安装 / 取消 / 卸载 / 重试
-    QLabel *m_extWhereHint = nullptr;      // 安装位置与清理范围的说明
     QString m_extLastStatusText;           // 供外部深连高亮对照
     // —— 扩展页 · 实况照片扩展卡片（B1 / Issue #12）——
     QWidget *m_liveExtRow = nullptr;
     QLabel *m_liveExtStatus = nullptr;
     QProgressBar *m_liveExtProgress = nullptr;
     QPushButton *m_liveExtAction = nullptr;
-    QLabel *m_liveExtWhereHint = nullptr;
     QString m_liveExtLastStatusText;
     int m_extPageIndex = -1;               // 扩展页下标（2026-11-22 起「关于」排在它后面）
     int m_aboutPageIndex = -1;             // 关于页下标（验收探针定位用）
@@ -695,6 +702,7 @@ private:
     QWidget *m_dockPreview = nullptr;
     QStringList m_dockKeys;
     std::function<void()> m_rebuildDockPalette;   // #69：布局变化后重建「可用按钮」区
+    std::function<void()> m_refreshDockSelBar;    // #110：预览条选中栏（名称 + 移出底栏）
     void applyDockLayout(const QStringList &keys, bool persist);
     void resetDockLayout();
 

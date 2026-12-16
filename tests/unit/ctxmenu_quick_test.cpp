@@ -186,6 +186,19 @@ int main(int argc, char **argv)
         cfg.settings().sync();
         check(cfg.appMenuQuickActions() == list({"view_fit", "print"}),
               "QStringList 形态的历史值也接得住");
+
+        // #110: 6 slots must persist, and shrinking must release slot six
+        // permanently instead of resurrecting it when the limit grows again.
+        const QStringList six = list({"open_image", "copy_clipboard", "rename_file",
+                                      "delete_file", "settings", "print"});
+        check(cfg.setAppMenuQuickMax(6), "6 格上限可写入");
+        check(cfg.setAppMenuQuickActions(six), "6 项快捷区可写入");
+        check(cfg.appMenuQuickActions() == six, "完整读取 6 项快捷区");
+        check(cfg.setAppMenuQuickMax(5), "恢复 5 格");
+        check(cfg.appMenuQuickActions() == six.mid(0, 5), "第 6 项回到正文");
+        check(cfg.setAppMenuQuickMax(6), "再次扩充 6 格");
+        check(cfg.appMenuQuickActions() == six.mid(0, 5), "第 6 项不会自动复活");
+        check(cfg.setAppMenuQuickMax(5), "恢复测试默认上限");
     }
 
     // ------------------------------------------------------------------
@@ -246,6 +259,11 @@ int main(int argc, char **argv)
         cfg.resetAppMenuVisibility();
         // 「图像旋转」Parent 出厂关闭（正文不出现二级菜单），但用户把「左转」
         // 显式放进快捷区时应当照常出现。
+        // 回归：新版右键菜单「缩放工具」父入口必须默认可见，否则整个放大/缩小子菜单消失。
+        check(cfg.appMenuVisible(QStringLiteral("parent_zoom")), "缩放工具父入口默认可见");
+        check(cfg.appMenuVisible(QStringLiteral("zoom_in")), "放大命令随缩放工具默认可见");
+        check(cfg.appMenuVisible(QStringLiteral("zoom_out")), "缩小命令随缩放工具默认可见");
+
         check(!cfg.appMenuVisible(QStringLiteral("rot_left")),
               "旋转命令在正文默认不可见（父入口关闭）");
         check(cfg.appMenuQuickVisible(QStringLiteral("rot_left")),
@@ -276,6 +294,148 @@ int main(int argc, char **argv)
         cfg.settings().sync();
         check(cfg.appMenuQuickVisible(QStringLiteral("settings")), "设置恒可进快捷格");
         cfg.resetAppMenuVisibility();
+    }
+
+    // ------------------------------------------------------------------
+    // 8. #110 自由布局：顺序 + 跨卡片升降级 + 防呆/归一化
+    // ------------------------------------------------------------------
+    {
+        const AppMenu::Layout defLayout = AppMenu::parseLayout(QString(), QString());
+        const auto defMain = AppMenu::sortedChildren(QStringLiteral("main"), defLayout);
+        check(!defMain.isEmpty() && QLatin1String(defMain.first()->id) == QLatin1String("open_image"),
+              "出厂一级主菜单首项为打开");
+        const auto defGroups = AppMenu::sortedChildren(QStringLiteral("group_task"), defLayout);
+        check(defGroups.size() >= 3
+                  && QLatin1String(defGroups.at(0)->id) == QLatin1String("group_browse")
+                  && QLatin1String(defGroups.at(1)->id) == QLatin1String("group_image")
+                  && QLatin1String(defGroups.at(2)->id) == QLatin1String("group_file"),
+              "出厂分组卡片顺序：浏览与显示 / 图像处理 / 文件操作");
+
+        const AppMenu::Layout moved = AppMenu::parseLayout(
+            QStringLiteral("locate_file|select_image|open_image"),
+            QStringLiteral("rot_left=main|select_image=group_browse"));
+        const auto movedMain = AppMenu::sortedChildren(QStringLiteral("main"), moved);
+        check(movedMain.size() >= 2
+                  && QLatin1String(movedMain.at(0)->id) == QLatin1String("locate_file")
+                  && QLatin1String(movedMain.at(1)->id) == QLatin1String("open_image"),
+              "一级主菜单按布局顺序重排，已降级项不在一级");
+        check(AppMenu::isMainEntryNode(*AppMenu::find(QStringLiteral("rot_left")), moved),
+              "二级子命令可提升到一级主菜单");
+        check(AppMenu::isPromotedToMain(QStringLiteral("rot_left"), moved),
+              "提升项可识别为已升一级");
+        check(!AppMenu::isMainEntryNode(*AppMenu::find(QStringLiteral("select_image")), moved),
+              "一级单命令可降级到分组卡片");
+        check(AppMenu::rowContainerId(QStringLiteral("select_image"), moved)
+                  == QStringLiteral("group_browse"),
+              "降级项归入目标分组容器");
+        const auto browseKids = AppMenu::sortedChildren(QStringLiteral("group_browse"), moved);
+        bool selectInBrowse = false;
+        for (const AppMenu::Node *n : browseKids) {
+            if (QLatin1String(n->id) == QLatin1String("select_image")) {
+                selectInBrowse = true;
+            }
+        }
+        check(selectInBrowse, "降级项出现在目标分组子项中");
+        check(AppMenu::promotedFromLayout(moved).contains(QStringLiteral("rot_left")),
+              "提升项同步回 promoted_actions 兼容面");
+
+        const AppMenu::Layout subOrder = AppMenu::parseLayout(
+            QStringLiteral("nav_prev|nav_next"), QString());
+        const auto navKids = AppMenu::sortedChildren(QStringLiteral("parent_nav"), subOrder);
+        check(navKids.size() >= 2
+                  && QLatin1String(navKids.at(0)->id) == QLatin1String("nav_prev")
+                  && QLatin1String(navKids.at(1)->id) == QLatin1String("nav_next"),
+              "同卡片子项顺序按布局生效");
+
+        const AppMenu::Layout guarded = AppMenu::parseLayout(
+            QString(), QStringLiteral("settings=group_browse|group_browse=main|"
+                                      "parent_nav=main|nonsense=main|rot_left=leaf_nope"));
+        check(guarded.parents.isEmpty(), "非法父级覆盖全部被归一化过滤");
+        check(!AppMenu::canReparentNode(QStringLiteral("settings")),
+              "设置入口不可改父级（防呆锁死一级）");
+        check(!AppMenu::canReparentNode(QStringLiteral("group_browse"))
+                  && !AppMenu::canMoveToContainer(QStringLiteral("group_browse"), QStringLiteral("main")),
+              "分组结构卡片不可被升降级");
+        check(!AppMenu::canMoveToContainer(QStringLiteral("parent_nav"), QStringLiteral("main")),
+              "Parent 子菜单入口不可改父级");
+
+        const QString orderText = AppMenu::serializeLayoutOrder(moved);
+        const QString parentText = AppMenu::serializeLayoutParents(moved);
+        const AppMenu::Layout round = AppMenu::parseLayout(orderText, parentText);
+        check(round.parents == moved.parents, "layout_parent 序列化往返一致");
+        check(round.order == moved.order, "layout_order 序列化往返一致");
+        bool allNodesListed = true;
+        for (const AppMenu::Node &n : AppMenu::kNodes) {
+            if (!round.order.contains(QLatin1String(n.id))) {
+                allNodesListed = false;
+                break;
+            }
+        }
+        check(allNodesListed, "归一化顺序补齐全部节点（新版本新增项不丢）");
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Config appMenuLayout：持久化往返 / 旧配置默认回落 / settings 防呆
+    // ------------------------------------------------------------------
+    {
+        Config cfg(ini);
+        cfg.resetAppMenuVisibility();
+        const AppMenu::Layout def = cfg.appMenuLayout();
+        const auto defMain = AppMenu::sortedChildren(QStringLiteral("main"), def);
+        check(!defMain.isEmpty()
+                  && QLatin1String(defMain.first()->id) == QLatin1String("open_image"),
+              "旧配置无 layout 键：默认回落出厂结构（一级主菜单首项为打开）");
+        check(def.parents.isEmpty(), "旧配置无 layout 键：无父级覆盖");
+
+        // 全新 ini（从未写过 layout 键）同样无损回落出厂结构
+        QTemporaryDir tmpFresh;
+        Config fresh(tmpFresh.filePath(QStringLiteral("fresh.ini")));
+        const AppMenu::Layout freshLayout = fresh.appMenuLayout();
+        check(freshLayout.order.size() == AppMenu::parseLayout(QString(), QString()).order.size(),
+              "全新配置回落完整出厂顺序");
+        check(fresh.appMenuLayoutParent().isEmpty(), "全新配置 layout_parent 回落空串");
+
+        const AppMenu::Layout wanted = AppMenu::parseLayout(
+            QStringLiteral("locate_file|select_image|open_image"),
+            QStringLiteral("rot_left=main|select_image=group_browse"));
+        check(cfg.setAppMenuLayout(wanted), "appMenuLayout 写盘成功");
+        Config reread(ini);
+        const AppMenu::Layout persisted = reread.appMenuLayout();
+        check(persisted.parents == wanted.parents, "appMenuLayout 父级覆盖持久化往返一致");
+        check(persisted.order == wanted.order, "appMenuLayout 顺序持久化往返一致");
+        const auto rereadMain = AppMenu::sortedChildren(QStringLiteral("main"), persisted);
+        check(rereadMain.size() >= 2
+                  && QLatin1String(rereadMain.at(0)->id) == QLatin1String("locate_file")
+                  && QLatin1String(rereadMain.at(1)->id) == QLatin1String("open_image"),
+              "重启读回后一级主菜单顺序生效（降级项不在一级）");
+        check(AppMenu::rowContainerId(QStringLiteral("select_image"), persisted)
+                  == QStringLiteral("group_browse"),
+              "重启读回后降级项仍在目标分组");
+        check(AppMenu::isPromotedToMain(QStringLiteral("rot_left"), persisted),
+              "持久化后升一级项仍在一级主菜单");
+        check(cfg.appMenuVisible(QStringLiteral("rot_left"), persisted),
+              "升一级项按实际父级判定可见，不被原本关闭的父入口误拦");
+        check(!cfg.appMenuVisible(QStringLiteral("rot_left")),
+              "非自由布局调用保持出厂父级判定（图像旋转默认关闭）");
+        check(cfg.appMenuVisible(QStringLiteral("locate_file"), persisted),
+              "自由布局下普通一级项仍可见");
+        check(reread.appMenuLayoutOrder().contains(QStringLiteral("locate_file")),
+              "appMenuLayoutOrder 返回归一化序列化文本");
+        check(reread.appMenuLayoutParent().contains(QStringLiteral("rot_left=main")),
+              "appMenuLayoutParent 返回归一化序列化文本");
+
+        // 防呆：settings 无论配置怎么改都强制可见
+        reread.settings().setValue(QStringLiteral("config/appmenu/settings"), false);
+        reread.settings().setValue(QStringLiteral("config/appmenu/group_app"), false);
+        reread.settings().sync();
+        check(reread.appMenuVisible(QStringLiteral("settings")),
+              "自由布局 / 任意配置下 settings 仍强制可见");
+        cfg.resetAppMenuVisibility();
+        const AppMenu::Layout reset = cfg.appMenuLayout();
+        check(reset.parents.isEmpty(), "恢复默认菜单同时清掉 layout_parent 覆盖");
+        check(QLatin1String(AppMenu::sortedChildren(QStringLiteral("main"), reset).first()->id)
+                  == QLatin1String("open_image"),
+              "恢复默认菜单回到出厂一级顺序");
     }
 
     if (g_failures != 0) {

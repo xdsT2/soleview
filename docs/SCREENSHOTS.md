@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md)
 
-> 本页图集基于 **SoleView 0.6.1** 界面（2026-11-26 重拍，tag `v0.6.1`）。
+> 本页图集基于 **SoleView 0.9.3** 界面（2026-12-17 重拍，tag `v0.9.3`），展示 Apple HIG 重构后的设置中心、主窗口顶底栏与 HUD / 菜单。
 
 以下截图全部由 **SoleView 自身渲染**（`--screenshot` 走 Qt 内部绘制，不是系统抓屏），
 所以不受显示器 DPI 缩放影响，和你在屏幕上看到的一致。
@@ -108,11 +108,11 @@ Originals are kept by default.
 
 ## 9. 设置 · Settings
 
-左侧十个分类，右侧就地生效的选项：通用、浏览、外观与显示、图像处理、键盘、鼠标与滚轮、查看器右键菜单、Windows 集成、扩展、关于。
+左侧十三个分类，右侧就地生效的选项：通用、浏览、主题与材质、底栏与工具栏、画面信息、渲染与画质、缓存与载入、键盘、鼠标与滚轮、查看器右键菜单、Windows 集成、扩展、关于。
 
-Ten categories on the left, options on the right: general, browsing, appearance & display, image
-processing, keyboard, mouse & wheel, viewer right-click menu, Windows integration, extensions,
-and About.
+Thirteen categories on the left, options on the right: general, browsing, theme & materials, dock &
+toolbar, image info, rendering & quality, cache & loading, keyboard, mouse & wheel, viewer
+right-click menu, Windows integration, extensions, and About.
 
 ![设置](screenshots/09-settings.webp)
 
@@ -143,10 +143,8 @@ Nothing open? Drop a file in, pick one, or open a whole folder.
 
 ## 关于示例照片 · About the sample photos
 
-截图里的照片来自 [Unsplash](https://unsplash.com/license)（Unsplash License，可免费使用、无需署名），
-照片 ID 与授权记录见 [ATTRIBUTION.md](ATTRIBUTION.md) 第 6 节。
-它们**只出现在截图里**，不随程序分发，也不在仓库的其它位置出现。
+截图里的照片取自本地测试素材库 `Z049-新西兰风光`（4K 风景原图），**只用于界面演示截图**，
+不随程序分发，也不在仓库的其它位置出现。
 
-The photos come from [Unsplash](https://unsplash.com/license) under the Unsplash License;
-photo IDs and the attribution record are in section 6 of [ATTRIBUTION.md](ATTRIBUTION.md).
-They appear **only inside these screenshots** and are not shipped with the program.
+The photos come from the local test asset set `Z049-新西兰风光` (4K landscape originals) and are
+used **only inside these screenshots**; they are not shipped with the program.

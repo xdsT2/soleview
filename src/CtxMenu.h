@@ -1,6 +1,7 @@
 #pragma once
 
 #include "StyledMenu.h"
+#include "UiStyle.h"
 
 #include <QRect>
 #include <QVector>
@@ -50,6 +51,10 @@ public:
 
     explicit CtxMenu(QWidget *parent = nullptr,
                      Presentation presentation = Presentation::ContextMenu);
+
+    // #115 定稿原型：顶层右键菜单 245px 宽基线（外部仍可传旧 256，内部收口对齐）。
+    static constexpr int kContextMenuWidth = UiStyle::apple::main::ContextMenuWidth;
+    void setMinWidth(int w);
 
     // —— 顶部快捷区（解冻增量 2026-11-14；#70 2026-12-04 放大格；
     //    2026-12-06 收成 5 格：打开/复制/重命名/删除/置顶）——

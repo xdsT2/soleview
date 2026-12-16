@@ -61,6 +61,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
+#include <QPointer>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -462,6 +463,84 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("zoomin"))     onZoomIn();
     else if (c == QLatin1String("zoomout"))    onZoomOut();
+    // zoomassert[:out] —— 自动化冒烟断言：右键菜单「缩放工具」入口及子项默认可见，
+    // 通过菜单里的真实 QAction 触发放大/缩小，等待动画后断言画布 zoom 增大/减小。
+    else if (c.startsWith(QLatin1String("zoomassert"))) {
+        const QString out = c.startsWith(QLatin1String("zoomassert:"))
+                                ? c.mid(11).trimmed() : QStringLiteral("Temp/zoom-assert.txt");
+        QStringList lines;
+        bool pass = true;
+        auto expect = [&](bool ok, const char *what) {
+            lines << QStringLiteral("%1: %2").arg(ok ? QStringLiteral("OK") : QStringLiteral("FAIL"),
+                                                 QLatin1String(what));
+            if (!ok) {
+                pass = false;
+            }
+        };
+        if (m_canvas && m_currentImage.isNull() == false) {
+            QMenu *menu = buildContextMenu();
+            QMenu *zoomMenu = nullptr;
+            QAction *ctxZoomIn = nullptr;
+            QAction *ctxZoomOut = nullptr;
+            bool zoomEntryVisible = false;
+            std::function<void(QMenu *)> walk = [&](QMenu *m) {
+                for (QAction *a : m->actions()) {
+                    const QString id = a->property(CtxMenu::kIdProp).toString();
+                    if (id == QLatin1String("parent_zoom")) {
+                        zoomEntryVisible = a->isVisible() && !a->isSeparator();
+                        zoomMenu = a->menu();
+                    } else if (id == QLatin1String("zoom_in")) {
+                        ctxZoomIn = a;
+                    } else if (id == QLatin1String("zoom_out")) {
+                        ctxZoomOut = a;
+                    }
+                    if (a->menu()) {
+                        walk(a->menu());
+                    }
+                }
+            };
+            walk(menu);
+            expect(zoomEntryVisible, "context menu parent_zoom visible");
+            expect(zoomMenu != nullptr && zoomMenu->actions().size() >= 6,
+                   "Zoom Tools submenu exists with >=6 actions");
+            expect(ctxZoomIn != nullptr && ctxZoomIn->isVisible(), "context menu zoom_in visible");
+            expect(ctxZoomOut != nullptr && ctxZoomOut->isVisible(), "context menu zoom_out visible");
+
+            auto pump = [](int ms) {
+                QElapsedTimer t;
+                t.start();
+                while (t.elapsed() < ms) {
+                    QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                    QThread::msleep(5);
+                }
+            };
+            const qreal z0 = m_canvas->zoom();
+            if (ctxZoomIn) {
+                ctxZoomIn->trigger();
+            }
+            pump(500);
+            const qreal z1 = m_canvas->zoom();
+            if (ctxZoomOut) {
+                ctxZoomOut->trigger();
+            }
+            pump(500);
+            const qreal z2 = m_canvas->zoom();
+            expect(z1 > z0 * 1.001, "zoom_in action increases canvas zoom");
+            expect(z2 < z1 * 0.999, "zoom_out action decreases canvas zoom");
+            lines << QStringLiteral("zoom0=%1 zoom1=%2 zoom2=%3")
+                         .arg(QString::number(z0, 'f', 6),
+                              QString::number(z1, 'f', 6),
+                              QString::number(z2, 'f', 6));
+            delete menu;
+        } else {
+            expect(false, "canvas/image ready for zoom assert");
+        }
+        lines << (pass ? QStringLiteral("RESULT: PASS") : QStringLiteral("RESULT: FAIL"));
+        QFile f(out);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            f.write(lines.join(QLatin1Char('\n')).toUtf8() + '\n');
+        }
+    }
     else if (c == QLatin1String("rotateleft")) onRotateLeft();
     else if (c == QLatin1String("rotateright")) onRotateRight();
     // savelossless —— 走底栏「无损保存」按钮同一条写回链路（手动模式取证）。
@@ -1945,6 +2024,26 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
         dlg->probeAppMenuPageGrab(c.mid(12));
+    }
+    // #110 原型对照取证（settingsshots:<dir>|<W>x<H>）：13 页 × 深/浅各抓一张
+    // 整个设置窗 PNG（离屏 grab），跑完自动退出。
+    else if (c.startsWith(QLatin1String("settingsshots:"))) {
+        const QStringList parts = c.mid(14).split(QLatin1Char('|'));
+        const QString dir = parts.value(0);
+        int w = 0;
+        int h = 0;
+        if (parts.size() > 1) {
+            const int x = parts.at(1).indexOf(QLatin1Char('x'));
+            if (x > 0) {
+                w = parts.at(1).left(x).toInt();
+                h = parts.at(1).mid(x + 1).toInt();
+            }
+        }
+        auto *dlg = new SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        pushAppMenuRunState(dlg);
+        dlg->show();
+        dlg->probeAllPageShots(dir, w, h);
     }
     // appmenushot:<out>[:<W>x<H>] —— 大纲视图整窗截图（2026-11-16 开关层级
     // 修订验收）：切到「查看器右键菜单」页，可指定窗口尺寸后抓整个设置窗。
@@ -3472,6 +3571,58 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c == QLatin1String("fav")) {
         onToggleFavorite();
     }
+    else if (c == QLatin1String("ctxmenutime")) {
+        // #124 性能探针：连续 5 次重建 + polish + 布局 + 离屏渲染右键菜单，
+        // 输出各阶段平均/最小/最大毫秒数，用于对比优化前后右键卡顿。
+        QList<qreal> buildMs, layoutMs, paintMs, totalMs;
+        int w = 0, h = 0, count = 0;
+        for (int iter = 0; iter < 5; ++iter) {
+            QElapsedTimer et;
+            et.start();
+            QMenu *menu = buildContextMenu();
+            const qreal bms = et.nsecsElapsed() / 1000000.0;
+            et.restart();
+            menu->ensurePolished();
+            menu->adjustSize();
+            const QSize sz = menu->size();
+            w = sz.width();
+            h = sz.height();
+            if (iter == 0)
+                count = appMenuBodyActions(menu).size();
+            const qreal lms = et.nsecsElapsed() / 1000000.0;
+            et.restart();
+            QPixmap pm(sz);
+            pm.fill(Qt::transparent);
+            menu->render(&pm);
+            const qreal pms = et.nsecsElapsed() / 1000000.0;
+            delete menu;
+            buildMs << bms;
+            layoutMs << lms;
+            paintMs << pms;
+            totalMs << (bms + lms + pms);
+        }
+        auto stat = [](const QList<qreal> &v, qreal *mn, qreal *mx) {
+            qreal sum = 0, lo = 1e9, hi = 0;
+            for (qreal x : v) { sum += x; lo = qMin(lo, x); hi = qMax(hi, x); }
+            *mn = lo; *mx = hi;
+            return sum / qMax(1, int(v.size()));
+        };
+        qreal bmn, bmx, lmn, lmx, pmn, pmx, tmn, tmx;
+        const qreal bavg = stat(buildMs, &bmn, &bmx);
+        const qreal lavg = stat(layoutMs, &lmn, &lmx);
+        const qreal pavg = stat(paintMs, &pmn, &pmx);
+        const qreal tavg = stat(totalMs, &tmn, &tmx);
+        if (QFile f(QStringLiteral("Temp/ctxmenu-time.txt"));
+            f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream ts(&f);
+            ts.setEncoding(QStringConverter::Utf8);
+            ts << "iterations=5 size=" << w << 'x' << h << " actions=" << count << '\n'
+               << QStringLiteral("build avg=%1 min=%2 max=%3\n").arg(bavg, 0, 'f', 2).arg(bmn, 0, 'f', 2).arg(bmx, 0, 'f', 2)
+               << QStringLiteral("layout avg=%1 min=%2 max=%3\n").arg(lavg, 0, 'f', 2).arg(lmn, 0, 'f', 2).arg(lmx, 0, 'f', 2)
+               << QStringLiteral("paint avg=%1 min=%2 max=%3\n").arg(pavg, 0, 'f', 2).arg(pmn, 0, 'f', 2).arg(pmx, 0, 'f', 2)
+               << QStringLiteral("total avg=%1 min=%2 max=%3\n").arg(tavg, 0, 'f', 2).arg(tmn, 0, 'f', 2).arg(tmx, 0, 'f', 2);
+        }
+    }
     else if (c == QLatin1String("ctxmenu")) {
         QMenu *menu = buildContextMenu();
         // 顺带导出菜单结构：验收「窗口置顶」入口/勾选态用，把「菜单里到底有没有
@@ -3614,6 +3765,65 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 一致。必须配合 grab:<out.png> 抓真实合成屏幕：--screenshot-ui 的
     // QWidget::grab 不走 DWM 合成，看不出嵌套 popup 丢 per-pixel alpha 的
     // 整块黑。定位语言无关：找「其某个子菜单含 actSortName」的分组菜单。
+    // ctxsubgap[:out] —— 右键一级/二级菜单贴合回归断言：悬停展开「排序方式」
+    // 子菜单后，校验子菜单左缘与主菜单右缘间距为原型规定的 5px（此前 Qt 的
+    // actionRect 宽度大于自绘菜单实际宽度，子菜单被推到 36px 大缝）。
+    else if (c.startsWith(QLatin1String("ctxsubgap"))) {
+        const QString out = c.startsWith(QLatin1String("ctxsubgap:"))
+                                ? c.mid(10).trimmed()
+                                : QStringLiteral("Temp/ctxsubgap.txt");
+        QMenu *menu = buildContextMenu();
+        std::function<QAction *(QMenu *)> findSortParent = [&](QMenu *m) -> QAction * {
+            for (QAction *a : m->actions()) {
+                if (a->menu()) {
+                    if (a->menu()->actions().contains(actSortName))
+                        return a;
+                    if (QAction *r = findSortParent(a->menu()))
+                        return r;
+                }
+            }
+            return nullptr;
+        };
+        QAction *parentAct = findSortParent(menu);
+        menu->popup(mapToGlobal(QPoint(width() / 2 - 180, height() / 3)));
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+        if (parentAct && parentAct->menu()) {
+            const QRect ag = menu->actionGeometry(parentAct);
+            const QPoint rowCenter = ag.center();
+            QMouseEvent move(QEvent::MouseMove, QPointF(rowCenter),
+                             QPointF(menu->mapToGlobal(rowCenter)),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(menu, &move);
+            QPointer<QMenu> guard(menu);
+            QPointer<QMenu> subGuard(parentAct->menu());
+            QTimer::singleShot(700, this, [guard, subGuard, out]() {
+                if (!guard || !subGuard)
+                    return;
+                const int gap = subGuard->x() - (guard->x() + guard->width());
+                const bool visible = subGuard->isVisible();
+                const bool pass = visible && gap == 5;
+                if (QFile f(out); f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                    QTextStream ts(&f);
+                    ts.setEncoding(QStringConverter::Utf8);
+                    ts << "menu=" << guard->x() << ',' << guard->y() << ' '
+                       << guard->width() << 'x' << guard->height()
+                       << " menuRight=" << (guard->x() + guard->width()) << '\n'
+                       << "subVisible=" << (visible ? 1 : 0)
+                       << " sub=" << subGuard->x() << ',' << subGuard->y() << ' '
+                       << subGuard->width() << 'x' << subGuard->height()
+                       << " gap=" << gap << " expected=5\n"
+                       << "RESULT: " << (pass ? "PASS" : "FAIL") << '\n';
+                }
+                guard->deleteLater();
+            });
+        } else {
+            if (QFile f(out); f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                QTextStream ts(&f);
+                ts << "menu=missing parent=missing RESULT: FAIL\n";
+            }
+            menu->deleteLater();
+        }
+    }
     else if (c == QLatin1String("groupmenu")) {
         QMenu *menu = buildContextMenu();
         QMenu *browse = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
@@ -4384,6 +4594,26 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                    << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
                 ts << "click_close=" << (clickTopBarHdr() ? 1 : 0)
                    << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                // ⑤ 弹层外点击（图片区）：Qt 把外部点击送到 Popup 窗口时，必须收起
+                //    弹层并归还画布焦点，不能吞掉点击把查看器锁死。
+                ts << "click_reopen_for_outside=" << (clickTopBarHdr() ? 1 : 0)
+                   << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                if (m_canvas) {
+                    const QPoint localOut = m_hdrPanel->mapFromGlobal(
+                        m_canvas->mapToGlobal(m_canvas->rect().center()));
+                    QMouseEvent outsidePress(QEvent::MouseButtonPress, QPointF(localOut),
+                                             QPointF(m_hdrPanel->mapToGlobal(localOut)),
+                                             Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QApplication::sendEvent(m_hdrPanel, &outsidePress);
+                    ts << "outside_local=" << localOut.x() << "," << localOut.y()
+                       << " inside_panel_rect=" << (m_hdrPanel->rect().contains(localOut) ? 1 : 0)
+                       << "\n";
+                }
+                ts << "panel_visible_after_outside_click="
+                   << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                QWidget *focusOut = QApplication::focusWidget();
+                ts << "focus_is_canvas_after_outside_click="
+                   << (focusOut && focusOut == m_canvas ? 1 : 0) << "\n";
                 ts << "canvas_after=" << canvasState() << "\n";
             }
         }

@@ -87,6 +87,25 @@ inline MinimapLayout computeLayout(const QSizeF &imageSize,
     return out;
 }
 
+// 鸟瞰图在视口内的左上角：默认右下角内收 14px（8px 安全边 + 6px 内边距），
+// 底部避让 bottomInset，右侧额外避让 rightMargin（右侧 PSD 图层 HUD 打开时
+// 由宿主下发 PanelWidth + 间距，鸟瞰图自动左移不碰撞）。窄视口钳制不越左/上界。
+inline QPointF minimapTopLeft(const QRectF &viewport,
+                              const QSizeF &minimapSize,
+                              int bottomInset,
+                              int rightMargin = 0)
+{
+    const qreal baseRight = 14.0;
+    const qreal right = baseRight + qMax(0, rightMargin);
+    const qreal vpRight = viewport.x() + viewport.width();
+    const qreal vpBottom = viewport.y() + viewport.height();
+    const qreal x = qMax(viewport.left() + 8.0,
+                          vpRight - right - minimapSize.width());
+    const qreal y = qMax(viewport.top() + 8.0,
+                         vpBottom - bottomInset - minimapSize.height());
+    return QPointF(x, y);
+}
+
 inline QPointF thumbPointToScene(const QPointF &ptInThumb,
                                  const QSizeF &thumbSize,
                                  const QSizeF &imageSize)

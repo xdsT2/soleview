@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QGraphicsEffect>
 #include <QPointer>
 #include <QPushButton>
@@ -7,6 +8,13 @@
 #include <QWidget>
 
 #include <functional>
+
+#include "UiStyle.h"
+
+// #115 主界面 Apple HIG 共享令牌已统一上提到 UiStyle::apple::main（唯一真源）；
+// 这里保留 HudStyle 命名空间别名，HudShell/MetadataPanel/LayerPanel/HdrPanel/
+// StyledMenu/CtxMenu 的既有调用点无需复制色表。
+namespace HudStyle = UiStyle::apple::main;
 
 // 画布浮层共用外壳（派单 2026-11-14「Tab 信息与 PSD 图层浮层标准统一」）。
 // 以信息浮层（MetadataPanel）2026-11-13 定稿为唯一基准，三件套供两块浮层共用：
@@ -81,9 +89,10 @@ class HudToolButton : public QPushButton
 {
     Q_OBJECT
 public:
-    enum Glyph { Close, Copy };
+    enum Glyph { Close, Copy, Check };
 
     HudToolButton(Glyph glyph, const QString &tip, QWidget *parent = nullptr);
+    void setGlyph(Glyph glyph);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

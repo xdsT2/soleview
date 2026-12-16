@@ -44,6 +44,7 @@ public:
         bool danger = false;   // 危险操作（红字）
         bool isGroup = false;  // 此行为父级（→ 展开二级）
         bool separator = false; // 在行顶画 1px 分段线（一段的首行）
+        bool quick = false;     // 顶部快捷格，与正文行共用定位与焦点
         bool checked = false;  // 勾选（布尔）
         bool radioOn = false;  // 互斥单选点亮（iconCheck 点）
         bool radioOff = false; // 互斥单选熄灭（空圆圈）

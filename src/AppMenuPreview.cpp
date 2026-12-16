@@ -21,6 +21,7 @@
 
 namespace {
 constexpr int kRowH         = 30;
+constexpr int kQuickH       = 48;
 constexpr int kIconSize     = 16;
 constexpr int kIconPadX     = 8;
 constexpr int kIconTextGap  = 8;
@@ -45,10 +46,7 @@ QColor colHover()        { return QColor(UiStyle::menuHover()); }
 
 QColor menuSurface()
 {
-    if (UiStyle::blurMaterial()) {
-        return QColor(UiStyle::isLight() ? QColor(255, 255, 255, 209) : QColor(39, 41, 45, 209));
-    }
-    return QColor(UiStyle::surfaceMenu());
+    return UiStyle::apple::menuBgColor();
 }
 
 void drawCheck(QPainter &p, const QPointF &center, const QColor &c, bool radio)
@@ -100,7 +98,7 @@ void paintSurface(QPainter &p, const QRectF &surface)
     QPainterPath bg;
     bg.addRoundedRect(surface.adjusted(0.5, 0.5, -0.5, -0.5), kMenuRadius, kMenuRadius);
     p.fillPath(bg, menuSurface());
-    p.setPen(QPen(QColor(UiStyle::menuLine()), 1.0));
+    p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1.0));
     p.setBrush(Qt::NoBrush);
     p.drawPath(bg);
 }
@@ -114,12 +112,15 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
 {
     const QFontMetrics fmL(fLabel);
     const QFontMetrics fmS(fShort);
+    QFont quickFont = fShort;
+    quickFont.setPixelSize(10);
+    const QFontMetrics fmQuick(quickFont);
 
     bool shortcutCol = false;
     bool arrowCol = false;
     bool markCol = false;
     for (const RowT &r : rows) {
-        shortcutCol = shortcutCol || !r.shortcut.isEmpty();
+        shortcutCol = shortcutCol || (!r.quick && !r.shortcut.isEmpty());
         arrowCol = arrowCol || r.isGroup;
         markCol = markCol || r.checked || r.radioOn || r.radioOff;
     }
@@ -127,6 +128,23 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
     for (int i = 0; i < rows.size() && i < rowRects.size(); ++i) {
         const RowT &r = rows.at(i);
         const QRectF row = rowRects.at(i);
+        if (r.quick) {
+            const bool active = r.id == activeId || r.id == hoverId;
+            const QColor ink = !r.enabled ? colDisabled()
+                : active ? QColor(Qt::white)
+                : r.danger ? UiStyle::apple::dangerColor() : UiStyle::apple::textColor();
+            if (active) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(UiStyle::apple::accentColor());
+                p.drawRoundedRect(row.adjusted(1, 1, -1, -1), 7, 7);
+            }
+            MenuIcons::paint(p, r.icon, QRectF(row.center().x() - 8, row.top() + 6, 16, 16), ink);
+            p.setFont(quickFont);
+            p.setPen(ink);
+            p.drawText(row.adjusted(1, 22, -1, -3), Qt::AlignCenter,
+                       fmQuick.elidedText(r.label, Qt::ElideRight, qMax(0, int(row.width()) - 2)));
+            continue;
+        }
         if (r.separator) {
             // 分段线：左右内缩 7px，与 CtxMenu 的分隔线同规格
             p.setPen(QPen(QColor(UiStyle::menuLine()), 1.0));
@@ -162,7 +180,8 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
         }
         qreal shortcutRight = arrowRight > 0 ? arrowRight - kArrowW - 6 : row.right() - kIconPadX;
         qreal shortcutLeft = 0;
-        if (shortcutCol) {
+        const bool hasShortcut = shortcutCol && !r.shortcut.isEmpty();
+        if (hasShortcut) {
             const int sw = qMax(kMinShortcutW, fmS.horizontalAdvance(r.shortcut) + 10);
             shortcutLeft = shortcutRight - sw;
         }
@@ -176,8 +195,8 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
 
         p.setFont(fLabel);
         p.setPen(enabled ? colText() : colDisabled());
-        qreal labelRight = shortcutCol ? shortcutLeft - 6 : shortcutRight - 6;
-        if (markCol && !shortcutCol) {
+        qreal labelRight = hasShortcut ? shortcutLeft - 6 : shortcutRight - 6;
+        if (markCol) {
             labelRight -= kMarkW;
         }
         const int labelAvail = qMax(0, int(labelRight - x));
@@ -185,7 +204,7 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
         p.drawText(QRectF(x, row.top(), labelAvail, row.height()),
                    Qt::AlignVCenter | Qt::AlignLeft, label);
 
-        const QPointF markCenter(shortcutCol ? shortcutLeft - 8 : shortcutRight - 10,
+        const QPointF markCenter(hasShortcut ? shortcutLeft - 8 : shortcutRight - 10,
                                  row.center().y());
         if (r.checked) {
             drawCheck(p, markCenter, enabled ? colText() : colDisabled(), false);
@@ -275,8 +294,15 @@ AppMenuPreview::AppMenuPreview(QWidget *parent) : QFrame(parent)
 QSize AppMenuPreview::sizeHint() const
 {
     int h = kPad * 2;
+    bool quick = false;
     for (const Row &r : m_rows) {
-        h += r.separator ? kSepH : kRowH;
+        if (r.quick) {
+            if (!quick)
+                h += kQuickH;
+            quick = true;
+        } else {
+            h += r.separator ? kSepH : kRowH;
+        }
     }
     return QSize(kPreviewW, qMax(h, kRowH + kPad * 2));
 }
@@ -414,7 +440,17 @@ void AppMenuPreview::rebuildGeometry()
     m_geom.rowRects.clear();
     const int width = qMax(0, rect().width() - kPad * 2);
     qreal y = kPad;
-    for (const Row &r : std::as_const(m_rows)) {
+    int quickCount = 0;
+    while (quickCount < m_rows.size() && m_rows.at(quickCount).quick)
+        ++quickCount;
+    if (quickCount > 0) {
+        const qreal cellWidth = qreal(width) / quickCount;
+        for (int i = 0; i < quickCount; ++i)
+            m_geom.rowRects.append(QRectF(kPad + i * cellWidth, y, cellWidth, kQuickH));
+        y += kQuickH;
+    }
+    for (int i = quickCount; i < m_rows.size(); ++i) {
+        const Row &r = m_rows.at(i);
         const qreal h = r.separator ? kSepH : kRowH;
         m_geom.rowRects.append(QRectF(kPad, y, width, h));
         y += h;

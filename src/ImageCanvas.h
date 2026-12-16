@@ -195,6 +195,10 @@ public:
     void setMinimapEnabled(bool on);
     bool minimapEnabled() const { return m_minimapEnabled; }
     void setMinimapBottomInset(int px);
+    // #115：右侧避让边距（额外像素）。右侧 LayerPanel 打开时由 MainWindow 下发
+    // PanelWidth + 间距，鸟瞰图自动向左避开不碰撞；0 = 既有右下角位置不变。
+    void setMinimapRightMargin(int px);
+    int minimapRightMargin() const { return m_minimapRightMargin; }
     bool minimapVisible() const;
     QRect minimapRect() const;
     QRectF minimapHighlightRect() const;
@@ -474,6 +478,7 @@ private:
     Minimap *m_minimap = nullptr;
     bool m_minimapEnabled = true;
     int m_minimapBottomInset = 14;
+    int m_minimapRightMargin = 0;
     void updateMinimap();
     void placeMinimap();
 };

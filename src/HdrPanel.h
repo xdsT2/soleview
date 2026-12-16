@@ -2,21 +2,22 @@
 
 #include <QWidget>
 
-class QSlider;
+class QAbstractButton;
 class QPushButton;
+class QSlider;
 class QTimer;
 
-// 顶栏 HDR 浮层（需求池 H1-8 / Issue #4）：三档显示模式 + 曝光 EV。
+// 顶栏 HDR 浮层（需求池 H1-8 / Issue #4；#115 2026-12-16 Apple HIG 重绘）。
 //
-// 三档只决定「请求什么输出」，不是三种画面算法：本版没有原生 HDR 输出路径
-// （Qt6 Windows 后端只出 8bit SDR），所以三种模式最终都走 I3-2 的 SDR 预览，
-// 面板底部一行把「选了什么 / 实际生效什么 / 为什么」写清楚。
-//
-// 交互与视觉按 2026-11-29 通过的低保真稿落地：
-//   标题「显示模式」+ 三段式分段控件（自动检测｜开启｜关闭，中性高亮）；
-//   曝光区独立一行：标签 + 当前 EV（一位小数）+ 小重置图标；
-//   滑条保留 0 刻度，下方 -3 / 0 / +3 标尺；双击滑条或点重置图标归零。
-// 沿用现有浮层习惯：Qt::Popup（点外面自动关）、Esc 关闭、尺寸固定不挤压画布。
+// 三档显示模式 + 曝光 EV，数据口径不变：三档只决定「请求什么输出」，本版没有
+// 原生 HDR 输出路径，三种模式最终都走 SDR 预览，底部一行把原因写清。
+// 视觉：256px 卡片（13px 圆角、深/浅双色毛玻璃与发丝描边）；标题「HDR 色调映射」
+//       + 右侧 HDR/SDR 状态；Apple 分段控件（自动检测｜开启｜关闭）；曝光行
+//       （标签 + 当前 EV + 重置）；Apple 蓝进度滑条与 -3/0/+3 标尺；「自动识别
+//       HDR 元数据」开关（预留接口：当前无后端数据口，Wave 2 可接）。
+// 防误关约束：内部点击分段 / 拖动滑条 / 点击重置与元数据开关时弹层保持打开；
+//       仅点击弹层外部区域（Qt::Popup 原生）或按 Esc 才隐藏，并在 closed() 中
+//       让宿主把焦点交回画布。
 class HdrPanel : public QWidget
 {
     Q_OBJECT
@@ -32,15 +33,22 @@ public:
     // 曝光滑条（探针发双击用）。
     QSlider *exposureSlider() const { return m_slider; }
 
+    // #115 预留：自动识别 HDR 元数据开关（无后端数据口，Wave 2 可接此 API）。
+    void setAutoMetadata(bool on);
+    bool autoMetadata() const { return m_autoMeta; }
+
 signals:
     void modePicked(int mode);
     void evPicked(double ev);
+    void autoMetadataPicked(bool on);
     // 面板收起（Esc / 点外面 / 再点顶栏）：宿主据此把焦点还给画布。
     void closed();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
@@ -56,10 +64,12 @@ private:
 
     QPushButton *m_resetButton = nullptr;
     QSlider *m_slider = nullptr;
+    QAbstractButton *m_autoSwitch = nullptr;
     QTimer *m_stateTimer = nullptr;
 
     int m_mode = 0;
     double m_ev = 0.0;
     bool m_hdrImage = false;
+    bool m_autoMeta = true;
     int m_hoverSegment = -1;
 };

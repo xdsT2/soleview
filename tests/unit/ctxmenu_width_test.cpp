@@ -207,7 +207,7 @@ void runCtxMenuCase(QWidget *host, int cells)
     const int w = menu->width();
     const int qtHintW = menu->QMenu::sizeHint().width();
     std::printf("ctx menu cells=%d windowW=%d qtHintW=%d\n", cells, w, qtHintW);
-    check(w >= 256, "右键菜单宽度不小于最小宽");
+    check(w >= 245, "右键菜单宽度不小于 245px 原型基线");
 
     int spacerCount = 0;
     for (QAction *a : menu->actions()) {
