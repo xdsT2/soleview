@@ -2,6 +2,7 @@
 
 #include "PopupComboBox.h"
 #include "SettingsDialog.h"
+#include "SettingsDialogWidgets.h"
 
 #include "AppMenuPreview.h"
 #include "Chrome.h"
@@ -404,12 +405,14 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
     auto addStatusRow = [this](QWidget *section, const QString &label, const QString &visible,
                                const QString &state, const char *color, const QString &tip) {
         SettingRowParts parts = addSettingRow(section, label, visible);
-        auto *value = new QLabel(state, parts.row);
+        // #110：状态列改 ● 圆点徽标（原型 .ap-status），颜色沿用注册探测结论。
+        const char *kind = qstrcmp(color, UiStyle::fluent::statusOk()) == 0 ? "ok"
+                         : qstrcmp(color, UiStyle::fluent::statusWarn()) == 0 ? "warn"
+                         : qstrcmp(color, UiStyle::fluent::error()) == 0    ? "danger"
+                                                                            : "muted";
+        auto *value = makeAppleStatusPill(state, kind, parts.row);
         value->setObjectName(QStringLiteral("rowTag"));
         value->setWordWrap(false);
-        value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        value->setStyleSheet(QStringLiteral("color:%1;font-size:11px;")
-                                 .arg(QLatin1String(color)));
         const QString hover = tip.isEmpty() ? (visible.isEmpty() ? state : visible) : tip;
         value->setToolTip(hover);
         parts.row->setToolTip(hover);
@@ -451,7 +454,7 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
         }
     };
 
-    QWidget *sec = beginSection(page, tr("注册状态"));
+    QWidget *sec = beginSection(page, tr("壳扩展注册状态"));
     // 缩略图行统一构造：被别家处理器占住时文案换成「已被其他程序占用
     // （不接管）」+「占用方：CLSID」，与「指向本产品另一个安装」区分开。
     auto addThumbRow = [&](const QString &label, const ShellComponent &c,
@@ -483,6 +486,8 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
     // SVG：只做缩略图，不做文件关联、不挂右键菜单
     addThumbRow(tr("SVG 缩略图"), thumbSvg,
                 tr("只注册缩略图（主程序打不开 SVG）；用户级注册优先，被占用时不接管"));
+    addHint(sec, tr("全部为用户级注册（HKCU），无需管理员权限；"
+                    "卸载安装包时自动移除。"));
 
     // —— 开关区：仅当右键菜单处理器注册到本安装时可操作 ——
     const bool menuUsable = menu.state == ShellRegistered;
@@ -606,23 +611,6 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
     }
     addHint(sec, tr("改动即时写入，下次右键时生效，无需重装或管理员权限；"
                     "菜单未变化时重启资源管理器。"));
-
-    // —— 资源管理器缩略图状态（按实际注册探测，不再写死）——
-    sec = beginSection(page, tr("资源管理器缩略图"));
-    {
-        auto view = stateView(thumbWebp.state, false);
-        addStatusRow(sec, tr("WebP 缩略图"), QString(), view.first, view.second, QString());
-        auto psdView = stateView(thumbPsd.state, false);
-        addStatusRow(sec, tr("PSD 缩略图"), QString(), psdView.first, psdView.second,
-                     tr("缺少内嵌 JPEG 时回退默认图标"));
-        auto psbView = stateView(thumbPsb.state, false);
-        addStatusRow(sec, tr("PSB 缩略图"), QString(), psbView.first, psbView.second,
-                     tr("缺少内嵌 JPEG 时回退默认图标"));
-    }
-    addHint(sec, tr("这些入口由壳扩展在资源管理器中提供，安装／卸载安装包时"
-                    "自动注册／移除；与文件默认打开方式无关。"));
-    addHint(sec, tr("资源管理器独立预览窗格为后续交付项：旧 shell/ 有实现，"
-                    "尚未接入当前安装包。"));
 
     // —— 支持的格式（默认收起；显式按钮展开/收起，不点标题不误收起）——
     sec = beginSection(page, tr("支持的格式"));

@@ -157,6 +157,17 @@ inline const Node *find(const QString &id)
     return nullptr;
 }
 
+// A leaf of an actual submenu may be placed directly in the first-level
+// menu. Root actions and structural nodes are already at their own level.
+inline bool canPromote(const QString &id)
+{
+    const Node *node = find(id);
+    if (!node || (node->kind != Leaf && node->kind != Fixed))
+        return false;
+    const Node *parent = find(QLatin1String(node->parent));
+    return parent && (parent->kind == Parent || parent->kind == Group);
+}
+
 inline bool defaultOn(const QString &id)
 {
     const Node *n = find(id);
@@ -432,6 +443,9 @@ inline QString shortcut(const QString &id)
 // 「收藏 / 另存为 / 全屏」等目前不是应用内右键菜单命令（只在顶栏与快捷键），
 // 不在 kNodes 里，故不进候选池：宁可少一项，也不放一个正文无回退位的格子。
 constexpr int kMaxQuickActions = 5;
+// #110：原型「顶栏 5 格 / 6 格」分段控制器 —— 出厂 5 格，允许用户切到 6 格。
+// 超过 6 格会让右键菜单首行在小窗里放不下，这里就是硬上限。
+constexpr int kMaxQuickActionsCeiling = 6;
 
 struct QuickItem {
     const char *id;     // 与 MenuCatalog::Node::id 同一套命名
@@ -503,19 +517,20 @@ inline QString quickLabel(const QString &id)
 }
 
 // 归一化：去空白、去空项、去重（保留首次出现）、丢掉不在候选池里的 id、
-// 按原顺序截断到 kMaxQuickActions。非法 id 一律丢弃，避免拼错的键把菜单
-// 塞进一个没有图标/没有正文回退位的空壳按钮。
-inline QStringList normalizeQuickActions(const QStringList &raw)
+// 按原顺序截断到 max 格（默认出厂 5，可到 6）。非法 id 一律丢弃，避免拼错的键
+// 把菜单塞进一个没有图标/没有正文回退位的空壳按钮。
+inline QStringList normalizeQuickActions(const QStringList &raw, int max = kMaxQuickActions)
 {
+    const int limit = qBound(1, max, kMaxQuickActionsCeiling);
     QStringList out;
-    out.reserve(qMin<int>(raw.size(), kMaxQuickActions));
+    out.reserve(qMin<int>(raw.size(), limit));
     for (const QString &value : raw) {
         const QString id = value.trimmed();
         if (id.isEmpty() || !isQuickCandidate(id) || out.contains(id)) {
             continue;
         }
         out.append(id);
-        if (out.size() >= kMaxQuickActions) {
+        if (out.size() >= limit) {
             break;
         }
     }

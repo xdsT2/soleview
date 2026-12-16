@@ -186,6 +186,19 @@ int main(int argc, char **argv)
         cfg.settings().sync();
         check(cfg.appMenuQuickActions() == list({"view_fit", "print"}),
               "QStringList 形态的历史值也接得住");
+
+        // #110: 6 slots must persist, and shrinking must release slot six
+        // permanently instead of resurrecting it when the limit grows again.
+        const QStringList six = list({"open_image", "copy_clipboard", "rename_file",
+                                      "delete_file", "settings", "print"});
+        check(cfg.setAppMenuQuickMax(6), "6 格上限可写入");
+        check(cfg.setAppMenuQuickActions(six), "6 项快捷区可写入");
+        check(cfg.appMenuQuickActions() == six, "完整读取 6 项快捷区");
+        check(cfg.setAppMenuQuickMax(5), "恢复 5 格");
+        check(cfg.appMenuQuickActions() == six.mid(0, 5), "第 6 项回到正文");
+        check(cfg.setAppMenuQuickMax(6), "再次扩充 6 格");
+        check(cfg.appMenuQuickActions() == six.mid(0, 5), "第 6 项不会自动复活");
+        check(cfg.setAppMenuQuickMax(5), "恢复测试默认上限");
     }
 
     // ------------------------------------------------------------------

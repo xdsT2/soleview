@@ -371,6 +371,40 @@ inline QColor switchOnColor()  { return color(switchOn()); }
 inline QColor switchOffColor() { return isLight() ? QColor(0, 0, 0, 41)
                                                  : QColor(255, 255, 255, 46); }
 inline QColor knobColor()      { return color(knob()); }
+// —— 页内自绘控件用色（原型 .ap-card / .ap-seg / .ap-btn / .ap-status 逐条取值）——
+inline QColor cardColor()      { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 12); }   // --ap-card
+inline QColor cardSubColor()   { return isLight() ? QColor(0xf6, 0xf6, 0xf9)
+                                                  : QColor(255, 255, 255, 8); }    // --ap-card-sub
+inline QColor cardBorderColor(){ return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-card-border
+inline QColor lineColor()      { return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-sep
+inline QColor lineStrongColor(){ return isLight() ? QColor(0, 0, 0, 31)
+                                                  : QColor(255, 255, 255, 33); }   // --ap-sep-strong
+inline QColor bodyColor()      { return color(body()); }
+inline QColor dimColor()       { return color(dim()); }
+inline QColor hoverColor()     { return isLight() ? QColor(0, 0, 0, 11)
+                                                  : QColor(255, 255, 255, 15); }   // --ap-hover
+inline QColor accentSoftColor(){ return isLight() ? QColor(0, 122, 255, 31)
+                                                  : QColor(10, 132, 255, 41); }    // --ap-accent-soft
+inline QColor dangerColor()    { return color(danger()); }
+inline QColor okColor()        { return color(ok()); }
+inline QColor warnColor()      { return color(warn()); }
+inline QColor inputBgColor()   { return isLight() ? QColor(0, 0, 0, 14)
+                                                  : QColor(255, 255, 255, 19); }   // --ap-input-bg
+inline QColor inputBorderColor(){ return isLight() ? QColor(0, 0, 0, 23)
+                                                   : QColor(255, 255, 255, 28); }  // --ap-input-border
+inline QColor buttonBgColor()  { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(255, 255, 255, 24); }   // --ap-btn-bg
+inline QColor buttonBorderColor(){ return isLight() ? QColor(0, 0, 0, 31)
+                                                    : QColor(255, 255, 255, 31); } // --ap-btn-border
+inline QColor segTrackColor()  { return isLight() ? QColor(0, 0, 0, 17)
+                                                  : QColor(255, 255, 255, 22); }   // --ap-seg-bg
+inline QColor segThumbColor()  { return isLight() ? QColor(255, 255, 255)
+                                                  : QColor(0x3a, 0x3a, 0x3e); }    // --ap-seg-thumb
+inline QColor menuBgColor()    { return isLight() ? QColor(252, 252, 254, 224)
+                                                  : QColor(38, 38, 42, 224); }     // --ap-menu-bg
 } // namespace apple
 
 // —— 图片信息 HUD 材质（Tab-HUD 设计定稿 2026-11-13）——

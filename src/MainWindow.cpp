@@ -3953,8 +3953,9 @@ QMenu *MainWindow::buildContextMenu()
         return a;
     };
 
+    const int quickMax = cfg.appMenuQuickMax();   // #110：顶栏 5 格 / 6 格
     for (const QString &id : cfg.appMenuQuickActions()) {
-        if (quick.size() >= AppMenu::kMaxQuickActions) {
+        if (quick.size() >= quickMax) {
             break;
         }
         // 大纲里被关掉的命令不进快捷格（与正文同一套生效可见性；子菜单入口
@@ -4385,6 +4386,55 @@ QMenu *MainWindow::buildContextMenu()
                 QTimer::singleShot(0, this, &QWidget::close);
             });
         }
+    }
+
+    // Promote already constructed actions. Moving the original QAction keeps
+    // shortcut display, check state, disabled state and triggered slots intact.
+    const QStringList promotedIds = cfg.appMenuPromotedActions();
+    if (!promotedIds.isEmpty()) {
+        QHash<QString, QAction *> promoted;
+        const auto collect = [&](auto &&self, QMenu *sub) -> void {
+            for (QAction *action : sub->actions()) {
+                if (QMenu *child = action->menu()) {
+                    self(self, child);
+                    if (child->actions().isEmpty())
+                        sub->removeAction(action);
+                    continue;
+                }
+                const QString id = action->property(CtxMenu::kIdProp).toString();
+                if (sub != menu && promotedIds.contains(id) && !quickIds.contains(id)) {
+                    sub->removeAction(action);
+                    promoted.insert(id, action);
+                }
+            }
+        };
+        collect(collect, menu);
+        QAction *anchor = nullptr;
+        for (QAction *action : menu->actions()) {
+            const QString id = action->property(CtxMenu::kIdProp).toString();
+            if (action->menu() || id == QLatin1String("delete_file")
+                || id == QLatin1String("settings") || id == QLatin1String("about")
+                || id == QLatin1String("close_window") || id == QLatin1String("quit")) {
+                anchor = action;
+                break;
+            }
+        }
+        for (const QString &id : promotedIds) {
+            if (QAction *action = promoted.value(id)) {
+                menu->insertAction(anchor, action);
+            }
+        }
+        // An emptied submenu can leave adjacent/trailing separators.
+        bool previousSeparator = true;
+        for (QAction *action : menu->actions()) {
+            if (action->isSeparator() && previousSeparator)
+                menu->removeAction(action);
+            else
+                previousSeparator = action->isSeparator();
+        }
+        const QList<QAction *> actions = menu->actions();
+        if (!actions.isEmpty() && actions.constLast()->isSeparator())
+            menu->removeAction(actions.constLast());
     }
 
     // 快捷区在上文按 config/appmenu/quick_actions 的顺序组装完毕（独立 QAction，

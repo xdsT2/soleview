@@ -194,6 +194,10 @@ public:
     // 读到的历史值一律先经 AppMenu::normalizeQuickActions 归一化（去重 / 过滤
     // 非法 id / 截断到 5 项），非法内容不会让菜单出现空壳快捷格。
     QStringList appMenuQuickActions() const;
+    // #110：顶栏快捷格上限（5 或 6），键 config/appmenu/quick_max；缺键/非法 → 5。
+    int appMenuQuickMax() const;
+    bool setAppMenuQuickMax(int value);
+    QStringList appMenuPromotedActions() const;
     // 归一化后写盘；写盘失败返回 false（内存值不回滚，调用方按写盘结果提示）。
     bool setAppMenuQuickActions(const QStringList &ids);
     // 快捷格的生效可见性（#88）：本项开关 + 各级「分组 / 根组」总开关；

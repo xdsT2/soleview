@@ -1946,6 +1946,26 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->show();
         dlg->probeAppMenuPageGrab(c.mid(12));
     }
+    // #110 原型对照取证（settingsshots:<dir>|<W>x<H>）：13 页 × 深/浅各抓一张
+    // 整个设置窗 PNG（离屏 grab），跑完自动退出。
+    else if (c.startsWith(QLatin1String("settingsshots:"))) {
+        const QStringList parts = c.mid(14).split(QLatin1Char('|'));
+        const QString dir = parts.value(0);
+        int w = 0;
+        int h = 0;
+        if (parts.size() > 1) {
+            const int x = parts.at(1).indexOf(QLatin1Char('x'));
+            if (x > 0) {
+                w = parts.at(1).left(x).toInt();
+                h = parts.at(1).mid(x + 1).toInt();
+            }
+        }
+        auto *dlg = new SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        pushAppMenuRunState(dlg);
+        dlg->show();
+        dlg->probeAllPageShots(dir, w, h);
+    }
     // appmenushot:<out>[:<W>x<H>] —— 大纲视图整窗截图（2026-11-16 开关层级
     // 修订验收）：切到「查看器右键菜单」页，可指定窗口尺寸后抓整个设置窗。
     else if (c.startsWith(QLatin1String("appmenushot:"))) {

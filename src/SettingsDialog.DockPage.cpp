@@ -177,21 +177,37 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
     // 用竖线形态单独摆放、可反复添加。每次布局变化（拖入 / 拖回 / 双击 / 恢复默认）
     // 都重建下方列表，保证上下不再出现同一项。
     {
-        QWidget *toolSec = beginSection(page, tr("工具栏按钮"));
+        // #110：原型 .ap-sec-hd 右侧「恢复默认」链接。
+        auto *reset = new QPushButton(tr("恢复默认"));
+        reset->setObjectName(QStringLiteral("dockResetLink"));
+        reset->setCursor(Qt::PointingHandCursor);
+        reset->setFlat(true);
+        reset->setProperty("settingsLink", true);
+        QWidget *toolSec = beginSection(page, tr("工具栏按钮"), -1, reset);
         QWidget *toolCard = groupCard(toolSec);
         auto *toolLay = qobject_cast<QVBoxLayout *>(toolCard->layout());
         auto *toolHost = new QWidget(toolCard);
         auto *toolHostLay = new QVBoxLayout(toolHost);
-        toolHostLay->setContentsMargins(pageGenRowPadX(), 10, pageGenRowPadX(), 10);
-        toolHostLay->setSpacing(8);
+        toolHostLay->setContentsMargins(14, 14, 14, 12);
+        toolHostLay->setSpacing(10);
 
-        auto *previewScroll = new QScrollArea(toolHost);
+        // 预览舞台（原型 .ap-dock-stage）：card-sub 底 + 发丝描边 + 10px 圆角。
+        auto *stage = new QWidget(toolHost);
+        stage->setObjectName(QStringLiteral("dockStage"));
+        stage->setAttribute(Qt::WA_StyledBackground, true);
+        auto *stageLay = new QVBoxLayout(stage);
+        stageLay->setContentsMargins(10, 14, 10, 10);
+        stageLay->setSpacing(8);
+
+        auto *previewScroll = new QScrollArea(stage);
         previewScroll->setFrameShape(QFrame::NoFrame);
         previewScroll->setWidgetResizable(true);
         previewScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         previewScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         previewScroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         previewScroll->setFocusPolicy(Qt::NoFocus);
+        previewScroll->setStyleSheet(QStringLiteral("QScrollArea{background:transparent;border:0;}"));
+        previewScroll->viewport()->setStyleSheet(QStringLiteral("background:transparent;"));
         auto *preview = new DockPreviewBar(previewScroll);
         preview->scrollHost = previewScroll;
         previewScroll->setWidget(preview);
@@ -203,35 +219,75 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
                 + (maximum > minimum ? bar->sizeHint().height() : 0));
         });
         m_dockPreview = preview;
-        toolHostLay->addWidget(previewScroll);
+        stageLay->addWidget(previewScroll);
+        toolHostLay->addWidget(stage);
 
-        auto *hintRow = new QHBoxLayout;
-        hintRow->setContentsMargins(0, 0, 0, 0);
-        hintRow->setSpacing(8);
-        auto *hint = new QLabel(tr("点工具栏上的按钮可查看名称；拖回下方可用区即移除。"), toolHost);
-        hint->setObjectName(QStringLiteral("setNote"));
-        hint->setWordWrap(true);
-        hintRow->addWidget(hint, 1);
-        auto *reset = new QPushButton(tr("恢复默认"), toolHost);
-        reset->setObjectName(QStringLiteral("genNeutral"));
-        reset->setCursor(Qt::PointingHandCursor);
-        reset->setFixedHeight(pageGenCtrlH());
-        hintRow->addWidget(reset, 0, Qt::AlignVCenter);
-        toolHostLay->addLayout(hintRow);
-        // 固定控件/条件动作的三点提示：避免把「不在可用区」误判为缺失。
-        auto *tip = new QLabel(tr("双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。"), toolHost);
-        tip->setObjectName(QStringLiteral("setNote"));
-        tip->setWordWrap(true);
-        toolHostLay->addWidget(tip);
+        // 选中栏（原型 .ap-dock-selbar）：名称 + 固定结构说明 + 移出底栏。
+        auto *selBar = new QWidget(toolHost);
+        selBar->setObjectName(QStringLiteral("dockSelBar"));
+        selBar->setAttribute(Qt::WA_StyledBackground, true);
+        auto *selLay = new QHBoxLayout(selBar);
+        selLay->setContentsMargins(10, 4, 10, 4);
+        selLay->setSpacing(10);
+        auto *selText = new QLabel(selBar);
+        selText->setObjectName(QStringLiteral("dockSelText"));
+        selText->setWordWrap(true);
+        selLay->addWidget(selText, 1);
+        auto *selRemove = new QPushButton(tr("移出底栏"), selBar);
+        selRemove->setObjectName(QStringLiteral("dockSelRemove"));
+        selRemove->setCursor(Qt::PointingHandCursor);
+        selRemove->setFixedHeight(24);
+        selRemove->hide();
+        selLay->addWidget(selRemove, 0, Qt::AlignVCenter);
+        toolHostLay->addWidget(selBar);
+
+        auto *dockBar = static_cast<DockPreviewBar *>(preview);
+        m_refreshDockSelBar = [this, dockBar, selText, selRemove]() {
+            const int idx = dockBar->selected;
+            if (idx < 0 || idx >= m_dockKeys.size()) {
+                selText->setText(tr("点工具栏上的图标可查看名称；左右拖动调整顺序，"
+                                    "拖回下方可用区即移除。"));
+                selRemove->hide();
+                return;
+            }
+            const QString key = m_dockKeys.at(idx);
+            const QString name = dockKeyLabel(key);
+            if (key == QLatin1String(DockLayout::Key::Lock)
+                || key == QLatin1String(DockLayout::Key::Pager)) {
+                selText->setText(key == QLatin1String(DockLayout::Key::Lock)
+                                     ? tr("已选中：%1（固定在末端，不可移除）").arg(name)
+                                     : tr("已选中：%1（固定结构，不可移除）").arg(name));
+                selRemove->hide();
+                return;
+            }
+            selText->setText(tr("已选中：%1 · 左右拖动可换位，或拖到下方可用区移除").arg(name));
+            selRemove->show();
+        };
+        dockBar->onSelect = [this](int) {
+            if (m_refreshDockSelBar)
+                m_refreshDockSelBar();
+        };
+        connect(selRemove, &QPushButton::clicked, this, [this, dockBar]() {
+            const int idx = dockBar->selected;
+            if (idx < 0 || idx >= m_dockKeys.size())
+                return;
+            QStringList next = m_dockKeys;
+            next.removeAt(idx);
+            dockBar->selected = -1;
+            applyDockLayout(next, true);
+        });
         if (toolLay)
             toolLay->addWidget(toolHost);
 
         // 可用按钮区并入同一张「工具栏按钮」卡（2026-12-10 拆页后本页保持两个
         // section：底栏自定义 + 工具栏按钮），预览条在上、可用区在下，语义不变。
-        auto *grid = new DockPaletteGrid(toolCard);
+        auto *grid = new DockPaletteGrid(toolHost);
         grid->preview = static_cast<DockPreviewBar *>(m_dockPreview);
+        // 可用按钮区（原型 .ap-pal-zone）：虚线框 + 标题行 + 4 列瓦片。
+        grid->setObjectName(QStringLiteral("dockPalZone"));
+        grid->setAttribute(Qt::WA_StyledBackground, true);
         auto *gridRootLay = new QVBoxLayout(grid);
-        gridRootLay->setContentsMargins(pageGenRowPadX(), 8, pageGenRowPadX(), 10);
+        gridRootLay->setContentsMargins(10, 8, 10, 10);
         gridRootLay->setSpacing(6);
         auto makePaletteButton = [this, grid](const QString &key) {
             auto *btn = new DockPaletteButton(grid);
@@ -277,16 +333,26 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
         auto *sepRow = new QHBoxLayout;
         sepRow->setContentsMargins(0, 0, 0, 0);
         sepRow->setSpacing(8);
+        auto *palTitle = new QLabel(tr("可用按钮区"), grid);
+        palTitle->setObjectName(QStringLiteral("dockPalTitle"));
+        sepRow->addWidget(palTitle);
+        auto *palHint = new QLabel(tr("拖入上方底栏或点击添加；拖回此处移除"), grid);
+        palHint->setObjectName(QStringLiteral("dockPalHint"));
+        sepRow->addWidget(palHint);
+        sepRow->addStretch(1);
         auto *sepBtn = makePaletteButton(QString::fromLatin1(DockLayout::Key::Separator));
         sepBtn->setMinimumWidth(56);
+        sepBtn->setFixedHeight(28);
+        sepBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         sepRow->addWidget(sepBtn);
-        sepRow->addStretch(1);
         gridRootLay->addLayout(sepRow);
 
         auto *gridLay = new QGridLayout;
         gridLay->setContentsMargins(0, 0, 0, 0);
-        gridLay->setHorizontalSpacing(4);
-        gridLay->setVerticalSpacing(4);
+        gridLay->setHorizontalSpacing(6);
+        gridLay->setVerticalSpacing(6);
+        for (int col = 0; col < 4; ++col)
+            gridLay->setColumnStretch(col, 1);
         gridRootLay->addLayout(gridLay);
 
         // 按钮按语义键复用：放置事件可能发生在 QDrag::exec 或双击处理期间。
@@ -308,7 +374,7 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
                     if (btn->key == QLatin1String(DockLayout::Key::ZoomValue))
                         btn->setIcon(QIcon(dockZoomCapsulePixmap(btn->text())));
                     else
-                        btn->setIcon(AppIcon::icon(DockLayout::iconId(btn->key), ink, 20));
+                        btn->setIcon(AppIcon::icon(DockLayout::iconId(btn->key), ink, 16));
                 }
                 gridLay->removeWidget(btn);
                 const bool visible = available.contains(btn->key);
@@ -320,8 +386,7 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
             }
         };
         m_rebuildDockPalette = std::move(rebuildPalette);
-        if (toolLay)
-            toolLay->addWidget(grid);
+        toolHostLay->addWidget(grid);
 
         static_cast<DockPreviewBar *>(m_dockPreview)->onChanged = [this](const QStringList &keys) {
             applyDockLayout(keys, true);
@@ -339,6 +404,11 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
             m_dockKeys = DockLayout::defaultOrder();
         static_cast<DockPreviewBar *>(m_dockPreview)->setKeys(m_dockKeys);
         m_rebuildDockPalette();
+        if (m_refreshDockSelBar)
+            m_refreshDockSelBar();
+        // #110：说明落到卡片外（原型 .ap-footnote）。
+        addHint(toolSec, tr("双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；"
+                            "无损保存仅在旋转后条件显示。"));
     }
 
     // 本页即时项（dock/style）的状态行，贴在页首。

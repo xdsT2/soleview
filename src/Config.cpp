@@ -976,6 +976,39 @@ bool Config::contextCopy() const
     return m_settings.value(QStringLiteral("config/context_copy"), true).toBool();
 }
 
+int Config::appMenuQuickMax() const
+{
+    // 缺键 / 非法值一律回到出厂 5 格；上限夹到 kMaxQuickActionsCeiling。
+    const int v = m_settings.value(QStringLiteral("config/appmenu/quick_max"),
+                                   AppMenu::kMaxQuickActions).toInt();
+    return qBound(AppMenu::kMaxQuickActions, v, AppMenu::kMaxQuickActionsCeiling);
+}
+
+QStringList Config::appMenuPromotedActions() const
+{
+    const QVariant stored = m_settings.value(QStringLiteral("config/appmenu/promoted_actions"));
+    const QStringList raw = stored.metaType().id() == QMetaType::QStringList
+        ? stored.toStringList() : stored.toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    QStringList result;
+    for (const QString &id : raw) {
+        if (AppMenu::canPromote(id) && !result.contains(id))
+            result.append(id);
+    }
+    return result;
+}
+
+bool Config::setAppMenuQuickMax(int value)
+{
+    const int v = qBound(AppMenu::kMaxQuickActions, value, AppMenu::kMaxQuickActionsCeiling);
+    const QStringList current = appMenuQuickActions();
+    m_settings.setValue(QStringLiteral("config/appmenu/quick_max"), v);
+    if (current.size() > v)
+        m_settings.setValue(QStringLiteral("config/appmenu/quick_actions"),
+                            AppMenu::normalizeQuickActions(current, v).join(QLatin1Char(',')));
+    m_settings.sync();
+    return m_settings.status() == QSettings::NoError;
+}
+
 QStringList Config::appMenuQuickActions() const
 {
     const QString key = QStringLiteral("config/appmenu/quick_actions");
@@ -993,13 +1026,13 @@ QStringList Config::appMenuQuickActions() const
     } else {
         parts = stored.toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
     }
-    return AppMenu::normalizeQuickActions(parts);
+    return AppMenu::normalizeQuickActions(parts, appMenuQuickMax());
 }
 
 bool Config::setAppMenuQuickActions(const QStringList &ids)
 {
     const QString key = QStringLiteral("config/appmenu/quick_actions");
-    const QStringList normalized = AppMenu::normalizeQuickActions(ids);
+    const QStringList normalized = AppMenu::normalizeQuickActions(ids, appMenuQuickMax());
     m_settings.setValue(key, normalized.join(QLatin1Char(',')));
     m_settings.sync();
     return m_settings.status() == QSettings::NoError;

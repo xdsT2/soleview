@@ -3,6 +3,7 @@
 
 #include "PopupComboBox.h"
 #include "SettingsDialog.h"
+#include "SettingsDialogWidgets.h"
 
 #include "AppMenuPreview.h"
 #include "Chrome.h"
@@ -68,8 +69,10 @@
 #include <QScreen>
 #include <QSet>
 #include <QSizePolicy>
+#include <QIcon>
 #include <QShowEvent>
 #include <QSpinBox>
+#include <QSlider>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
@@ -109,7 +112,7 @@
 
 #include <QOperatingSystemVersion>
 
-constexpr int kInputH = 30;
+constexpr int kInputH = 28;   // #110 原型 .ap-input 28 高
 constexpr int kGenCtlW = 190;
 constexpr int kGenComboW = 190;
 
@@ -139,10 +142,12 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     QWidget *editorControls = nullptr;
     addSwitchRow(sec, tr("不允许多个实例"), tr("重启 SoleView 后生效"),
                  "allow_multiple_instances", true, true);
-    auto *alwaysOnTop = addSwitchRow(sec, tr("总在最前 (Ctrl+A)"), QString(),
+    auto *alwaysOnTop = addSwitchRow(sec, tr("总在最前 (Ctrl+A)"),
+                                     tr("始终将看图窗口浮于其他应用之上"),
                                      "always_on_top", false, false);
     m_liveChecks.append({ alwaysOnTop, "always_on_top", false, false });
-    auto *fitWin = addSwitchRow(sec, tr("根据图片大小调节窗口大小"), QString(),
+    auto *fitWin = addSwitchRow(sec, tr("根据图片大小调节窗口大小"),
+                                tr("切换不同尺寸图片时自动贴合画面比例"),
                                 "etc/fit_window_to_image", false, false);
     m_liveChecks.append({ fitWin, "etc/fit_window_to_image", false, false });
     auto *noSaver = addSwitchRow(sec, tr("运行 SoleView 时禁用 Windows 屏幕保护程序"),
@@ -160,7 +165,7 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
                  tr("通过文件直接启动时，以选中的文件为准；下次启动生效"),
                  "restore_last_file", false, false);
 
-    sec = beginSection(page, tr("操作反馈"));
+    sec = beginSection(page, tr("操作反馈与外部工具"));
     auto *deleteConfirm = addSwitchRow(sec, tr("删除文件时确认"), QString(),
                                        "delete_confirm", false, true);
     auto *notifyCorner = addSwitchRow(sec, tr("在边角显示通知信息，而非中心"), QString(),
@@ -177,7 +182,7 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
             sec, tr("图像编辑器程序路径"), tr("留空时使用系统默认程序"));
         m_editorPath = new QLineEdit(parts.row);
         m_editorPath->setFixedHeight(kInputH);
-        m_editorPath->setFixedWidth(210);
+        m_editorPath->setFixedWidth(200);
         m_editorPath->setAccessibleName(tr("图像编辑器程序路径"));
         parts.controls->addWidget(m_editorPath, 0, Qt::AlignVCenter);
         editorControls =
@@ -205,9 +210,15 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     // —— 检查更新 ——
     // 手动检查不受频控；自动检查默认开（2026-11-12 用户定稿），启动 5s 静默查一次、24h 限频。
     sec = beginSection(page, tr("检查更新"));
-    QHBoxLayout *updateRow = addRow(sec, tr("手动检查"), QString());
-    m_checkUpdateBtn = addButton(updateRow->parentWidget(), tr("检查更新"));
-    updateRow->addWidget(m_checkUpdateBtn, 0, Qt::AlignVCenter);
+    {
+        const QString ver = QCoreApplication::applicationVersion();
+        SettingsDialog::SettingRowParts parts = addSettingRow(
+            sec, tr("手动检查更新"),
+            ver.isEmpty() ? tr("点击按钮联网检查一次，不受频率限制")
+                          : tr("当前版本 v%1；点击按钮联网检查一次").arg(ver));
+        m_checkUpdateBtn = addButton(parts.row, tr("检查更新"));
+        parts.controls->addWidget(m_checkUpdateBtn, 0, Qt::AlignVCenter);
+    }
     addSwitchRow(sec, tr("启动时检查更新"), tr("重启后生效；每 24 小时最多检查一次"),
                  "check_updates", false, true);
     sec->setToolTip(tr("手动检查不受频率限制；检查更新会联网访问发布源，"
@@ -254,7 +265,8 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
         m_langStatus = addHint(sec, QString());
     }
     {
-        SettingsDialog::SettingRowParts parts = addSettingRow(sec, tr("打开语言文件夹"), QString());
+        SettingsDialog::SettingRowParts parts = addSettingRow(
+            sec, tr("打开语言文件夹"), tr("从 translations 目录加载 .qm 语言文件"));
         pageDescToRowTip(parts.row, tr("从 translations 目录加载 .qm 语言文件"));
         auto *btn = addButton(nullptr, tr("打开文件夹"));
         btn->setObjectName(QStringLiteral("langFolderBtn"));
@@ -274,7 +286,9 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
         });
     }
     {
-        SettingsDialog::SettingRowParts parts = addSettingRow(sec, tr("下载更多语言"), QString());
+        SettingsDialog::SettingRowParts parts = addSettingRow(
+            sec, tr("下载更多语言"),
+            tr("在默认浏览器打开 SoleView 发布页获取最新语言包"));
         auto *btn = addButton(nullptr, tr("下载更多语言"));
         btn->setObjectName(QStringLiteral("langDownloadBtn"));
         parts.controls->addWidget(btn, 0, Qt::AlignVCenter);
@@ -337,16 +351,21 @@ void SettingsDialog::buildViewPage(QWidget *page)
     // 原「浏览」页的视觉类开关（侧边箭头、浮层、帧号、缩放浮标、悬浮提示、
     // EXIF 字号）已移到「外观与显示」；这里只留翻页与定位行为。
     QWidget *sec = beginSection(page, tr("翻页"));
-    const auto opts = lastFileOptions();
-    auto *edge = addComboRow(sec, tr("到达首尾图片时执行"), QString(),
-                             "edge_action", QStringLiteral("first"), opts, kGenComboW);
+    // #110：三档互斥值 → 分段控制器（原型 .ap-seg）；「询问」仍在边界弹确认。
+    auto *edge = addSegRow(sec, tr("到达首尾图片时执行"),
+                           tr("单图目录直接停住，不弹框"),
+                           "edge_action", QStringLiteral("first"),
+                           { { QStringLiteral("first"), tr("转到首个") },
+                             { QStringLiteral("stop"), tr("停止") },
+                             { QStringLiteral("ask"), tr("询问") } });
     pageDescToRowTip(edge, tr("「询问」在翻到边界时弹确认；单图目录直接停住，不弹框"));
     sec->setToolTip(tr("「转到首个文件」在末尾继续时回绕到首个；「停止」停在当前图片；"
                        "「询问」弹确认框，确认后从另一端继续，取消留在当前图片。"));
     // 翻页效果（原「图像处理」页）：「无 / 淡入淡出 / Alpha 滑动 / 滑动」四档不变。
     // 批次05 #30：注册为即时项——下一张换页当场按新档位过渡（首图、旋转、滑块
     // 跟手预览都不算换页，见 showImage 的 pageTurn 判定）。
-    auto *pageFx = addComboRow(sec, tr("翻页效果"), QString(),
+    auto *pageFx = addComboRow(sec, tr("翻页效果"),
+                tr("仅在切换到另一张图或幻灯片切页时触发过渡"),
                 "imageproc/pageturn_fx", QStringLiteral("0"),
                 { { "0", tr("无") }, { "1", tr("淡入淡出") },
                   { "2", tr("Alpha 滑动") }, { "3", tr("滑动") } });
@@ -483,19 +502,48 @@ void SettingsDialog::buildThemeMaterialPage(QWidget *page)
     registerPageKey(QStringLiteral("ui/blur_material"));
     registerPageKey(QStringLiteral("imageproc/gif_custom_color"));
 
-    // —— 主题 ——
-    QWidget *sec = beginSection(page, tr("主题"));
+    // —— 外观（原型「浅色 / 深色 / 跟随系统」三张预览卡）——
+    QWidget *sec = beginSection(page, tr("外观"));
     {
-        SettingsDialog::SettingRowParts parts = addSettingRow(
-            sec, tr("界面主题"),
-            tr("跟随系统时由 Windows 深浅色设置决定"));
-        m_themeCombo = makePopupCombo(parts.row);
+        QWidget *card = groupCard(sec);
+        auto *cardLay = qobject_cast<QVBoxLayout *>(card->layout());
+        auto *cardsHost = new QWidget(card);
+        auto *cardsLay = new QHBoxLayout(cardsHost);
+        cardsLay->setContentsMargins(16, 16, 16, 16);
+        cardsLay->setSpacing(14);
+
+        // 数据孪生下拉（不显示）：绑定表 / 回填 / 恢复默认 / 即时下发仍走原链路。
+        m_themeCombo = makePopupCombo(card);
         m_themeCombo->addItem(tr("跟随系统"), QStringLiteral("system"));
         m_themeCombo->addItem(tr("浅色"), QStringLiteral("light"));
         m_themeCombo->addItem(tr("深色"), QStringLiteral("dark"));
         m_themeCombo->setAccessibleName(tr("界面主题"));
-        m_themeCombo->setFixedWidth(kGenComboW);
-        parts.controls->addWidget(m_themeCombo, 0, Qt::AlignVCenter);
+        m_themeCombo->hide();
+
+        const QList<QPair<QString, QString>> modes = {
+            { QStringLiteral("light"), tr("浅色") },
+            { QStringLiteral("dark"), tr("深色") },
+            { QStringLiteral("system"), tr("跟随系统") },
+        };
+        for (const auto &mode : modes) {
+            auto *cardPick = new AppleThemeCard(cardsHost);
+            cardPick->setObjectName(QStringLiteral("themeCard"));
+            cardPick->key = mode.first;
+            cardPick->setProperty("themeKey", mode.first);
+            cardPick->title = mode.second;
+            cardPick->setAccessibleName(mode.second);
+            cardPick->onPick = [this](const QString &key) {
+                if (!m_themeCombo)
+                    return;
+                const int idx = m_themeCombo->findData(key);
+                if (idx >= 0 && idx != m_themeCombo->currentIndex())
+                    m_themeCombo->setCurrentIndex(idx);
+            };
+            cardsLay->addWidget(cardPick, 1);
+        }
+        if (cardLay)
+            cardLay->addWidget(cardsHost);
+
         connect(m_themeCombo, &QComboBox::currentIndexChanged, this, [this](int) {
             if (!m_themeApplying)
                 applyThemePreview();
@@ -507,6 +555,7 @@ void SettingsDialog::buildThemeMaterialPage(QWidget *page)
     m_themeAppliedSetting = theme;
     m_themeAppliedMode = pageThemeMode(theme);
     updateThemeControlStates();
+    addHint(sec, tr("选择「跟随系统」时，界面主题自动随 Windows 深浅色设置实时切换。"));
 
     // 跟随系统时，Windows 深浅色变化要刷新设置页自身 QSS 与主窗口表面；
     // 字段显示值保持「跟随系统」，不跟着系统色来回跳。
@@ -551,19 +600,24 @@ void SettingsDialog::buildPictureInfoPage(QWidget *page)
 
     // —— 画面信息（原浏览页视觉项整体搬入）——
     sec = beginSection(page, tr("画面信息"));
-    auto *sideArrows = addSwitchRow(sec, tr("显示侧边箭头"), QString(),
+    auto *sideArrows = addSwitchRow(sec, tr("显示侧边箭头"),
+                                    tr("鼠标移近左右边缘时显示翻页箭头"),
                                     "view/show_side_arrow", false, true);
     auto *overlayName = addSwitchRow(sec, tr("显示文件名浮层"),
                                      tr("隐藏顶端菜单时按 Shift+Tab 显隐"),
                                      "view/overlay_filename", false, false);
-    auto *animInfo = addSwitchRow(sec, tr("显示动画播放控制"), QString(),
+    auto *animInfo = addSwitchRow(sec, tr("显示动画播放控制"),
+                                  tr("GIF / MNG 时显示底部播放控制栏与帧号"),
                                   "view/show_anim_control", false, true);
     pageDescToRowTip(animInfo, tr("GIF / MNG 时显示底部播放控制栏，并在信息行显示「第 n/N 帧」；关闭后两者一并隐藏"));
-    auto *zoomInfo = addSwitchRow(sec, tr("显示缩放浮标"), QString(),
+    auto *zoomInfo = addSwitchRow(sec, tr("显示缩放浮标"),
+                                  tr("缩放时在画面角落浮现当前倍率"),
                                   "view/show_zoom_control", false, true);
-    auto *tooltip = addSwitchRow(sec, tr("显示鼠标悬浮提示"), QString(),
+    auto *tooltip = addSwitchRow(sec, tr("显示鼠标悬浮提示"),
+                                 tr("悬停工具按钮时显示功能说明"),
                                  "view/show_tooltip", false, true);
-    auto *smallFont = addSwitchRow(sec, tr("用小字体显示 EXIF / 文件信息"), QString(),
+    auto *smallFont = addSwitchRow(sec, tr("用小字体显示 EXIF / 文件信息"),
+                                   tr("以更紧凑的字号展示拍摄参数与元数据"),
                                    "view/exif_small_font", false, false);
     m_liveChecks.append({ smallFont, "view/exif_small_font", false, false });
     m_liveChecks.append({ sideArrows, "view/show_side_arrow", false, false });
@@ -577,23 +631,25 @@ void SettingsDialog::buildPictureInfoPage(QWidget *page)
     sec = beginSection(page, tr("画布与透明背景"));
     // UI-001 §3.8：画布背景只有「棋盘 / 纯色」二选一，颜色自动跟随应用深浅
     // 主题；背景由绘制层铺满整个画布视口，不烘焙进图像。
-    auto *canvasBgCombo = addComboRow(sec, tr("画布背景"), QString(),
+    // #110：棋盘 / 纯色两档 → 分段控制器（原型 .ap-seg）。
+    auto *canvasBgCombo = addSegRow(sec, tr("画布背景"),
+                tr("铺满整个画布视口，颜色随深浅主题自动适配"),
                 "imageproc/canvas_bg", QStringLiteral("checker"),
-                { { "checker", tr("棋盘") }, { "solid", tr("纯色") } }, kGenComboW);
+                { { "checker", tr("棋盘格") }, { "solid", tr("纯色") } });
     pageDescToRowTip(canvasBgCombo, tr("铺满整个画布视口，颜色随深浅主题自动变化，切换主题即时生效"));
     auto *transparency = addSwitchRow(sec, tr("显示透明区域"),
                  tr("关闭后透明像素直接透出画布背景"),
                  "imageproc/show_transparency", false, true);
     pageDescToRowTip(transparency, tr("棋盘格固定在屏幕坐标，不随图片缩放和平移"));
     addSwitchRow(sec, tr("图片阴影"),
-                 tr("在图片边缘加一圈阴影，浅色背景下的浅色图片也能看清边界；"
-                    "仅屏幕预览，不进入复制、打印、批量转换与另存为"),
+                 tr("在图片边缘增加一圈柔和阴影，浅色背景下也清晰可见边界（仅预览）"),
                  "imageproc/canvas_shadow", false, false);
 
     // GIF 透明背景（翻页批次 2，2026-11-20 重新暴露 + 自定义取色）：
     // 只影响 GIF 显示铺底，源文件/复制/导出保持原透明信息。旧 0..3 档语义
     // 不变；新增第 5 档「自定义颜色」，选色独立存 imageproc/gif_custom_color。
-    m_gifBgCombo = addComboRow(sec, tr("GIF 透明背景"), QString(),
+    m_gifBgCombo = addComboRow(sec, tr("GIF 透明背景"),
+                               tr("仅影响 GIF 屏幕铺底，源文件、复制与导出保持原透明信息"),
                                "imageproc/gif_transparent", QStringLiteral("0"),
                                {{QStringLiteral("0"), tr("默认调色板")},
                                 {QStringLiteral("1"), tr("白色")},
@@ -602,12 +658,33 @@ void SettingsDialog::buildPictureInfoPage(QWidget *page)
                                 {QStringLiteral("4"), tr("自定义颜色")}},
                                kGenComboW);
     pageDescToRowTip(m_gifBgCombo, tr("只影响 GIF 显示铺底；源文件、复制与导出保持原透明信息"));
-    auto gifColorParts = addSettingRow(sec, tr("自定义颜色"), QString());
+    // #110：自定义铺底色改为 22px 圆形色板（原型 .ap-swatch），
+    // 隐藏的取色按钮保留「任意取色」能力与既有探针锚点。
+    auto gifColorParts = addSettingRow(
+        sec, tr("自定义铺底颜色"),
+        tr("当上方选择「自定义颜色」时生效"));
     m_gifColorBtn = new QPushButton(gifColorParts.row);
-    m_gifColorBtn->setFixedSize(56, 26);
-    m_gifColorBtn->setCursor(Qt::PointingHandCursor);
-    gifColorParts.controls->addWidget(m_gifColorBtn, 0, Qt::AlignVCenter);
-    pageDescToRowTip(m_gifColorBtn, tr("点击选择 GIF 透明区域的铺底颜色，选色即时重绘当前 GIF"));
+    m_gifColorBtn->setObjectName(QStringLiteral("gifColorBtn"));
+    m_gifColorBtn->hide();
+    auto *swatchHost = new QWidget(gifColorParts.row);
+    swatchHost->setObjectName(QStringLiteral("gifSwatchHost"));
+    auto *swatchLay = new QHBoxLayout(swatchHost);
+    swatchLay->setContentsMargins(0, 0, 0, 0);
+    swatchLay->setSpacing(6);
+    static const char *kSwatches[] = { "#2C2C2E", "#FFFFFF", "#000000",
+                                      "#8E8E93", "#0A84FF", "#30D158" };
+    for (const char *hex : kSwatches) {
+        auto *sw = makeAppleSwatch(QString::fromLatin1(hex), false, swatchHost);
+        sw->setProperty("colorHex", QString::fromLatin1(hex));
+        connect(sw, &QPushButton::clicked, this, [this, hex]() {
+            const QString value = QString::fromLatin1(hex);
+            applyInstantValue(QStringLiteral("imageproc/gif_custom_color"), value);
+            syncGifColorRow();
+        });
+        swatchLay->addWidget(sw, 0, Qt::AlignVCenter);
+    }
+    gifColorParts.controls->addWidget(swatchHost, 0, Qt::AlignVCenter);
+    pageDescToRowTip(swatchHost, tr("点击色板选择 GIF 透明区域的铺底颜色，选色即时重绘当前 GIF"));
     // 三个控件都即时预览（批次05 #27/#28 复验口径）：写盘与运行态下发统一走
     // applyLiveCombo / applyLiveCheck —— 下拉变更先下发画布，成功才写盘；
     // 失败把选中项退回上次成功值，不留下「配置变了、画面没变」的分叉。
@@ -636,10 +713,12 @@ void SettingsDialog::buildRenderQualityPage(QWidget *page)
     // 批次05 #29：默认值与运行态对齐——首装无 key 时 Config::interpolation() 是
     // bicubic（"1"），旧 UI 写死 "0"（还标成「最近邻」）等于谎报运行档位。
     // 三档名按运行态口径写：0 = 双线性、1 = 双三次、2 = Lanczos。
-    auto *interpCombo = addComboRow(sec, tr("插值算法"), QString(),
+    // #110：三档插值 → 分段控制器（原型 .ap-seg）。
+    auto *interpCombo = addSegRow(sec, tr("插值算法"),
+                tr("缩放重采样策略：双线性最快、双三次为默认、Lanczos 最锐利"),
                 "imageproc/interpolate", QStringLiteral("1"),
-                { { "0", tr("双线性 (快)") }, { "1", tr("双三次 (平滑)") },
-                  { "2", tr("Lanczos (锐利)") } });
+                { { "0", tr("双线性") }, { "1", tr("双三次") },
+                  { "2", tr("Lanczos") } });
     pageDescToRowTip(interpCombo, tr("缩放重采样时使用；双线性最快、双三次为默认，Lanczos 最锐"));
     m_liveCombos.append({ interpCombo, QStringLiteral("imageproc/interpolate"),
                           tr("插值算法"), QString() });
@@ -652,11 +731,12 @@ void SettingsDialog::buildRenderQualityPage(QWidget *page)
     // 图片旋转保存方式（#6）：三档下拉，键 config/rotate_save_mode，默认仅预览。
     // 写回只改方向元数据、不重编码压缩数据；旧版「旋转后自动保存」布尔开关已并入本档。
     sec = beginSection(page, tr("旋转保存"));
-    addComboRow(sec, tr("图片旋转保存方式"),
-                tr("仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）"),
-                "rotate_save_mode", QStringLiteral("0"),
-                { { "0", tr("仅预览") }, { "1", tr("手动保存") },
-                  { "2", tr("自动保存") } });
+    // #110：三档旋转保存方式 → 分段控制器（原型 .ap-seg）。
+    addSegRow(sec, tr("图片旋转保存方式"),
+              tr("仅改预览角度，或将旋转 / 翻转无损写回原文件方向元数据"),
+              "rotate_save_mode", QStringLiteral("0"),
+              { { "0", tr("仅预览") }, { "1", tr("手动保存") },
+                { "2", tr("自动保存") } });
 
     // —— 色彩管理（随本页：与渲染 / 画质同属显示链路）——
     sec = beginSection(page, tr("色彩管理"));
@@ -708,12 +788,24 @@ void SettingsDialog::buildCacheLoadPage(QWidget *page)
               { QStringLiteral("3"), tr("无限制") } });
     }
     // 批次04 #21：缓存下一张改为即时项——打开即当场预读前后相邻图，关闭即停止发新预读。
-    auto *cacheNext = addSwitchRow(sec, tr("缓存下一张图片"), QString(),
+    auto *cacheNext = addSwitchRow(sec, tr("缓存下一张图片"),
+                                   tr("后台静默预读前后相邻图片，提升连续翻页流畅度"),
                                    "imageproc/cache_image", false, true);
     m_liveChecks.append({ cacheNext, "imageproc/cache_image", false, false });
     {
         SettingsDialog::SettingRowParts parts = addSettingRow(sec, tr("缓存大小"),
-                                              tr("全尺寸解码缓存的占用上限，范围 64–4096 MB，越界按边界值生效"));
+                                              tr("全尺寸解码缓存占用上限（64–4096 MB）"));
+        // #110：原型 .ap-range 118×4 轨道 + 16px 白色滑块 + 72px 数值框。
+        auto *slider = new QSlider(Qt::Horizontal, parts.row);
+        slider->setObjectName(QStringLiteral("cacheSizeSlider"));
+        slider->setRange(64, 4096);
+        slider->setSingleStep(64);
+        slider->setPageStep(512);
+        slider->setFixedWidth(118);
+        slider->setCursor(Qt::PointingHandCursor);
+        slider->setAccessibleName(tr("缓存大小滑杆"));
+        parts.controls->addWidget(slider, 0, Qt::AlignVCenter);
+
         m_cacheSize = new QSpinBox(parts.row);
         m_cacheSize->setRange(64, 4096);   // 与 Config::cacheSizeMb() 同一夹取口径（批次04 #22）
         // 键入过程不逐字符下发：只有 Enter / 失焦（或按钮）提交一次，避免
@@ -721,13 +813,24 @@ void SettingsDialog::buildCacheLoadPage(QWidget *page)
         m_cacheSize->setKeyboardTracking(false);
         m_cacheSize->setButtonSymbols(QAbstractSpinBox::NoButtons);
         m_cacheSize->setFixedHeight(pageComboH());
-        m_cacheSize->setFixedWidth(88);
+        m_cacheSize->setFixedWidth(72);
         m_cacheSize->setAlignment(Qt::AlignCenter);
         m_cacheSize->setAccessibleName(tr("缓存大小"));
         parts.controls->addWidget(m_cacheSize, 0, Qt::AlignVCenter);
         auto *mb = new QLabel(tr("MB"), parts.row);
         mb->setObjectName(QStringLiteral("rowUnit"));
         parts.controls->addWidget(mb, 0, Qt::AlignVCenter);
+
+        // 滑杆 ↔ 数值框双向同步：数值框仍是唯一落盘入口（valueChanged →
+        // applyCacheSizeLive），回滚 / 性能预算改值时滑杆跟着走。
+        connect(slider, &QSlider::valueChanged, this, [this](int v) {
+            if (m_cacheSize && m_cacheSize->value() != v)
+                m_cacheSize->setValue(v);
+        });
+        connect(m_cacheSize, &QSpinBox::valueChanged, slider, [slider](int v) {
+            const QSignalBlocker b(slider);
+            slider->setValue(v);
+        });
     }
     // K5：持久开关（默认开）。关掉只影响下一次打开，当前画面继续可用。
     {
@@ -1083,66 +1186,73 @@ void SettingsDialog::buildExtensionsPage(QWidget *page)
 void SettingsDialog::buildAboutPage(QWidget *page)
 {
     const QString version = QCoreApplication::applicationVersion();
-    // 只读值行：右侧右对齐的纯文字，和「Windows 集成」页的注册状态行同一形态。
-    const auto addValueRow = [this](QWidget *section, const QString &label,
-                                    const QString &value, const QString &tip,
-                                    bool muted) {
-        SettingsDialog::SettingRowParts parts = addSettingRow(section, label, QString());
-        auto *lab = new QLabel(value, parts.row);
-        lab->setObjectName(QStringLiteral("rowTag"));
-        lab->setWordWrap(false);
-        lab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        lab->setStyleSheet(QStringLiteral("color:%1;font-size:%2px;")
-                               .arg(QLatin1String(muted ? UiStyle::fluent::desc()
-                                                        : UiStyle::fluent::text()))
-                               .arg(muted ? 11 : 13));
-        if (!tip.isEmpty()) {
-            lab->setToolTip(tip);
-            parts.row->setToolTip(tip);
-        }
-        parts.controls->addWidget(lab, 0, Qt::AlignVCenter);
-    };
 
-    // —— 产品信息 ——
-    QWidget *secProduct = beginSection(page, tr("SoleView"));
-    addValueRow(secProduct, tr("版本号"),
-                version.isEmpty() ? tr("未知") : version,
-                tr("当前程序版本，取自构建配置"), false);
-    addValueRow(secProduct, tr("开源许可"), QStringLiteral("MIT"),
-                tr("MIT 许可证，源码托管在 GitHub"), false);
-    addHint(secProduct, tr("SoleView 是开源的 Windows 图片查看器：C++ 与 Qt 6 构建，"
-                           "不收集使用数据，不含推广内容。"));
+    // —— 产品 Hero 卡（原型 .ap-about-hero：64px 圆角图标 + 19px 名称 + 12px 元信息）——
+    {
+        QWidget *secHero = beginSection(page, QString());
+        QWidget *heroCard = groupCard(secHero);
+        auto *heroLay = qobject_cast<QVBoxLayout *>(heroCard->layout());
+        auto *hero = new QWidget(heroCard);
+        auto *hv = new QVBoxLayout(hero);
+        hv->setContentsMargins(20, 24, 20, 20);
+        hv->setSpacing(8);
+        hv->setAlignment(Qt::AlignHCenter);
+
+        auto *icon = new QLabel(hero);
+        icon->setObjectName(QStringLiteral("aboutHeroIcon"));
+        icon->setFixedSize(64, 64);
+        icon->setAlignment(Qt::AlignCenter);
+        icon->setPixmap(QIcon(QStringLiteral(":/soleview.ico")).pixmap(
+            QSize(64, 64), hero->devicePixelRatioF()));
+        hv->addWidget(icon, 0, Qt::AlignHCenter);
+
+        auto *name = new QLabel(QStringLiteral("SoleView"), hero);
+        name->setObjectName(QStringLiteral("aboutHeroName"));
+        name->setAlignment(Qt::AlignCenter);
+        name->setMinimumHeight(28);
+        hv->addWidget(name, 0, Qt::AlignHCenter);
+
+        auto *ver = new QLabel(
+            tr("版本 %1 · MIT 开源许可 · C++ & Qt 6 构建").arg(version.isEmpty() ? tr("未知") : version),
+            hero);
+        ver->setObjectName(QStringLiteral("aboutHeroVer"));
+        ver->setAlignment(Qt::AlignCenter);
+        ver->setMinimumHeight(20);
+        hv->addWidget(ver, 0, Qt::AlignHCenter);
+
+        auto *tagline = new QLabel(
+            tr("专注速度与纯粹观感的开源 Windows 图片查看器，不收集任何使用数据，"
+               "不含任何广告与推广内容。"), hero);
+        tagline->setWordWrap(true);
+        tagline->setAlignment(Qt::AlignCenter);
+        tagline->setMaximumWidth(440);
+        tagline->setMinimumWidth(360);
+        tagline->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+        tagline->setObjectName(QStringLiteral("aboutHeroTagline"));
+        hv->addWidget(tagline, 0, Qt::AlignHCenter);
+
+        if (heroLay)
+            heroLay->addWidget(hero);
+    }
 
     // —— 链接：官网、GitHub 与 QQ 交流群 ——
-    QWidget *secLinks = beginSection(page, tr("链接"));
-    const QString linkQss = QStringLiteral(
-        "QPushButton{background:transparent;border:0;padding:0 2px;font-size:13px;color:%1;}"
-        "QPushButton:hover,QPushButton:pressed{background:transparent;border:0;"
-        "padding:0 2px;color:%1;}"
-        "QPushButton:focus{border:2px solid %2;border-radius:4px;padding:0;}")
-        .arg(QLatin1String(UiStyle::fluent::link()),
-             QLatin1String(UiStyle::fluent::focus()));
-
-    const auto addLinkRow = [this, secLinks, &linkQss](
+    QWidget *secLinks = beginSection(page, tr("链接与社区"));
+    const auto addLinkRow = [this, secLinks](
                                 const QString &label,
+                                const QString &desc,
                                 const QString &text,
                                 const QString &tip,
                                 const QString &objName,
                                 const QString &accName,
                                 std::function<void(QPushButton *)> onClick) {
-        SettingsDialog::SettingRowParts parts = addSettingRow(secLinks, label, QString());
+        SettingsDialog::SettingRowParts parts = addSettingRow(secLinks, label, desc);
         auto *link = new QPushButton(text, parts.row);
         link->setObjectName(objName);
         link->setCursor(Qt::PointingHandCursor);
         link->setAccessibleName(accName);
         link->setToolTip(tip);
-        // 文字链的外观就地写令牌：窗口级 #linkBtn QSS 在懒构建页上命中不到
-        // 文字色与底色（只压掉边框，实测 2026-11-22），会退化成灰字方框按钮。
-        // 普通态左右各留 2px，焦点态把 2px 边框补到同一位置，环不压字也不抖。
-        // 悬停/按下只有指针形状反馈：Qt QSS 不支持 text-decoration，
-        // 不给链接另外造一套下划线几何，避免行高跳动。
         link->setFocusPolicy(Qt::TabFocus);   // 指针点击不抢焦点，环只随键盘来
-        link->setStyleSheet(linkQss);
+        link->setProperty("settingsLink", true);
         parts.controls->addWidget(link, 0, Qt::AlignVCenter);
         connect(link, &QPushButton::clicked, this, [link, cb = std::move(onClick)]() {
             cb(link);
@@ -1160,14 +1270,16 @@ void SettingsDialog::buildAboutPage(QWidget *page)
     };
 
     const QString websiteUrl = QStringLiteral("https://xdst2.github.io/soleview/");
-    addLinkRow(tr("官网"), websiteUrl, websiteUrl,
+    addLinkRow(tr("官方网站"), tr("项目主页与更新日志"),
+               QStringLiteral("xdst2.github.io/soleview"), websiteUrl,
                QStringLiteral("websiteLinkBtn"), tr("打开 SoleView 官网"),
                [openExternalUrl, this, websiteUrl](QPushButton *) {
                    openExternalUrl(tr("官网"), websiteUrl);
                });
 
     const QString repoUrl = QStringLiteral("https://github.com/xdsT2/soleview");
-    addLinkRow(tr("GitHub"), repoUrl, repoUrl,
+    addLinkRow(tr("GitHub 仓库"), tr("源代码、Issue 反馈与 Release 下载"),
+               QStringLiteral("github.com/xdsT2/soleview"), repoUrl,
                QStringLiteral("linkBtn"), tr("打开 SoleView GitHub 仓库"),
                [openExternalUrl, this, repoUrl](QPushButton *) {
                    openExternalUrl(tr("GitHub"), repoUrl);
@@ -1175,7 +1287,8 @@ void SettingsDialog::buildAboutPage(QWidget *page)
 
     const QString qqGroup = QStringLiteral("1134122173");
     auto qqCopyGen = std::make_shared<quint64>(0);
-    addLinkRow(tr("QQ 交流群"), qqGroup, tr("点击复制 QQ 群号：%1").arg(qqGroup),
+    addLinkRow(tr("QQ 交流群"), tr("点击群号可直接复制到剪贴板"), qqGroup,
+               tr("点击复制 QQ 群号：%1").arg(qqGroup),
                QStringLiteral("qqGroupBtn"), tr("复制 SoleView QQ 交流群号"),
                [qqGroup, qqCopyGen](QPushButton *btn) {
                    if (QClipboard *cb = QApplication::clipboard()) {
