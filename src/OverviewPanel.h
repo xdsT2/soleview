@@ -34,6 +34,11 @@ public:
     void setFiles(const QStringList &files, int currentIndex);
     void setCurrent(int index);
     int currentIndex() const { return m_current; }
+    // #115：卡片角标（HDR / 实况 / PSD）。由宿主按文件下标喂入；
+    // 未喂入时仅对 PSD / EXR / HDR 后缀做保守兜底推断。
+    void setBadge(int index, const QString &text);
+    void setBadges(const QHash<int, QString> &badges);
+    QString badgeFor(int index) const;
 
     // —— 分组（2026-11-22 派单）——
     // 点菜单语义：点当前分组项 = 反转方向；点另一项 = 切过去并用该项初始方向
@@ -170,6 +175,7 @@ private:
     QVector<int> m_posOf;           // 文件下标 → 位置
     QVector<QString> m_groupTitles; // 与 m_groupCounts 一一对应
     QVector<int> m_groupCounts;
+    QHash<int, QString> m_badges;   // 文件下标 → 角标文字（HDR / 实况 / PSD）
     mutable Layout m_layout;
     mutable bool m_layoutDirty = true;
     mutable QHash<QString, ImageFacts> m_facts;   // 跨分组切换复用，避免重复读头部

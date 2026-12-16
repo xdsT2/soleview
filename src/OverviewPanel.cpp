@@ -16,6 +16,7 @@
 #include <QWheelEvent>
 #include <algorithm>
 
+#include "Chrome.h"
 #include "UiStyle.h"
 #include "ImageCache.h"
 
@@ -35,7 +36,7 @@ constexpr ZoomStepSpec kZoomSteps[OverviewPanel::zoomStepCount] = {
     { 204, 96,  196 },   // 4 最大
 };
 constexpr int kTileRadius = 10;
-constexpr int kThumbRadius = 5;
+constexpr int kThumbRadius = 7;
 constexpr int kNameChipRadius = 5;
 constexpr int kMaxPending = 8;
 
@@ -45,9 +46,9 @@ constexpr int kThumbPadY = 2;
 
 // 分组标题：小号文字 + 组间留白（派单 2026-11-22 §两种分组）。
 // 首组贴顶栏呼吸位，不再额外加一段上留白，避免总览顶部空一大块。
-constexpr int kHeadH = 20;
+constexpr int kHeadH = 26;
 constexpr int kHeadGapTop = 18;
-constexpr int kHeadGapBottom = 8;
+constexpr int kHeadGapBottom = 12;
 
 // 大小三档（派单 §按图片大小）：小于 2 MP / 2 至不足 8 MP / 8 MP 及以上。
 // MP 按 100 万像素计（与相机/系统口径一致），不是 2^20。
@@ -91,6 +92,25 @@ const char *groupModeName(OverviewPanel::GroupMode mode)
 // 一次探测结果回填后不是立刻重排：大目录预探测会在几百毫秒内回来上千条结果，
 // 每条都 rebuildOrder 会把 GUI 线程重新占满。80ms 单次合并，既及时又只排一次。
 constexpr int kRegroupDelayMs = 80;
+
+QFont overviewFont(int px, int weight = QFont::Normal)
+{
+    QFont f = UiStyle::font(px);
+    f.setWeight(static_cast<QFont::Weight>(weight));
+    return f;
+}
+
+QString inferredBadge(const QString &path)
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("psd") || suffix == QLatin1String("psb")) {
+        return QStringLiteral("PSD");
+    }
+    if (suffix == QLatin1String("exr") || suffix == QLatin1String("hdr")) {
+        return QStringLiteral("HDR");
+    }
+    return QString();
+}
 } // namespace
 
 OverviewPanel::OverviewPanel(ImageCache *cache, QWidget *parent)
@@ -179,6 +199,7 @@ void OverviewPanel::setFiles(const QStringList &files, int currentIndex)
         m_images.clear();
         m_pending.clear();   // 旧目录在飞的缩略图回来后按路径找不到落点，直接丢弃
         m_failed.clear();
+        m_badges.clear();
         m_hover = -1;
         // 切回探过的目录：先把缓存结果灌进 m_facts，rebuildOrder 就不会逐文件同步读盘。
         for (const QString &path : m_files) {
@@ -211,6 +232,46 @@ void OverviewPanel::setCurrent(int index)
         return;
     m_current = next;
     update();
+}
+
+void OverviewPanel::setBadge(int index, const QString &text)
+{
+    if (index < 0) {
+        return;
+    }
+    const QString clean = text.trimmed();
+    if (clean.isEmpty()) {
+        if (m_badges.remove(index) > 0) {
+            update();
+        }
+        return;
+    }
+    if (m_badges.value(index) == clean) {
+        return;
+    }
+    m_badges.insert(index, clean);
+    update();
+}
+
+void OverviewPanel::setBadges(const QHash<int, QString> &badges)
+{
+    if (m_badges == badges) {
+        return;
+    }
+    m_badges = badges;
+    update();
+}
+
+QString OverviewPanel::badgeFor(int index) const
+{
+    if (index < 0 || index >= m_files.size()) {
+        return QString();
+    }
+    const auto it = m_badges.constFind(index);
+    if (it != m_badges.constEnd() && !it.value().trimmed().isEmpty()) {
+        return it.value().trimmed();
+    }
+    return inferredBadge(m_files.at(index));
 }
 
 // —— 分组状态（2026-11-22 派单）————————————————————————————
@@ -589,8 +650,9 @@ OverviewPanel::Metrics OverviewPanel::metrics() const
     // grid-template-columns: repeat(auto-fill, minmax(145px, 1fr))。
     // 列数不再封顶 6 列——宽窗按 145px 最小格宽继续加列，避免把六列拉散留白。
     m.marginX = qBound(20, qRound(width() * 0.042), 96);
-    m.gapX = 18;
-    m.gapY = 26;
+    // #115：对齐原型 .sv-ov-grid gap: 14px 与卡片间距节奏。
+    m.gapX = 14;
+    m.gapY = 18;
     const ZoomStepSpec &spec = kZoomSteps[qBound(0, m_zoomStep, zoomStepCount - 1)];
     const int avail = qMax(0, width() - 2 * m.marginX);
     int cols = (avail + m.gapX) / (spec.minCellW + m.gapX);
@@ -599,16 +661,16 @@ OverviewPanel::Metrics OverviewPanel::metrics() const
     // 缩略图高度随格宽走（原型 146 宽对 110 高 ≈ 0.75）；上下限按当前档位取，
     // 下限保住窄窗可读性，上限防止超宽显示器 / 最大档把缩略图无限放大。
     m.imageH = qBound(spec.imageHMin, qRound(m.cellW * 0.75), spec.imageHMax);
-    m.cardPadX = 10;
-    m.cardPadTop = 10;
-    m.cardPadBottom = 6;
-    m.nameH = 22;
-    m.cellH = m.imageH + m.cardPadTop + m.nameH + m.cardPadBottom;
+    m.cardPadX = 6;
+    m.cardPadTop = 4;
+    m.cardPadBottom = 2;
+    m.nameH = 24;
+    m.cellH = m.imageH + m.cardPadTop + 7 + m.nameH + m.cardPadBottom;
     // 除不尽的像素均分到左右留白，避免右侧多出一条缝。
     const int blockW = m.cols * m.cellW + (m.cols - 1) * m.gapX;
     m.gridX = m.marginX + qMax(0, (avail - blockW) / 2);
     m.top = 54;             // 顶栏 38 + 呼吸 16
-    m.bottomReserve = 96;   // 底栏与底部状态行
+    m.bottomReserve = 100;  // 底栏抬升 25px 后的避让区与底部状态行
     return m;
 }
 
@@ -759,21 +821,23 @@ void OverviewPanel::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    p.fillRect(rect(), UiStyle::overview::canvas());
+    const bool light = UiStyle::isLight();
+    p.fillRect(rect(), Chrome::HIG::canvasBg(light));
 
     const Metrics m = metrics();
     const Layout &l = layout();
-    const QColor body = UiStyle::body();
-    const QColor muted = UiStyle::muted();
-    const QFont nameFont = UiStyle::font(13);
+    const QColor fg = Chrome::HIG::fg(light);
+    const QColor fg2 = Chrome::HIG::fg2(light);
+    const QColor fg3 = Chrome::HIG::fg3(light);
+    const QColor accent = Chrome::HIG::accent(light);
+    const QFont nameFont = overviewFont(12);
 
     // 网格绘制裁到底栏上方，避免半排缩略图从悬浮栏底下穿出。
-    const int clipBottom = height() - 64;
+    const int clipBottom = height() - 76;
     p.save();
     p.setClipRect(QRect(0, 0, width(), qMax(0, clipBottom)));
 
-    // 组标题：小号文字 + 组间留白；不分组时没有标题，这一段自然空转。
-    p.setFont(UiStyle::font(12));
+    // 分组标题：13px SemiBold + 数量副标 + 发丝底线（对齐原型 .sv-ov-group-hd）。
     for (const GroupRun &run : l.groups) {
         if (run.title.isEmpty()) {
             continue;
@@ -783,8 +847,25 @@ void OverviewPanel::paintEvent(QPaintEvent *)
         if (head.bottom() < m.top || head.top() >= clipBottom) {
             continue;
         }
-        p.setPen(muted);
-        p.drawText(head, Qt::AlignLeft | Qt::AlignVCenter, run.title);
+        QFont titleFont = overviewFont(13, QFont::DemiBold);
+        p.setFont(titleFont);
+        p.setPen(fg);
+        const QFontMetrics tfm(titleFont);
+        const int titleW = tfm.horizontalAdvance(run.title);
+        p.drawText(QRect(head.x(), head.y(), titleW + 4, head.height() - 6),
+                   Qt::AlignLeft | Qt::AlignVCenter, run.title);
+        const int gIndex = int(&run - l.groups.constData());
+        if (gIndex >= 0 && gIndex < m_groupCounts.size()) {
+            p.setFont(overviewFont(11));
+            p.setPen(fg3);
+            p.drawText(QRect(head.x() + titleW + 8, head.y(),
+                             head.width() - titleW - 8, head.height() - 6),
+                       Qt::AlignLeft | Qt::AlignVCenter,
+                       tr("%1 张").arg(m_groupCounts.at(gIndex)));
+        }
+        p.setPen(QPen(Chrome::HIG::hairline(light), 1));
+        p.drawLine(QPointF(head.left(), head.bottom() - 0.5),
+                   QPointF(head.right(), head.bottom() - 0.5));
     }
 
     for (int pos = 0; pos < l.cells.size(); ++pos) {
@@ -792,88 +873,139 @@ void OverviewPanel::paintEvent(QPaintEvent *)
         if (cell.bottom() < 0 || cell.top() >= clipBottom) {
             continue;
         }
-        // 顶边被顶栏压住的部分照样要画（上滚时能看到半张卡），只跳过完全离屏的。
         const QRect area = imageRect(pos);
         const int index = m_order.at(pos);
         const bool selected = index == m_current;
         const bool hovered = pos == m_hover;
+        const QImage *image = m_images.object(index);
 
-        // 整卡底板：悬停轻底，选中实底——不是只沿缩略图像素边缘围一圈线。
+        // 保持横竖图自然比例：横图撑满卡片宽，竖图收窄至 72%，统一底对齐。
+        qreal aspect = 4.0 / 3.0;
+        if (image && image->height() > 0) {
+            aspect = qreal(image->width()) / qreal(image->height());
+        }
+        int boxW = aspect < 0.95 ? qRound(area.width() * 0.72) : area.width();
+        int boxH = qRound(boxW / qMax(0.1, aspect));
+        if (boxH > area.height()) {
+            boxH = area.height();
+            boxW = qRound(boxH * aspect);
+        }
+        boxW = qMax(1, boxW);
+        boxH = qMax(1, boxH);
+        const QRect thumbBox(area.center().x() - boxW / 2,
+                             area.bottom() - boxH + 1, boxW, boxH);
+
+        // 卡片外框（Finder 风格）：悬停轻底、选中 Apple Blue 柔底。
+        const QRectF frameRect = QRectF(thumbBox).adjusted(-4, -4, 4, 4);
         if (selected || hovered) {
             p.setPen(Qt::NoPen);
-            p.setBrush(selected ? UiStyle::overview::cardSelected()
-                                : UiStyle::overview::cardHover());
-            p.drawRoundedRect(cell, kTileRadius, kTileRadius);
+            p.setBrush(selected ? Chrome::HIG::accentSoft(light) : Chrome::HIG::hover(light));
+            p.drawRoundedRect(frameRect, kTileRadius, kTileRadius);
         }
 
-        // 缩略图按原始宽高比等比放进卡片图片区，不拉伸。
-        QRect fitted = area.adjusted(kThumbPadX, kThumbPadY, -kThumbPadX, -kThumbPadY);
-        if (const QImage *image = m_images.object(index)) {
-            const QSize scaled = image->size().scaled(fitted.size(), Qt::KeepAspectRatio);
-            fitted = QRect(fitted.center().x() - scaled.width() / 2,
-                           fitted.center().y() - scaled.height() / 2,
-                           scaled.width(), scaled.height());
-        }
-
+        // 缩略图圆角盒 + 细描边 / 选中蓝环。
         QPainterPath clip;
-        clip.addRoundedRect(QRectF(fitted), kThumbRadius, kThumbRadius);
+        clip.addRoundedRect(QRectF(thumbBox), kThumbRadius, kThumbRadius);
         p.save();
         p.setClipPath(clip);
-        if (const QImage *image = m_images.object(index)) {
-            p.drawImage(fitted, *image);
+        if (image) {
+            p.drawImage(thumbBox, *image);
         } else {
             p.fillPath(clip, UiStyle::overview::thumbPlaceholder());
             if (m_failed.contains(index)) {
-                p.setPen(muted);
-                p.setFont(UiStyle::font(12));
-                p.drawText(fitted, Qt::AlignCenter, tr("无法预览"));
+                p.setPen(fg2);
+                p.setFont(overviewFont(12));
+                p.drawText(thumbBox, Qt::AlignCenter, tr("无法预览"));
             }
         }
         p.restore();
-
-        // 文件名默认隐藏；悬停、选中与键盘聚焦（选中项在键盘焦点的这次会话里）才出现。
-        const bool showName = selected || hovered;
-        if (showName) {
-            const QRect nameRect(cell.x() + m.cardPadX,
-                                 cell.y() + m.cardPadTop + m.imageH + 1,
-                                 qMax(1, cell.width() - 2 * m.cardPadX),
-                                 m.nameH - 1);
-            const QString name = QFileInfo(m_files.at(index)).fileName();
-            p.setFont(nameFont);
-            const QFontMetrics fm(nameFont);
-            if (selected) {
-                // 图二口径：选中文件名是蓝底白字的独立小底板，不是普通文字。
-                const QString elided = fm.elidedText(name, Qt::ElideMiddle,
-                                                     qMax(1, nameRect.width() - 16));
-                const int textW = fm.horizontalAdvance(elided);
-                const QRect chip(nameRect.center().x() - (textW + 16) / 2,
-                                 nameRect.y() + (nameRect.height() - 20) / 2,
-                                 textW + 16, 20);
-                p.setPen(Qt::NoPen);
-                p.setBrush(UiStyle::overview::nameChip());
-                p.drawRoundedRect(chip, kNameChipRadius, kNameChipRadius);
-                p.setPen(UiStyle::overview::nameChipText());
-                p.drawText(chip, Qt::AlignCenter, elided);
-            } else {
-                p.setPen(UiStyle::overview::nameText());
-                p.drawText(nameRect, Qt::AlignHCenter | Qt::AlignVCenter,
-                           fm.elidedText(name, Qt::ElideMiddle, nameRect.width()));
-            }
+        if (selected) {
+            QColor glow = accent;
+            glow.setAlphaF(0.24);
+            p.setPen(QPen(glow, 4));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(QRectF(thumbBox).adjusted(-1, -1, 1, 1),
+                              kThumbRadius + 1, kThumbRadius + 1);
+            p.setPen(QPen(accent, 1.5));
+            p.drawRoundedRect(QRectF(thumbBox).adjusted(0.75, 0.75, -0.75, -0.75),
+                              kThumbRadius, kThumbRadius);
+        } else {
+            p.setPen(QPen(light ? QColor(0, 0, 0, 20) : QColor(255, 255, 255, 20), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(QRectF(thumbBox).adjusted(0.5, 0.5, -0.5, -0.5),
+                              kThumbRadius, kThumbRadius);
         }
 
-        // 键盘聚焦环：只在「最近一次交互来自键盘」时出，与鼠标选中态分开
-        // （选中底板本身已由整卡实底表达）。
+        // 角标（HDR / 实况 / PSD）：右上角深色半透明小标签。
+        const QString badge = badgeFor(index);
+        if (!badge.isEmpty()) {
+            QFont bf = overviewFont(9, QFont::DemiBold);
+            const QFontMetrics bfm(bf);
+            const int bw = bfm.horizontalAdvance(badge) + 10;
+            const int bh = 14;
+            const QRectF badgeRect(thumbBox.right() - 5 - bw + 1, thumbBox.top() + 5, bw, bh);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(18, 18, 22, 184));
+            p.drawRoundedRect(badgeRect, 4, 4);
+            p.setFont(bf);
+            p.setPen(QColor(255, 255, 255, 235));
+            p.drawText(badgeRect, Qt::AlignCenter, badge);
+        }
+
+        // 文件名：常显；选中为 macOS Finder 风格 Apple Blue 胶囊 + 白字。
+        const QRect nameRect(cell.x() + m.cardPadX,
+                             cell.y() + m.cardPadTop + m.imageH + 7,
+                             qMax(1, cell.width() - 2 * m.cardPadX),
+                             m.nameH);
+        const QString name = QFileInfo(m_files.at(index)).fileName();
+        const QFontMetrics fm(nameFont);
+        if (selected) {
+            QFont chipFont = overviewFont(12, QFont::Medium);
+            const QFontMetrics cfm(chipFont);
+            const QString elided = cfm.elidedText(name, Qt::ElideMiddle,
+                                                  qMax(1, nameRect.width() - 16));
+            const int textW = cfm.horizontalAdvance(elided);
+            const QRect chip(nameRect.center().x() - (textW + 14) / 2,
+                             nameRect.y() + (nameRect.height() - 20) / 2,
+                             textW + 14, 20);
+            p.setPen(Qt::NoPen);
+            p.setBrush(accent);
+            p.drawRoundedRect(QRectF(chip), kNameChipRadius, kNameChipRadius);
+            p.setFont(chipFont);
+            p.setPen(QColor(Qt::white));
+            p.drawText(chip, Qt::AlignCenter, elided);
+        } else {
+            p.setFont(nameFont);
+            p.setPen(fg2);
+            p.drawText(nameRect, Qt::AlignHCenter | Qt::AlignVCenter,
+                       fm.elidedText(name, Qt::ElideMiddle, nameRect.width()));
+        }
+
+        // 键盘聚焦环：只在「最近一次交互来自键盘」时出。
         if (selected && m_keyboardFocus && hasFocus()) {
-            p.setPen(QPen(UiStyle::interactive(), 2));
+            p.setPen(QPen(Chrome::HIG::accentRing(light), 2));
             p.setBrush(Qt::NoBrush);
             p.drawRoundedRect(QRectF(cell).adjusted(1, 1, -1, -1), kTileRadius, kTileRadius);
         }
     }
     p.restore();
 
+    // 细滚动条（原型 7px 圆角灰条）。
+    const int maxSc = maxScroll();
+    if (maxSc > 0) {
+        const int trackTop = m.top;
+        const int trackH = qMax(1, height() - m.top - m.bottomReserve);
+        const int contentH = qMax(1, contentHeight());
+        const int thumbH = qMax(40, qRound(qreal(trackH) * trackH / contentH));
+        const int thumbY = trackTop + qRound(qreal(qMax(0, trackH - thumbH)) * m_scroll / maxSc);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(128, 128, 136, 82));
+        p.drawRoundedRect(QRectF(width() - 10, thumbY, 7, thumbH), 3.5, 3.5);
+    }
+
     // 左下状态行：图片总览 · N 张
-    p.setPen(muted);
-    p.setFont(UiStyle::font(12));
+    p.setPen(fg2);
+    p.setFont(overviewFont(12));
     p.drawText(QRect(m.marginX, height() - 30, width() - 2 * m.marginX, 20),
                Qt::AlignLeft | Qt::AlignVCenter,
                tr("图片总览 · %1 张").arg(m_files.size()));

@@ -32,6 +32,11 @@ public:
     void relayout();
     int currentIndex() const { return m_current; }
     bool currentInView() const;
+    // #115：缩略图角标（HDR / 实况 / PSD）。由宿主按文件下标喂入；
+    // 未喂入时仅对 PSD / EXR / HDR 后缀做保守兜底推断。
+    void setBadge(int index, const QString &text);
+    void setBadges(const QHash<int, QString> &badges);
+    QString badgeFor(int index) const;
 
 signals:
     void activateImage(int index);
@@ -63,6 +68,7 @@ private:
     QTimer *m_fadeTimer = nullptr;           // 逐格淡入 / 描边交叉淡化期间推进重绘
     QElapsedTimer m_paintClock;
     QHash<int, qint64> m_tileFade;           // index → 异步缩略图淡入起始时刻
+    QHash<int, QString> m_badges;            // index → 角标文字（HDR / 实况 / PSD）
     QStringList m_files;
     QVector<QSize> m_sizes;
     QVector<int> m_positions;

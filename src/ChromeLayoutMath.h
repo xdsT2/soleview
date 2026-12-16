@@ -12,6 +12,51 @@
 
 namespace ChromeLayoutMath {
 
+// #115 主界面 Apple HIG 融合布局常量（对齐 20261216 定稿原型）。
+inline constexpr int kTopBarHeight = 38;        // 顶栏统一高度
+inline constexpr int kDockHeight = 44;          // 底栏三形态统一高度
+inline constexpr int kDockBottomFloating = 25;  // Floating / Capsule 距窗口底边 25px
+inline constexpr int kDockBottomEdge = 0;       // Edge 贴紧最底边
+inline constexpr int kStatusBottomFloating = 5; // 悬浮 / 长胶囊可见时底角文字距底 5px
+inline constexpr int kStatusBottomEdge = 50;    // 贴底工具条可见时底角文字距底 50px
+inline constexpr int kStatusBottomHidden = 8;   // 底栏收起时底角文字距底 8px
+inline constexpr int kTopRevealZone = 54;       // 顶栏边缘热区高度
+inline constexpr int kBottomRevealZone = 84;    // 底栏边缘热区高度
+inline constexpr int kTopNarrowBreakpoint = 540; // 窄档：折叠顶栏文字、窗控收窄
+inline constexpr int kTopMediumBreakpoint = 780; // 中档参考断点（原型 max-width）
+
+// 底栏距窗口底边的像素（Edge = 0，Floating / Capsule = 25）。
+inline int dockBottomOffset(bool dockEdge)
+{
+    return dockEdge ? kDockBottomEdge : kDockBottomFloating;
+}
+
+// 底栏控件顶边 y（窗口/内容坐标）。MainWindow 可用它替代硬编码 -61。
+inline int dockTopY(int contentY, int contentH, int dockHeight, bool dockEdge)
+{
+    return contentY + contentH - dockHeight - dockBottomOffset(dockEdge);
+}
+
+// 底角元信息距窗口底边的像素（错层规则唯一真源）。
+inline int statusBottomGap(bool dockVisible, bool dockEdge)
+{
+    if (!dockVisible) {
+        return kStatusBottomHidden;
+    }
+    return dockEdge ? kStatusBottomEdge : kStatusBottomFloating;
+}
+
+// 实况芯片距窗口底边的像素（原型 .sv-live-chip 各态）。
+inline int liveChipBottom(bool dockVisible, bool dockEdge, bool filmstripVisible)
+{
+    if (dockEdge) {
+        if (filmstripVisible) return 136;
+        return dockVisible ? 56 : 26;
+    }
+    if (filmstripVisible) return 156;
+    return dockVisible ? 78 : 28;
+}
+
 // 胶片栏下缘锚点（窗口坐标）：
 //   底栏可见时避让胶囊 8px；底栏收起时距内容区下缘 16px；
 //   GIF 播放栏可见时优先贴播放栏上缘 8px（不破坏叠加场景）。

@@ -29,6 +29,45 @@ class QContextMenuEvent;
 // ---------------------------------------------------------------------------
 namespace Chrome {
 
+// ===========================================================================
+// 主界面 Apple HIG 融合令牌（20261216 定稿原型 --sv-* 局部收敛）
+// ---------------------------------------------------------------------------
+// 颜色数值逐条对齐《SoleView-主界面Apple风格融合重设计-定稿原型-20261216.html》
+// 的深/浅两套 --sv-* 变量；Wave 2 统一上提到 UiStyle.h 前先集中在这里，
+// 避免 Chrome / 胶片栏 / 总览 / 实况芯片各自散写裸色。
+// ===========================================================================
+namespace HIG {
+inline QColor rgba(int r, int g, int b, qreal a)
+{
+    return QColor(r, g, b, qRound(qBound(0.0, a, 1.0) * 255.0));
+}
+
+inline QColor canvasBg(bool light)    { return light ? QColor(0xEF, 0xEF, 0xF2) : QColor(0x14, 0x14, 0x16); }
+inline QColor fg(bool light)          { return light ? rgba(24, 24, 28, 0.92) : rgba(255, 255, 255, 0.92); }
+inline QColor fg2(bool light)         { return light ? rgba(24, 24, 28, 0.58) : rgba(255, 255, 255, 0.62); }
+inline QColor fg3(bool light)         { return light ? rgba(24, 24, 28, 0.38) : rgba(255, 255, 255, 0.40); }
+inline QColor accent(bool light)      { return light ? QColor(0x00, 0x7A, 0xFF) : QColor(0x0A, 0x84, 0xFF); }
+inline QColor accentHi(bool light)    { return light ? QColor(0x00, 0x66, 0xD6) : QColor(0x38, 0x98, 0xFF); }
+inline QColor accentSoft(bool light)  { return light ? rgba(0, 122, 255, 0.14) : rgba(10, 132, 255, 0.20); }
+inline QColor accentRing(bool light)  { return light ? rgba(0, 122, 255, 0.55) : rgba(10, 132, 255, 0.68); }
+inline QColor topbarBg(bool light)    { return light ? rgba(246, 246, 249, 0.80) : rgba(24, 24, 27, 0.74); }
+inline QColor topbarSolid(bool light) { return light ? rgba(247, 247, 250, 0.95) : rgba(26, 26, 29, 0.94); }
+inline QColor glass(bool light)       { return light ? rgba(251, 251, 253, 0.84) : rgba(30, 30, 34, 0.78); }
+inline QColor glassStrong(bool light) { return light ? rgba(252, 252, 254, 0.93) : rgba(32, 32, 37, 0.88); }
+inline QColor popover(bool light)     { return light ? rgba(252, 252, 254, 0.95) : rgba(34, 34, 39, 0.92); }
+inline QColor card(bool light)        { return light ? rgba(0, 0, 0, 0.032) : rgba(255, 255, 255, 0.048); }
+inline QColor cardBorder(bool light)  { return light ? rgba(0, 0, 0, 0.07) : rgba(255, 255, 255, 0.075); }
+inline QColor hover(bool light)       { return light ? rgba(0, 0, 0, 0.065) : rgba(255, 255, 255, 0.09); }
+inline QColor press(bool light)       { return light ? rgba(0, 0, 0, 0.11) : rgba(255, 255, 255, 0.15); }
+inline QColor hairline(bool light)    { return light ? rgba(0, 0, 0, 0.085) : rgba(255, 255, 255, 0.09); }
+inline QColor spec(bool light)        { return light ? rgba(255, 255, 255, 0.88) : rgba(255, 255, 255, 0.16); }
+inline QColor winBorder(bool light)   { return light ? rgba(0, 0, 0, 0.14) : rgba(255, 255, 255, 0.13); }
+inline QColor danger(bool light)      { return light ? QColor(0xFF, 0x3B, 0x30) : QColor(0xFF, 0x45, 0x3A); }
+inline QColor track(bool light)       { return light ? rgba(0, 0, 0, 0.16) : rgba(255, 255, 255, 0.20); }
+inline QColor thumb(bool light)       { return QColor(0xFF, 0xFF, 0xFF); }
+inline QColor statusShadow(bool light) { return light ? rgba(255, 255, 255, 0.75) : rgba(0, 0, 0, 0.88); }
+} // namespace HIG
+
 // resources/skin 目录解析（构建树与部署树都覆盖）
 QString skinDir();
 QPixmap skinPixmap(const QString &name);
@@ -132,13 +171,22 @@ public:
     // 三个独立状态中的两个：顶部工具栏锁定 / 图片窗口置顶。
     // 底栏锁定由 ControlBar 自己持有，三者互不代管。
     void setTopLocked(bool locked);
+    // 兼容口：旧版按「总览 / 空态」切换实底。等价于 setSolidBackground(on)。
     void setOverlayBackground(bool on);
+    // #115：显式控制顶栏实底态（overview / empty 用实底，单图用毛玻璃半透）。
+    void setSolidBackground(bool solid);
+    bool isSolidBackground() const { return m_solidBackground; }
     bool isTopLocked() const { return m_topLocked; }
     void setPinned(bool pinned);
     bool isPinned() const { return m_pinned; }
     void setLayerButtonVisible(bool visible);
     void setLayerState(bool available, bool open);
     bool layersAvailable() const { return m_layersAvailable; }
+    // #115：浏览 / HDR 按钮的持续激活态（总览、双页并排或弹层打开时亮显）。
+    void setBrowseActive(bool active);
+    bool isBrowseActive() const { return m_browseActive; }
+    void setHdrActive(bool active);
+    bool isHdrActive() const { return m_hdrActive; }
     // 「打开」选择器对话框存续期间，本顶栏发起按钮保持 Filled（2026-11-25 填充态跟随生命周期单）。
     void setOpenPickerActive(bool active);
     bool isOpenPickerActive() const { return m_openPickerActive; }
@@ -216,11 +264,14 @@ private:
     QString m_title;
     bool m_topLocked = false;
     bool m_overlayBackground = false;
+    bool m_solidBackground = false;
     bool m_pinned = false;
     bool m_showLayers = false;
     bool m_layersAvailable = false;
     bool m_layersOpen = false;
     bool m_openPickerActive = false;
+    bool m_browseActive = false;
+    bool m_hdrActive = false;
     int m_hover = -1;
     int m_press = -1;
     int m_focus = -1;
@@ -240,6 +291,10 @@ public:
     explicit ControlBar(QWidget *parent = nullptr);
 
     void setPage(int current, int total);
+    // #115：进度滑条悬停 / 拖拽浮标显示「N / Total · 文件名」。
+    // 文件名由宿主同步；为空时退化为「N / Total」。
+    void setCurrentFileName(const QString &fileName);
+    QString currentFileName() const { return m_currentFileName; }
     // 图片总览入口的选中态（总览打开时保持按下样式）。
     void setOverviewActive(bool active);
     // 总览内的分组态：为真时按钮点亮（Filled 图标 + 中性底板）。
@@ -424,6 +479,7 @@ private:
     bool m_savePending = false;   // #6：有待无损写回的几何变更
     int m_page = 1;              // 1-based 当前页
     int m_pageCount = 0;         // 0 = 未打开；1 = 单张（滑杆禁用）
+    QString m_currentFileName;   // #115：滑条浮标里的当前文件名
     QPointF m_capsulePointer{-1, -1};
     int m_pressPage = 1;
     QString m_zoomText = QStringLiteral("100%");
@@ -533,9 +589,19 @@ public:
     // 「用小字体显示 EXIF / 文件信息」：底部信息行 11px ↔ 10px。
     void setSmallFont(bool small);
     bool smallFont() const { return m_smallFont; }
-    // 底部控制岛显示时把信息行抬到岛上方，避免被岛压住半行字。
+    // 兼容口：额外把信息行再向上抬 inset 像素（胶片栏 / 播放栏避让沿用）。
     void setBottomInset(int inset);
     int bottomInset() const { return m_bottomInset; }
+    // #115：底角元信息错层。显式感知当前底栏形态与显隐：
+    //   Floating / Capsule 可见 → 距底 5px；Edge 可见 → 距底 50px；
+    //   底栏收起 → 距底 8px。底栏自身抬升 25px 由 ChromeLayoutMath 提供。
+    void setDockStyle(ControlBar::Style style);
+    ControlBar::Style dockStyle() const { return m_dockStyle; }
+    void setDockVisible(bool visible);
+    bool dockVisible() const { return m_dockVisible; }
+    void setDockState(ControlBar::Style style, bool visible);
+    // 当前实际生效的距底像素（兼容 inset 优先，便于探针与单测核对）。
+    int effectiveBottomGap() const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -545,6 +611,8 @@ private:
     QString m_counter;
     bool m_smallFont = false;
     int m_bottomInset = 0;
+    ControlBar::Style m_dockStyle = ControlBar::Style::Floating;
+    bool m_dockVisible = false;
 };
 
 // ============================ 空状态 ============================
@@ -577,6 +645,7 @@ protected:
 
 private:
     QRect primaryRect() const;
+    int contentTop() const;
     int m_hover = -1;
     int m_press = -1;
     QString m_status;

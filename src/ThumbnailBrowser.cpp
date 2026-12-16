@@ -17,12 +17,12 @@
 #include "UiStyle.h"
 
 namespace {
-constexpr int kSide = 14;
-constexpr int kVertical = 9;
-constexpr int kGap = 9;
-constexpr int kRing = 3;
-constexpr int kRadius = 9;
-constexpr int kTrayRadius = 18;
+constexpr int kSide = 12;
+constexpr int kVertical = 8;
+constexpr int kGap = 7;
+constexpr int kRing = 2;
+constexpr int kRadius = 8;
+constexpr int kTrayRadius = 16;
 constexpr int kMaxPending = 8;
 constexpr int kRevealOpenMs = 160;    // 展开：淡入 + 遮罩由中间向两端
 constexpr int kRevealCloseMs = 115;   // 收起：内容先减淡，托盘再收
@@ -31,6 +31,18 @@ constexpr qreal kRevealExpand = 20.0; // 展开时左右两侧各让出的起始
 constexpr int kTileFadeMs = 80;       // 异步加载完成的单张淡入
 constexpr int kRingSwapMs = 100;      // 选中描边交叉淡化
 constexpr int kCenterMs = 180;        // 切图自动居中（快速减速、无回弹）
+
+QString inferredBadge(const QString &path)
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("psd") || suffix == QLatin1String("psb")) {
+        return QStringLiteral("PSD");
+    }
+    if (suffix == QLatin1String("exr") || suffix == QLatin1String("hdr")) {
+        return QStringLiteral("HDR");
+    }
+    return QString();
+}
 }
 
 ThumbnailBrowser::ThumbnailBrowser(ImageCache *cache, QWidget *parent)
@@ -91,6 +103,7 @@ void ThumbnailBrowser::setFiles(const QStringList &files, int currentIndex)
             index = -1;
         m_failed.clear();
         m_tileFade.clear();
+        m_badges.clear();
         m_prevCurrent = -1;
         m_center->stop();
         m_pressed = m_hover = -1;
@@ -127,6 +140,46 @@ void ThumbnailBrowser::setCurrent(int index)
     }
 }
 
+void ThumbnailBrowser::setBadge(int index, const QString &text)
+{
+    if (index < 0) {
+        return;
+    }
+    const QString clean = text.trimmed();
+    if (clean.isEmpty()) {
+        if (m_badges.remove(index) > 0) {
+            update();
+        }
+        return;
+    }
+    if (m_badges.value(index) == clean) {
+        return;
+    }
+    m_badges.insert(index, clean);
+    update();
+}
+
+void ThumbnailBrowser::setBadges(const QHash<int, QString> &badges)
+{
+    if (m_badges == badges) {
+        return;
+    }
+    m_badges = badges;
+    update();
+}
+
+QString ThumbnailBrowser::badgeFor(int index) const
+{
+    if (index < 0 || index >= m_files.size()) {
+        return QString();
+    }
+    const auto it = m_badges.constFind(index);
+    if (it != m_badges.constEnd() && !it.value().trimmed().isEmpty()) {
+        return it.value().trimmed();
+    }
+    return inferredBadge(m_files.at(index));
+}
+
 void ThumbnailBrowser::setExpanded(bool expanded)
 {
     if (expanded == m_expanded || (expanded && m_files.isEmpty()))
@@ -154,7 +207,7 @@ void ThumbnailBrowser::place(int availableWidth, int bottom)
     if (m_availableWidth != availableWidth) {
         m_centerCurrent = true;
         m_availableWidth = availableWidth;
-        const int preview = qBound(54, 72 + (availableWidth - 860) / 40, 84);
+        const int preview = qBound(44, 52 + (availableWidth - 860) / 60, 60);
         if (preview != m_previewHeight) {
             m_previewHeight = preview;
             m_positionsDirty = true;
@@ -327,6 +380,7 @@ void ThumbnailBrowser::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+    const bool light = UiStyle::isLight();
     const qreal progress = m_reveal->currentValue().toReal();
     const bool reduced = Chrome::reducedMotion();
     const bool closing = m_reveal->direction() == QAbstractAnimation::Backward;
@@ -340,13 +394,24 @@ void ThumbnailBrowser::paintEvent(QPaintEvent *)
     const QRectF tray = QRectF(rect()).adjusted(.5 + growX, .5 + growY, -.5 - growX, -.5);
     QPainterPath shape;
     shape.addRoundedRect(tray, kTrayRadius, kTrayRadius);
-    painter.setPen(UiStyle::filmstripEdge());
-    painter.setBrush(UiStyle::filmstripSurface());
+    // #115：毛玻璃底板 + 圆角 + 发丝描边 + 顶部内高光（对齐 20261216 原型 .sv-filmstrip）。
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(Chrome::HIG::glass(light));
+    painter.drawPath(shape);
+    painter.save();
+    painter.setClipPath(shape);
+    painter.setPen(QPen(Chrome::HIG::spec(light), 1));
+    painter.drawLine(QPointF(tray.left() + kTrayRadius * 0.6, tray.top() + 1.0),
+                     QPointF(tray.right() - kTrayRadius * 0.6, tray.top() + 1.0));
+    painter.restore();
+    painter.setPen(QPen(Chrome::HIG::hairline(light), 1));
+    painter.setBrush(Qt::NoBrush);
     painter.drawPath(shape);
     if (m_files.isEmpty() || m_positions.size() < 2)
         return;
 
     painter.setClipPath(shape);
+    const QColor accent = Chrome::HIG::accent(light);
     // 选中描边交叉淡化进度：旧描边淡出、新描边淡入（100ms，可被下一次切换打断）。
     const qreal ringT = reduced ? 1.0
         : qBound(0.0, qreal(m_paintClock.elapsed() - m_ringSwapMs) / kRingSwapMs, 1.0);
@@ -361,8 +426,18 @@ void ThumbnailBrowser::paintEvent(QPaintEvent *)
         const bool isHover = index == m_hover && !isCur && !isPrev;
         if (isCur || isPrev || isHover) {
             painter.setOpacity(progress * (isCur ? ringT : (isPrev ? 1.0 - ringT : 1.0)));
-            painter.setBrush(UiStyle::filmstripInset());
-            painter.setPen(QPen(UiStyle::filmstripOutline(), (isCur || isPrev) ? 2 : 1));
+            painter.setBrush(Qt::NoBrush);
+            if (isCur || isPrev) {
+                // Apple Blue 选中描边 + 柔和外发光。
+                QColor glow = accent;
+                glow.setAlphaF(0.26);
+                painter.setPen(QPen(glow, 4));
+                painter.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5),
+                                        kRadius + 1.5, kRadius + 1.5);
+                painter.setPen(QPen(accent, 2));
+            } else {
+                painter.setPen(QPen(Chrome::HIG::hairline(light), 1));
+            }
             painter.drawRoundedRect(tile.adjusted(1, 1, -1, -1), kRadius + 1, kRadius + 1);
         }
         // 异步补齐的单张 80ms 淡入；缓存命中与失败占位不参与，立即出现。
@@ -377,28 +452,49 @@ void ThumbnailBrowser::paintEvent(QPaintEvent *)
                     tileAlpha = qreal(age) / kTileFadeMs;
             }
         }
-        painter.setOpacity(progress * contentFade * tileAlpha);
+        // 非选中 / 非悬停缩略图压到 0.78，选中与悬停恢复 1.0（原型 .sv-fs-item 语义）。
+        const qreal tileDim = (isCur || isHover) ? 1.0 : 0.78;
+        painter.setOpacity(progress * contentFade * tileAlpha * tileDim);
         QPainterPath clip;
         clip.addRoundedRect(preview, kRadius, kRadius);
         painter.save();
         painter.setClipPath(clip, Qt::IntersectClip);
-        painter.fillPath(clip, UiStyle::filmstripInset());
+        painter.fillPath(clip, light ? QColor(0xe3, 0xe3, 0xe8) : QColor(0x1c, 0x1c, 0x20));
         if (const QImage *image = m_images.object(index)) {
             const QSizeF size = QSizeF(image->size()).scaled(preview.size(), Qt::KeepAspectRatio);
             painter.drawImage(QRectF(preview.center() - QPointF(size.width(), size.height()) / 2, size),
                               *image);
         } else if (m_failed.contains(index)) {
-            painter.setPen(UiStyle::filmstripOutline());
+            painter.setPen(Chrome::HIG::fg3(light));
             painter.drawText(preview, Qt::AlignCenter, tr("无法预览"));
         }
         painter.restore();
+
+        // 角标（HDR / 实况 / PSD）：右下角深色半透明小标签。
+        const QString badge = badgeFor(index);
+        if (!badge.isEmpty()) {
+            painter.setOpacity(progress * contentFade * tileAlpha);
+            QFont bf = font();
+            bf.setPixelSize(9);
+            bf.setWeight(QFont::DemiBold);
+            const QFontMetrics bfm(bf);
+            const int bw = bfm.horizontalAdvance(badge) + 8;
+            const int bh = 13;
+            const QRectF badgeRect(preview.right() - 3 - bw, preview.bottom() - 3 - bh, bw, bh);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(16, 16, 20, 189));
+            painter.drawRoundedRect(badgeRect, 3.5, 3.5);
+            painter.setFont(bf);
+            painter.setPen(QColor(255, 255, 255));
+            painter.drawText(badgeRect, Qt::AlignCenter, badge);
+        }
     }
 
     painter.setOpacity(progress);
     auto fade = [&](int edge, int direction) {
         const int extent = kSide + 5;
         QLinearGradient gradient(edge, 0, edge + direction * extent, 0);
-        QColor color = UiStyle::filmstripSurface();
+        QColor color = Chrome::HIG::glass(light);
         gradient.setColorAt(0, color);
         color.setAlpha(0);
         gradient.setColorAt(1, color);

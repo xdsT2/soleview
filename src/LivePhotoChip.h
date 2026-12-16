@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+class QTimer;
+
 // 主窗「实况播放」入口（B1 / Issue #12）。
 // ---------------------------------------------------------------------------
 // 只对「探测命中实况视频」的图片出现；与 PanoChip 同一套胶囊视觉（半透明深色、
@@ -15,6 +17,9 @@ public:
     explicit LivePhotoChip(QWidget *parent = nullptr);
 
     void setActive(bool active);  // false = 隐藏（当前图不是实况图）
+    // #115：Apple Vibrancy 胶囊 + 动态呼吸播放态（true = 正在播放实况）。
+    void setPlaying(bool playing);
+    bool isPlaying() const { return m_playing; }
     QSize sizeHint() const override;
 
 signals:
@@ -28,7 +33,13 @@ protected:
     void leaveEvent(QEvent *event) override;
 
 private:
+    void syncBreathTimer();
+    QString currentLabel() const;
+
     bool m_active = false;
     bool m_hover = false;
     bool m_pressed = false;
+    bool m_playing = false;
+    qreal m_phase = 0.0;
+    QTimer *m_breathTimer = nullptr;
 };
