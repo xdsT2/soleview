@@ -1,19 +1,21 @@
 # 图像管线：现状核查与演进路线
 
-> 2026-12-11 · 简栏 · 基于 `src/` 实际代码核查，非文档推断。
-> 结论先行：**调度层已到生产级，不构成瓶颈；真短板在成像层。**
+> 原于 2026-12-11 基于 `src/` 实际代码核查，2026-12-16 对照 `v0.9.2`（`0e5802e`）补充最新进展，非文档推断。
+> 结论先行：**调度层已到生产级，不构成瓶颈；成像层在 0.9.2 已补齐中灰曝光、四条全局色调映射曲线、Ultra HDR JPEG 与流式瓦片 ICC，剩余真短板集中在局部自适应色调映射与原生分块 TIFF 的 ICC 互斥。**
 
 ---
 
 ## 一、核查结论
 
-`ARCHITECTURE.md` 停留在 0.6.2 的描述，未覆盖已经落地的瓦片 / 金字塔 / RHI 那条线。按代码实际形态，管线分两段：
+`ARCHITECTURE.md` 已于 2026-12-14 同步至 `v0.9.2` 并覆盖瓦片 / 金字塔 / RHI 概览；本文聚焦图像管线的现状核查与成像层演进。按代码实际形态，管线分两段：
 
 **调度层（读哪块、什么时候读、读多少）** —— 完备。
 
 | 机制 | 位置 | 说明 |
 |---|---|---|
 | 瓦片源抽象 | `ITileSource.h` | 换源不改调用方；`PyramidEngine` 与 `TileStoreSource` 两个实现 |
+| 瓦片持久化 | `TileStore.h` / `TileStoreSource.h` | `tiles/v3` 256 行带打包（`.svp` 块索引 + CRC32 + 原子整带写盘），已落盘层由 `TileStoreSource` 走后台异步并发读盘（GUI 线程零同步读盘） |
+| 性能预算闸门 | `PerfBudget.h` | 四档预算（低 / 中 / 高 / 无限制）控制冷开整图直出上限，超档位或超可用物理内存 60% 自动回落单遍流式 |
 | LOD 选层 | `PyramidMath::chooseLevel()` | `|log2(ratio)|` 打分，选「每层像素最接近 1 屏幕像素」的层 |
 | 视口命中 | `PyramidMath::visibleTileSpan()` | 边界块必含、不越界 |
 | 句柄池 | `PyramidEngine::m_readPool` | 每 worker 独占 `TIFF*`；池锁与 `m_ioMutex` 分离，借还不串行化并发读块 |
@@ -23,7 +25,7 @@
 | 取消检查点 | `ImageCache::m_cancelToken` | QtConcurrent 不可中断，worker 自埋检查点 |
 | 全局预算 | `MemoryBudgetLedger` + `evictForBudget()` | 跨源淘汰，瓦片源可被 `trimTileCache()` 回收 |
 
-**成像层（读到像素之后怎么变成屏幕上的颜色）** —— 有缺口。
+**成像层（读到像素之后怎么变成屏幕上的颜色）** —— 0.9.2 已补齐基础 HDR 链路，但仍有结构性缺口。
 
 ---
 
@@ -43,32 +45,26 @@
 
 ### P1（真短板，值得排期）
 
-**P1-1：tone mapping 只有全局单曲线。**
+**P1-1：tone mapping 仍全为全局曲线，缺局部自适应。**
 
-`ToneMap.cpp` 的实现质量不低：
+当前代码存在两条并行的 SDR 映射实现：
 
-- ACES 近似（Narkowicz 2015），系数正确
-- **99.5% 分位白点自适应**，并把白点锚回 255（除以 `aces(1.0)`）——这一步是实战经验，不做的话暗调内容整体发灰
-- 采样封顶 40 万点，避免白点统计自身成瓶颈
-- 16bit 全量 LUT（65536 项），一次排序建表、逐像素查表
-- 浮点格式先折 16bit；8bit SDR 一个像素不动
+- **线性 HDR 专用链路（`HdrPreview.cpp`，0.9.2 重写）**：服务 Radiance `.hdr`/`.pic`、OpenEXR `.exr`（`HdrExrDecode`）以及 0.9.2 新增的 **Ultra HDR JPEG 增益图**（`UltraHdrLoader`，随仓静态 `libultrahdr`）。相比 0.9.1 已完成关键升级：
+  - 自动曝光改为有效非黑像素亮度的**对数平均（几何平均）锚定中灰 `kMidGreyKey = 0.18`**（`whitePoint()` 的 99.5% 分位仅保留作高光参考，不再参与曝光归一化），解决有太阳就整幅发暗、无极端高光就过曝的基准漂移；
+  - 在 RGB 域内置四条公开色调映射曲线（`CurveKind`）：**AgX（默认）**、**ACES Fitted**（Stephen Hill 拟合）、**Khronos PBR Neutral**、**亮度域 Reinhard**，避免逐通道压缩导致高光偏色；
+  - 输出 8bit sRGB 时叠加确定性 **Interleaved Gradient Noise（IGN）抖动**消色带，保证多线程分块与单线程逐像素一致。
+- **16bit / 浮点通用回退链路（`ToneMap.cpp`，172 行）**：保留 Narkowicz 2015 ACES 近似 + 99.5% 分位白点 + 采样封顶 40 万点 + 65536 项 16bit LUT（8bit SDR 一像素不动）；该旧开关 `Config::hdrTonemap()` 当前恒为 `false`。
 
-**但它是「一条曲线套全图」：所有像素共用同一张 LUT，零空间自适应。**
+**仍存的短板**：`HdrPreview` 与 `ToneMap` 均属于**全局算子**（零空间自适应），且 `HdrPreview::CurveKind` 的四条曲线目前尚未在 UI 暴露切换（`HdrExrDecode` / `UltraHdrLoader` 默认走 `AgX`）。面对极高对比场景（窗外过曝 + 室内偏暗），全局曲线仍只能在保亮部与保暗部之间二选一——这正是局部自适应算子要解决的问题。
 
-后果：高对比场景（窗外过曝 + 室内偏暗）只能二选一——保亮部则暗部糊死，保暗部则亮部压平。这正是 Luminance HDR 那批算子要解决的问题，也是 `ToneMap.cpp` 166 行装不下的部分。
+**P1-2：原生分块 TIFF 的瓦片路径仍与 ICC 互斥。**
 
-**P1-2：ICC 与瓦片路径互斥。**
+- **流式磁盘瓦片路径已打通 ICC（`TileBuilder` / `RegionProvider` / `TileRowPump` / `TileStoreSource`）**：覆盖 PNG（`#93-b` iCCP 逐行转换）、baseline JPEG 与条带 TIFF（`stripTileEligible(pi, useIcc)`）。开启「使用 ICC」时，建层或按需读带阶段会把非 sRGB ICC 逐行/逐带转换成 sRGB 后落盘或出块；关闭「使用 ICC」时则按资格判定回落整图，避免未开 ICC 的视图误命中已转 sRGB 的 `tiles/v3` 缓存。
+- **原生分块 TIFF（`PyramidEngine`）仍互斥**：`PyramidMath::isEligibleInfo()` 仍以 `info.hasIcc` 拒绝接管（`docs/acceptance/S3a-20261130/` 中的 `icc-576mp-reject.png` / `icc-72mp-fallback.png` 仍对应这一分支），带 ICC 的分块 TIFF 会弹提示并回落原有安全整图/超限路径。
 
-`docs/acceptance/S3a-20261130/` 里两张图已经是这个问题的自证：
+**代价**：带 ICC 的超大**原生分块 TIFF** 一旦要求色彩正确，仍无法享受瓦片按需加载，只能付全图解码代价或被超限门限拒绝。
 
-- `icc-576mp-reject.png` —— 576MP 带 ICC，直接拒绝进瓦片路径
-- `icc-72mp-fallback.png` —— 72MP 带 ICC，回退整图
-
-代码侧对应 `PyramidMath::isEligibleInfo()` 的 `info.hasIcc` 判定与 `stripTileEligible()` 的 `hasIcc && !useIcc` 回落。
-
-**代价：大图一旦要色彩正确，就必须付「6.8 秒 / 峰值 2.3GB」的全图代价。** 这不是性能问题，是能力缺口——用户开 ICC 就没大图，要大图就没色彩正确。
-
-方向：瓦片在**落盘或首次读取时**就完成到 sRGB 的变换，让缓存里存的是已变换像素。`TileStore` 已经是磁盘持久化瓦片，这条路径是通的，但需要处理「ICC 开关切换导致缓存口径失效」——与 `Config` 里 `imageIcc` 的快照语义要对齐，`ImageCache::FrameMeta` 已有同类先例可参照。
+方向：参照流式瓦片路径的口径，把 ICC→sRGB 转换补进 `PyramidEngine` 的瓦片解码/内存缓存层，并在 `imageIcc` 开关切换时同步失效内存瓦片缓存。
 
 ---
 
@@ -129,10 +125,10 @@ base/detail 分离：base 层做大尺度压缩，detail 层保留局部对比�
 
 ## 五、建议动手顺序
 
-1. **Drago 2003** —— 零架构代价，直接在 `ToneMap.cpp` 旁加一个策略，先让用户能选曲线
-2. **测一遍真实高对比样张** —— 找窗景、逆光、夜景，对比 ACES 与 Drago 的暗部表现，用数据决定是否需要继续
-3. **ICC 下沉瓦片层** —— 需要处理缓存口径失效，比算子复杂，单独排期
+1. **暴露 `HdrPreview` 曲线切换并按需补 Drago 2003** —— 0.9.2 已落地 AgX / ACES Fitted / PBR Neutral / Reinhard 四条全局曲线；先按实测决定是否在 HDR 面板暴露切换，以及是否补入零 halo 的 Drago 2003
+2. **测一遍真实高对比样张** —— 找窗景、逆光、夜景，对比 AgX / 其余全局曲线与 Drago 的暗部表现，用数据决定是否需要上局部算子
+3. **补齐原生分块 TIFF（`PyramidEngine`）的 ICC 路径** —— 流式磁盘瓦片（PNG / JPEG / 条带 TIFF）已支持开 ICC 转换，剩 `PyramidEngine` 补齐瓦片级 ICC 转换与开关失效口径
 4. **局部算子（Reinhard 局部 / Durand）** —— 需引入 halo，要连带重算 `kCacheLimit`，作为一次独立的架构演进
 5. **`PyramidTileCache` 换 O(1) LRU** —— 顺手做，任何时候都行
 
-前三步做完，"大图能看"就会变成"大图看得对"，这是当前管线唯一还缺的那一层。
+前三条做完，"大图能看"与"HDR 看得准"的剩余缝隙就会彻底闭合。

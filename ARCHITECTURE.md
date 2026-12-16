@@ -11,7 +11,7 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `main.cpp` | 572 | 入口、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
+| `main.cpp` | 572 | 入口、单实例双管道并行探测（共用 300ms 截止）、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
 | `MainWindow` | 11806+4582+483 + 1003 | 主窗口核心已拆分：`MainWindow.cpp`（主逻辑/交互/调度）、`MainWindow.Smoke.cpp`（无头冒烟入口）、`MainWindow.Probe.cpp`（探针/状态导出） |
 | `Chrome` | 3559 + 595 | 界面外壳：顶部条（含 HDR 入口）、底部胶囊/长胶囊/贴边三档控制栏（宽/中/窄自适应 + 拖拽排序按钮 + 「更多」菜单）、GIF/动图播放条、信息浮层 |
 | `PillToggle` | 254 + 61 | 胶囊式开关控件 |
@@ -25,7 +25,7 @@
 | `ZoomMotion` / `MinimapMath.h` | 113+27 / 90 | 对数空间平滑缩放动画状态机与鸟瞰导航器几何计算（含纯逻辑单元测试） |
 | `ImageCache` | 2256 + 274 | 多车道解码与二级缓存：前台导航单飞、快帧、拖动通道、预读与缩略图缓存；代次隔离 + `PerfBudget` 跨源预算淘汰 |
 | `BootPreloader` | 352 + 42 | 启动预解码（#40）：命令行带图时在建窗前起后台解码，路径 / 图源 mtime+size / 成帧选项全一致才由 `ImageCache` 消费一次；超 `DecodeLimits` 门限、RAW / PSD / SVG / 视口相关矢量直接跳过；token + `reset()` / `forget()` 保证不常驻大图 |
-| `PyramidEngine` / `RegionProvider` / `RhiCanvas` | 750+135 / 414+87 / 602+156 (+61) | 超大图瓦片金字塔（`tiles/v2`–`v3` 磁盘缓存、条带 TIFF 按需读盘、并发句柄池）、区域瓦片提供器与 Qt RHI / D3D11 硬件多瓦片渲染（`RhiTileMath.h`） |
+| `PyramidEngine` / `RegionProvider` / `RhiCanvas` | 750+135 / 414+87 / 602+156 (+61) | 超大图瓦片金字塔（`tiles/v3` 256 行带 `.svp` 磁盘缓存、条带 TIFF 按需读盘、并发句柄池）、区域瓦片提供器与 Qt RHI / D3D11 硬件多瓦片渲染（`RhiTileMath.h`） |
 | `PerfBudget` | 69 + 50 | 设置页四档「性能预算」（低 / 中 / 高 / 无限制）：控制缓存上限与整图直出 / 流式加载回落阈值 |
 | `ImageEffects` | 102 + 18 | 像素处理：反色、裁剪、旋转等 |
 | `ToneMap` / `HdrPreview` | 166+27 / 235+67 | `ToneMap` 基础曲线与 `HdrPreview` 统一 HDR 显示管线：中灰锚定自动曝光、AgX / ACES Fitted / Khronos PBR Neutral / Reinhard 四曲线、曝光 EV 会话态与 8bit 抖动 |
@@ -49,7 +49,7 @@
 | `ZipArchive` / `RarArchive` | 495+102 / 454+48 | ZIP / CBZ / Office / EPUB / APK 及 RAR4 / RAR5 只读解析：内存映射或流式解压，不落盘、不解密、不支持分卷 |
 | `ArchiveStore` | 392 + 78 | 压缩包「虚拟目录」唯一入口：包注册表、虚拟路径拼装/拆分、条目解码；**包内条目路径 = 包路径 + `/` + 条目名** |
 | `PsdLoader` | 331 + 67 | PSD/PSB 解析：`psd_sdk`（BSD-2，vendor）适配层，只覆盖 8bit RGB / PSD v1；整图用文件内原始合成预览，逐层重合成不在范围内 |
-| `LoadError.h` | 16 | 解码失败类别枚举（`Corrupt` / `Unsupported` / `NoCompatPreview`），判定只在 loader 层，UI 只按类别取文案 |
+| `LoadError.h` | 48 | 解码失败类别枚举（`Corrupt` / `Unsupported` / `NoCompatPreview` / `TooLarge` / `ShortMemory` / `CompressedRaw`），判定只在 loader 层，UI 只按类别取文案 |
 | `PanoMetadata` | 320 + 49 | **全景识别**：只扫 JPEG 段头（SOI→SOS 按段长 seek，不整文件读），取 APP1 里 xap/1.0 包，`QXmlStreamReader` 读 GPano 字段，失败退回已知字段名字节扫描；输出 `Complete` / `Suppressed` / `AspectOnly` / `Unsupported` / `NotFound` 与初始视角（heading / pitch / roll / fov）。纯逻辑，可在后台线程调，主窗用代次令牌丢弃过期结果 |
 
 **界面**
@@ -89,10 +89,10 @@
 | 目录 | 说明 |
 |---|---|
 | `shell-ext/` | 资源管理器壳扩展：缩略图提供程序（`IThumbnailProvider`）+ 右键菜单（`IContextMenu`），纯 Win32 裸 COM，不依赖 Qt。64 位 MinGW 静态构建为主交付物（`solethumb.dll`） |
-| `src/pano/` | **360° 全景查看器**：独立可执行目标 `soleview-pano.exe`（`PanoGlobe` 每像素反投视线求经纬 + 双线性采样、`PanoWindow` 交互 + 底部 HUD），支持标准等距柱状图及 `.hdr`/`.exr` 全景与 16K（2GB）大图。只链 `Qt6::Widgets`，**不引第三方全景库、不用 OpenGL**：软件光栅，交互期半分辨率、停手 120ms 补全分辨率 |
-| `src/live/` | **实况照片查看器**：独立可执行目标 `soleview-live.exe`（`LiveVideoDecoder`、`LiveWindow`），支持苹果 Live Photo 与安卓 Motion Photo 的播放控制、逐帧浏览与按帧选存 |
+| `src/pano/` | **360° 全景查看器**：独立可执行目标 `soleview-pano.exe`（在根目录 `CMakeLists.txt` 定义；`PanoGlobe` 每像素反投视线求经纬 + 双线性采样、`PanoWindow` 交互 + 底部 HUD），支持标准等距柱状图及 `.hdr`/`.exr` 全景与 16K（2GB）大图。链接 `Qt6::Widgets`、`Qt6::Network` 与可选 `OpenEXR`（复用主程序 `HdrPreview` / `HdrExrDecode`），**不引第三方全景库、不用 OpenGL**：软件光栅，交互期半分辨率、停手 120ms 补全分辨率 |
+| `src/live/` | **实况照片查看器**：独立可执行目标 `soleview-live.exe`（`LiveVideoDecoder`、`LiveWindow`），支持苹果 Live Photo 与安卓 Motion Photo 的播放控制、逐帧浏览与按帧选存；链接 `Qt6::Widgets`、`Psd`（复用 `ZipArchive` / miniz）及 Windows Media Foundation 系统导入库（零新增 DLL，解码失败时回落 `PATH` 里的 `ffmpeg.exe`） |
 | `shared/` | 跨目标共享头（`sole_config_keys.h`），统一主程序与辅助工具配置键口径 |
-| `tests/` | 纯逻辑单元测试与契约/集成测试套件（共 62 个测试源码文件） |
+| `tests/` | 纯逻辑单元测试与契约/集成测试套件（共 62 个 `.cpp` 测试/工具源码与 5 个 `.cmake` 脚本，对应 61 个测试/基准可执行目标，Windows 下共注册 88 条 CTest 用例：60 条纯逻辑/离屏单测 + 3 条脚本端到端回归 + 25 条 `chrome_popup.*` 显隐回归） |
 | `shell/` | 早期壳扩展实现（缩略图 + 预览窗格），保留备查，不再是主交付物 |
 | `packaging/` | NSIS 安装包脚本（`soleview.nsi`） |
 | `translations/` | 9 种语言的 `.ts`（简繁中文、英、日、韩、法、德、西、俄） |
@@ -121,15 +121,16 @@
 3. **翻译**：只有 `translations/*.ts`，运行时编译成 `.qm` 由 `QTranslator` 装载；中文（简体）是源语言，不额外装载。
 4. **图标**：只有 `src/AppIcon.cpp` 的映射表。`resources/icons/fluent/` 里的 SVG 由 `tools/install-fluent-icons.py` 依该表复制、`resources/ui.qrc` 的登记段也由它生成——不要在页面里各自拼路径，也不要手工往 qrc 里加图标，更不要把一个家族的多档尺寸全塞进来。
 5. **压缩包虚拟路径**：只有 `src/ArchiveStore.cpp`。包内条目的路径一律是 **包文件的绝对路径 + `/` + 包内条目名**（例：`E:/comics/book.cbz/001.jpg`）——这样 `QFileInfo(path).fileName()` 就是条目名，胶片栏 / 标题 / 缩略图的既有代码不必为虚拟路径另写取名逻辑，`lastIndexOf('/')` 之前就是包路径。**禁止**各模块自行拼 `包 + 分隔符 + 条目`，或用 `:`、`::`、「包名 + 空格」之类自造写法（详见 `ArchiveStore.h` 顶部注释）。
-6. **组件状态**：只有 `src/PanoExtension.cpp`。装没装只看文件事实（`soleview-pano.exe` + `pano-version.txt` 首行），「装上了」不看配置、不看注册表；版本口径与主程序同一个 `project(VERSION)`，安装向导写版本文件也用它。设置页、主窗入口、右键菜单都向 `Manager::instance().status()` 取状态，不各自拼判断。
+6. **组件状态**：只有 `src/PanoExtension.cpp` 与 `src/LivePhotoExtension.cpp`。装没装只看文件事实（`soleview-pano.exe` + `pano-version.txt` 首行 / `soleview-live.exe` + `live-version.txt` 首行），「装上了」不看配置、不看注册表；版本口径与主程序同一个 `project(VERSION)`，安装向导写版本文件也用它。设置页、主窗入口、右键菜单统一向 `PanoExt::Manager::instance().status()` 与 `LivePhotoExt::Manager::instance().status()` 取状态，不各自拼判断。
 
 ## 依赖清单
 
-- 构建：CMake ≥ 3.16 + Ninja；Qt 6（Widgets / Concurrent / PrintSupport / Network / Svg / LinguistTools）
+- 构建：CMake ≥ 3.16 + Ninja；Qt 6（Widgets / Concurrent / PrintSupport / Network / Svg / LinguistTools，Windows 下另需 `Qt6::GuiPrivate` 用于 `RhiCanvas` / D3D11 渲染）
 - `Qt6::Svg`（2026-11-18 起）：功能图标全部由 `QSvgRenderer` 渲染，`find_package(Qt6 ... Svg)` 是硬依赖（构建机必须补上这一模块）。运行期若安装目录缺 `Qt6Svg.dll`，`AppIcon::available()` 变 false，图标整体缺席但界面照常可用、不黑块不崩溃；打包时 `tools/package.sh` 硬校验 `Qt6Svg.dll` 在 staging 里，缺了直接失败。
-- 可选解码：libraw、libheif（都走 `pkg_check_modules`，缺失时降级而非编译失败）
-- 内嵌第三方（`third_party/`，随源码编译、不额外装 DLL）：`libultrahdr`（MIT / Apache-2.0，静态库，关闭 GLES 以支持 Ultra HDR JPEG 增益图）、`zlib-ng`（zlib 许可，加速 PNG 与瓦片压缩读解）、`psd_sdk`（BSD-2，PSD/PSB 二进制解析，`PsdLoader` 只做适配）、`nanosvg`（zlib，壳扩展的 SVG 缩略图软渲染）、miniz（public domain，供 `ZipArchive` 解压与校验），以及参考 `qlementine` Switch 绘制结构的 `PillToggle`（MIT）
-- Windows 专有：`winmm`（翻页音效，运行时合成 WAV 走 `PlaySoundW` 异步播放）
+- 必需解码库（pkg-config，缺失则 configure 报错）：`libtiff-4`（分块与条带 TIFF 瓦片引擎，复用包内 `libtiff-6.dll`）、`libjpeg`（超大 JPEG 流式建层及 `libultrahdr` 静态库依赖，复用包内 `libjpeg-8.dll`）
+- 可选解码/容器库（pkg-config，缺失时降级而非编译失败）：`libraw`（39 种相机 RAW）、`libheif`（HEIC/AVIF）、`libpng`（大图全览与 PNG 流式建层，优先静态链接并配随仓 `zlib-ng`）、`libjxl` / `libjxl_threads`（JXL 静图与动图）、`libopenjp2`（JP2/J2K）、`libwebpdemux` / `libwebp`（动图 WebP）、`OpenEXR`（`.exr` 线性 HDR，主程序与 `soleview-pano` 共用）、`libarchive`（RAR4/RAR5 直读）
+- 内嵌第三方（`third_party/`，随源码编译、不额外装 DLL）：`libultrahdr`（MIT / Apache-2.0，静态库，关闭 GLES 以支持 Ultra HDR JPEG 增益图）、`zlib-ng`（zlib 许可，`ZLIB_COMPAT=ON` 静态库，加速 PNG 与瓦片压缩读解）、`psd_sdk`（BSD-2，PSD/PSB 二进制解析，`PsdLoader` 只做适配）、`nanosvg`（zlib，壳扩展的 SVG 缩略图软渲染）、miniz（public domain，供 `ZipArchive` 解压与校验），以及参考 `qlementine` Switch 绘制结构的 `PillToggle`（MIT）
+- Windows 专有系统库：主程序链 `winmm`（翻页音效，运行时合成 WAV 走 `PlaySoundW` 异步播放）、`dwmapi`、`psapi`、`ole32`、`shell32`、`uuid`、`imm32`、`windowscodecs`（WIC，`.jxr`/`.wdp`/`.hdp` 与 DDS BC6H/BC7 回退）、`gdiplus`（WMF/EMF）；`soleview-live` 另链 Media Foundation（`mfplat`、`mfreadwrite`、`mfuuid`、`ole32`）
 - 打包期约定（0.9.1 起更新）：360° 全景与实况照片两个可选组件在 NSIS 安装向导中**默认勾选**；组件 zip 随构建 `staging\components\` 一并打包（供便携版与安装版在设置页离线安装），安装向导可选节直接引用对应载荷，不再在脚本内重复拷贝。
 - 说明：Honeyview 用到的 libbpg 生态已停更，BPG 支持列为可选、不阻塞主线
 

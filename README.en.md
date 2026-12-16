@@ -86,8 +86,7 @@ full size.
 
 ## Build
 
-Prerequisites: CMake ≥ 3.16, Qt 6 (Widgets / Concurrent / PrintSupport / LinguistTools),
-optionally libraw / libheif (pkg-config).
+Prerequisites: CMake ≥ 3.16, Qt 6 (Widgets / Concurrent / PrintSupport / Network / Svg / LinguistTools, plus `Qt6::GuiPrivate` on Windows), required `libtiff` / `libjpeg` (pkg-config), and optional `libraw` / `libheif` / `libpng` / `libjxl` / `libopenjp2` / `libwebpdemux` / `OpenEXR` / `libarchive` (pkg-config).
 
 Main application:
 
@@ -109,7 +108,8 @@ cmake --build build-shell64
 One-liner with MSYS2:
 
 ```bash
-pacman -S --needed mingw-w64-x86_64-{toolchain,cmake,ninja,qt6-base,qt6-imageformats,qt6-tools,libraw,libheif}
+pacman -S --needed mingw-w64-x86_64-{toolchain,cmake,ninja,qt6-base,qt6-svg,qt6-imageformats,qt6-tools,libtiff,libjpeg-turbo,libraw,libheif}
+# Optional extra formats & archives: mingw-w64-x86_64-{libpng,libjxl,openjpeg2,libwebp,openexr,libarchive}
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/mingw64
 cmake --build build
 ```
