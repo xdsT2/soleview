@@ -4534,6 +4534,26 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                    << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
                 ts << "click_close=" << (clickTopBarHdr() ? 1 : 0)
                    << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                // ⑤ 弹层外点击（图片区）：Qt 把外部点击送到 Popup 窗口时，必须收起
+                //    弹层并归还画布焦点，不能吞掉点击把查看器锁死。
+                ts << "click_reopen_for_outside=" << (clickTopBarHdr() ? 1 : 0)
+                   << " visible=" << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                if (m_canvas) {
+                    const QPoint localOut = m_hdrPanel->mapFromGlobal(
+                        m_canvas->mapToGlobal(m_canvas->rect().center()));
+                    QMouseEvent outsidePress(QEvent::MouseButtonPress, QPointF(localOut),
+                                             QPointF(m_hdrPanel->mapToGlobal(localOut)),
+                                             Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QApplication::sendEvent(m_hdrPanel, &outsidePress);
+                    ts << "outside_local=" << localOut.x() << "," << localOut.y()
+                       << " inside_panel_rect=" << (m_hdrPanel->rect().contains(localOut) ? 1 : 0)
+                       << "\n";
+                }
+                ts << "panel_visible_after_outside_click="
+                   << (m_hdrPanel->isVisible() ? 1 : 0) << "\n";
+                QWidget *focusOut = QApplication::focusWidget();
+                ts << "focus_is_canvas_after_outside_click="
+                   << (focusOut && focusOut == m_canvas ? 1 : 0) << "\n";
                 ts << "canvas_after=" << canvasState() << "\n";
             }
         }

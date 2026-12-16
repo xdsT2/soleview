@@ -431,7 +431,15 @@ void HdrPanel::paintEvent(QPaintEvent *)
 
 void HdrPanel::mousePressEvent(QMouseEvent *event)
 {
-    // 弹层内部交互：吃掉事件，绝不因内部点击触发 Popup 自动收起。
+    // 只有卡片内部才算弹层内交互。外部点击必须交回 QWidget 的 Qt::Popup
+    // 默认处理：它会关掉弹层并把点击透传给下方控件。此前无条件 accept()
+    // 会吞掉图片区点击，弹出层既关不掉又一直占着鼠标/键盘抓取，表现为
+    // 整个查看器无响应，只能点桌面让窗口失活后被动收起。
+    const QRect cardRect(kMargin, kMargin, kCardW, kPanelH);
+    if (!cardRect.contains(event->position().toPoint())) {
+        QWidget::mousePressEvent(event);
+        return;
+    }
     if (event->button() == Qt::LeftButton) {
         const int seg = segmentAt(event->pos());
         if (seg >= 0 && seg != m_mode) {
@@ -445,11 +453,21 @@ void HdrPanel::mousePressEvent(QMouseEvent *event)
 
 void HdrPanel::mouseReleaseEvent(QMouseEvent *event)
 {
+    const QRect cardRect(kMargin, kMargin, kCardW, kPanelH);
+    if (!cardRect.contains(event->position().toPoint())) {
+        QWidget::mouseReleaseEvent(event);
+        return;
+    }
     event->accept();
 }
 
 void HdrPanel::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    const QRect cardRect(kMargin, kMargin, kCardW, kPanelH);
+    if (!cardRect.contains(event->position().toPoint())) {
+        QWidget::mouseDoubleClickEvent(event);
+        return;
+    }
     event->accept();
 }
 
