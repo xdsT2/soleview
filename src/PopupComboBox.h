@@ -5,8 +5,10 @@
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QCursor>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QPainter>
+#include <QScreen>
 #include <QStyledItemDelegate>
 #include <QStylePainter>
 #include <QTimer>
@@ -160,6 +162,26 @@ public:
             return;
         setPopupOpen(true);
         QComboBox::showPopup();
+        // #110 原型 .ap-pop-menu.flip-up：贴近屏幕底边时整体翻到触发器上方，
+        // 保证列表不被任务栏/屏幕下缘裁掉（Qt 在部分平台只做屏幕内平移）。
+        QWidget *popup = view() ? view()->window() : nullptr;
+        if (popup && popup != this && popup->isVisible()) {
+            const QPoint anchor = mapToGlobal(QPoint(width() / 2, height()));
+            QScreen *screen = QGuiApplication::screenAt(anchor);
+            if (!screen)
+                screen = QGuiApplication::primaryScreen();
+            if (screen) {
+                const QRect avail = screen->availableGeometry();
+                QRect geo = popup->geometry();
+                const int margin = 4;
+                if (geo.bottom() > avail.bottom() - margin) {
+                    const int aboveBottom = mapToGlobal(QPoint(0, 0)).y() - margin;
+                    const int top = qMax(avail.top() + margin, aboveBottom - geo.height());
+                    if (top < geo.top())
+                        popup->move(geo.left(), top);
+                }
+            }
+        }
     }
 
 protected:

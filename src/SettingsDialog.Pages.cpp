@@ -723,10 +723,37 @@ void SettingsDialog::buildRenderQualityPage(QWidget *page)
     m_liveCombos.append({ interpCombo, QStringLiteral("imageproc/interpolate"),
                           tr("插值算法"), QString() });
     // 批次04 #20：强锐化即时项，切换当场重采样；与批次05 共用同一控件，只建一次。
-    auto *sharp = addSwitchRow(sec, tr("使用强锐化滤镜"),
-                               tr("Lanczos 且缩小到 100% 以下时生效"),
-                               "imageproc/strong_sharpen", false, false);
+    // #110：条件联动（原型 disabled: r.interpolate !== '2'）——仅 Lanczos 档可开，
+    // 切到双线性 / 双三次时整行控件灰显不可点，避免出现「勾着却不生效」的假开关。
+    ToggleRow sharpRow = addToggleRow(sec, tr("使用强锐化滤镜"),
+                                      tr("仅在 Lanczos 且缩小到 100% 以下时生效"),
+                                      tr("使用强锐化滤镜"));
+    PillToggle *sharp = sharpRow.toggle;
+    sharp->setProperty("cfgKey", QStringLiteral("imageproc/strong_sharpen"));
+    m_chkBinds.append({ sharp, "imageproc/strong_sharpen", false, false });
     m_liveChecks.append({ sharp, "imageproc/strong_sharpen", false, false });
+    const auto syncSharp = [sharpRow, interpCombo]() {
+        if (!sharpRow.toggle)
+            return;
+        const bool lanczos = interpCombo
+                             && interpCombo->currentData().toString() == QLatin1String("2");
+        sharpRow.toggle->setEnabled(lanczos);
+        if (sharpRow.label)
+            sharpRow.label->setEnabled(lanczos);
+        if (sharpRow.desc)
+            sharpRow.desc->setEnabled(lanczos);
+        if (sharpRow.row) {
+            sharpRow.row->setCursor(lanczos ? Qt::PointingHandCursor : Qt::ArrowCursor);
+            sharpRow.row->setToolTip(lanczos
+                ? tr("Lanczos 且缩小到 100% 以下时生效")
+                : tr("仅在插值算法选择 Lanczos 时可启用"));
+        }
+    };
+    if (interpCombo) {
+        connect(interpCombo, &QComboBox::currentIndexChanged, this,
+                [syncSharp](int) { syncSharp(); });
+    }
+    syncSharp();
 
     // 图片旋转保存方式（#6）：三档下拉，键 config/rotate_save_mode，默认仅预览。
     // 写回只改方向元数据、不重编码压缩数据；旧版「旋转后自动保存」布尔开关已并入本档。

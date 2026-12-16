@@ -291,6 +291,84 @@ int main(int argc, char **argv)
         cfg.resetAppMenuVisibility();
     }
 
+    // ------------------------------------------------------------------
+    // 8. #110 自由布局：顺序 + 跨卡片升降级 + 防呆/归一化
+    // ------------------------------------------------------------------
+    {
+        const AppMenu::Layout defLayout = AppMenu::parseLayout(QString(), QString());
+        const auto defMain = AppMenu::sortedChildren(QStringLiteral("main"), defLayout);
+        check(!defMain.isEmpty() && QLatin1String(defMain.first()->id) == QLatin1String("open_image"),
+              "出厂一级主菜单首项为打开");
+        const auto defGroups = AppMenu::sortedChildren(QStringLiteral("group_task"), defLayout);
+        check(defGroups.size() >= 3
+                  && QLatin1String(defGroups.at(0)->id) == QLatin1String("group_browse")
+                  && QLatin1String(defGroups.at(1)->id) == QLatin1String("group_image")
+                  && QLatin1String(defGroups.at(2)->id) == QLatin1String("group_file"),
+              "出厂分组卡片顺序：浏览与显示 / 图像处理 / 文件操作");
+
+        const AppMenu::Layout moved = AppMenu::parseLayout(
+            QStringLiteral("locate_file|select_image|open_image"),
+            QStringLiteral("rot_left=main|select_image=group_browse"));
+        const auto movedMain = AppMenu::sortedChildren(QStringLiteral("main"), moved);
+        check(movedMain.size() >= 2
+                  && QLatin1String(movedMain.at(0)->id) == QLatin1String("locate_file")
+                  && QLatin1String(movedMain.at(1)->id) == QLatin1String("open_image"),
+              "一级主菜单按布局顺序重排，已降级项不在一级");
+        check(AppMenu::isMainEntryNode(*AppMenu::find(QStringLiteral("rot_left")), moved),
+              "二级子命令可提升到一级主菜单");
+        check(AppMenu::isPromotedToMain(QStringLiteral("rot_left"), moved),
+              "提升项可识别为已升一级");
+        check(!AppMenu::isMainEntryNode(*AppMenu::find(QStringLiteral("select_image")), moved),
+              "一级单命令可降级到分组卡片");
+        check(AppMenu::rowContainerId(QStringLiteral("select_image"), moved)
+                  == QStringLiteral("group_browse"),
+              "降级项归入目标分组容器");
+        const auto browseKids = AppMenu::sortedChildren(QStringLiteral("group_browse"), moved);
+        bool selectInBrowse = false;
+        for (const AppMenu::Node *n : browseKids) {
+            if (QLatin1String(n->id) == QLatin1String("select_image")) {
+                selectInBrowse = true;
+            }
+        }
+        check(selectInBrowse, "降级项出现在目标分组子项中");
+        check(AppMenu::promotedFromLayout(moved).contains(QStringLiteral("rot_left")),
+              "提升项同步回 promoted_actions 兼容面");
+
+        const AppMenu::Layout subOrder = AppMenu::parseLayout(
+            QStringLiteral("nav_prev|nav_next"), QString());
+        const auto navKids = AppMenu::sortedChildren(QStringLiteral("parent_nav"), subOrder);
+        check(navKids.size() >= 2
+                  && QLatin1String(navKids.at(0)->id) == QLatin1String("nav_prev")
+                  && QLatin1String(navKids.at(1)->id) == QLatin1String("nav_next"),
+              "同卡片子项顺序按布局生效");
+
+        const AppMenu::Layout guarded = AppMenu::parseLayout(
+            QString(), QStringLiteral("settings=group_browse|group_browse=main|"
+                                      "parent_nav=main|nonsense=main|rot_left=leaf_nope"));
+        check(guarded.parents.isEmpty(), "非法父级覆盖全部被归一化过滤");
+        check(!AppMenu::canReparentNode(QStringLiteral("settings")),
+              "设置入口不可改父级（防呆锁死一级）");
+        check(!AppMenu::canReparentNode(QStringLiteral("group_browse"))
+                  && !AppMenu::canMoveToContainer(QStringLiteral("group_browse"), QStringLiteral("main")),
+              "分组结构卡片不可被升降级");
+        check(!AppMenu::canMoveToContainer(QStringLiteral("parent_nav"), QStringLiteral("main")),
+              "Parent 子菜单入口不可改父级");
+
+        const QString orderText = AppMenu::serializeLayoutOrder(moved);
+        const QString parentText = AppMenu::serializeLayoutParents(moved);
+        const AppMenu::Layout round = AppMenu::parseLayout(orderText, parentText);
+        check(round.parents == moved.parents, "layout_parent 序列化往返一致");
+        check(round.order == moved.order, "layout_order 序列化往返一致");
+        bool allNodesListed = true;
+        for (const AppMenu::Node &n : AppMenu::kNodes) {
+            if (!round.order.contains(QLatin1String(n.id))) {
+                allNodesListed = false;
+                break;
+            }
+        }
+        check(allNodesListed, "归一化顺序补齐全部节点（新版本新增项不丢）");
+    }
+
     if (g_failures != 0) {
         std::fprintf(stderr, "共 %d 项失败\n", g_failures);
         return 1;
