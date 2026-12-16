@@ -414,8 +414,6 @@ QString withColorTokens(QString qss)
         { "@GenKeycap@",       []{ return UiStyle::apple::keycap(); } },
         { "@GenTrack@",        []{ return UiStyle::apple::track(); } },
         // #110 页头 / 底栏 / 按钮三件套（原型 --ap-topbar / --ap-footer / --ap-btn-*）。
-        { "@ApTopbarBg@",      []{ return UiStyle::pick("rgba(30,30,32,0.82)", "rgba(245,245,247,0.82)"); } },
-        { "@ApFooterBg@",      []{ return UiStyle::pick("#232326", "#efeff3"); } },
         { "@ApBtnBg@",         []{ return UiStyle::pick("rgba(255,255,255,0.095)", "#ffffff"); } },
         { "@ApBtnHover@",      []{ return UiStyle::pick("rgba(255,255,255,0.145)", "#f2f2f7"); } },
         { "@ApBtnLine@",       []{ return UiStyle::pick("rgba(255,255,255,0.12)", "rgba(0,0,0,0.12)"); } },
@@ -555,13 +553,13 @@ QWidget#keyRow[conflict="true"] QKeySequenceEdit QLineEdit {
    已作废，这里不保留任何旧值。外壳规则只覆盖设置对话框内具名对象；
    一般页规则一律带 [fluent="v2"]。色值全部走 @Gen*@ 令牌。 */
 /* —— 外壳（#110 定稿原型取值）—— */
-QWidget#navRail { background: @GenNavBg@; }
+QWidget#navRail { background: transparent; }
 QFrame#navDivider { background: @GenCardLine@; border: 0; }
 /* 导航/正文之间的 1px 占位：与导航栏同色，等于没有竖线。 */
 QFrame#navRailSeam { background: @GenCardLine@; border: 0; }
-QWidget#contentPane { background: @GenContentBg@; }
+QWidget#contentPane { background: transparent; }
 /* 页头（原型 .ap-topbar）：50px + 底边 1px 发丝线；标题 16px/650 左对齐。 */
-QWidget#pageTopBar { background: @ApTopbarBg@; border-bottom: 1px solid @GenCardLine@; }
+QWidget#pageTopBar { background: transparent; border-bottom: 1px solid @GenCardLine@; }
 QLabel#pageTitle { font-size: 16px; font-weight: 650; color: @GenText@; }
 /* 页头 ✕（原型 .ap-win-close-btn）：28×28、圆角 7、透明底、悬停转红底白字。 */
 QPushButton#topCloseBtn { background: transparent; border: 0; border-radius: 7px;
@@ -569,7 +567,7 @@ QPushButton#topCloseBtn { background: transparent; border: 0; border-radius: 7px
 QPushButton#topCloseBtn:hover { background: @GenError@; color: #ffffff; }
 /* 侧栏顶品牌区（原型 .ap-brand-mini）：12.5px/600。 */
 QLabel#navBrandText { color: @GenText@; font-size: 13px; font-weight: 600; }
-QWidget#dlgFooter { background: @ApFooterBg@; border-top: 1px solid @GenFooterLine@; }
+QWidget#dlgFooter { background: transparent; border-top: 1px solid @GenFooterLine@; }
 QLabel#footerNote { color: @GenDesc@; font-size: 11.5px; }
 /* 原型 .ap-footer-note.dirty：有未保存热键改绑 / 冲突时转琥珀色 500。 */
 QLabel#footerNote[dirty="true"] { color: @GenStatusWarn@; font-weight: 500; }
@@ -627,9 +625,13 @@ QFrame#appMenuSurface {
 QFrame#appMenuQuickCard { background: @GenCardBg@; border: 1px solid @GenCardLine@; border-radius: 10px; }
 QFrame#appMenuQuickInner { background: transparent; border: 0; }
 QLabel#appMenuQuickTitle { color: @GenText@; font-size: 12px; font-weight: 600; }
-QLabel#appMenuMainDrop { color: @GenText@; background: @GenCardBg@; border: 1px solid @GenCardLine@;
-    border-radius: 8px; padding: 0 13px; font-size: 12px; font-weight: 600; }
-QLabel#appMenuMainDrop[dropActive="true"] { color: @GenAccent@; border-color: @GenAccent@; }
+QPushButton#appMenuMainDrop { color: @GenText@; background: @GenCardBg@; border: 1px solid @GenCardLine@;
+    border-radius: 9px; padding: 0 13px; font-size: 12px; font-weight: 600; text-align: left; }
+QPushButton#appMenuMainDrop:checked { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+QPushButton#appMenuMainDrop:hover { background: @GenHover@; }
+QPushButton#appMenuMainDrop[dropActive="true"] { color: @GenAccent@; border-color: @GenAccent@; }
+QLabel#appMenuDescription[quickBadge="true"] { color: @GenAccent@; background: @GenHover@;
+    border-radius: 7px; padding: 0 5px; }
 QWidget#appMenuPreviewColumn { background: @GenNavBg@; border-left: 1px solid @GenCardLine@; }
 QWidget#appMenuColumnHeader {
     background: @OutlineHeader@; border-bottom: 1px solid @GenCardLine@;
@@ -712,6 +714,9 @@ QPushButton[fluent="v2"][kbFocus="true"]:focus { border: 2px solid @GenAccent@;
     padding: 0 11px; min-height: 24px; max-height: 24px; }
 QPushButton[fluent="v2"]:disabled { color: @GenDisabled@;
     border-color: @ApBtnLine@; background: @ApBtnBg@; }
+QPushButton[fluent="v2"][extensionInstall="true"]:enabled {
+    color: white; background: @GenAccent@; border-color: transparent; }
+QPushButton[fluent="v2"][extensionUninstall="true"]:enabled { color: @GenError@; }
 QLabel#aboutHeroName { color: @GenText@; font-size: 19px; font-weight: 700; background: transparent; }
 QLabel#aboutHeroVer, QLabel#aboutHeroTagline, QLabel#rowUnit {
     color: @GenDesc@; font-size: 12px; background: transparent; }
@@ -1300,7 +1305,10 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     auto *verticalBar = scroll->verticalScrollBar();
     const auto updateScrollBar = [verticalBar](int minimum, int maximum) {
-        verticalBar->setEnabled(maximum > minimum);
+        const bool hasRange = maximum > minimum;
+        verticalBar->setEnabled(hasRange);
+        verticalBar->setStyleSheet(hasRange ? QString() : QStringLiteral(
+            "QScrollBar, QScrollBar::handle { background: transparent; border: none; }"));
     };
     connect(verticalBar, &QScrollBar::rangeChanged, scroll, updateScrollBar);
     updateScrollBar(verticalBar->minimum(), verticalBar->maximum());
@@ -3123,13 +3131,26 @@ protected:
         p.fillPath(card, UiStyle::apple::cardColor());
         p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
         p.setBrush(Qt::NoBrush);
+        const bool mainEntry = property("outlineGrip").toBool();
+        p.save();
+        if (mainEntry)
+            p.setClipRect(QRectF(0, 1, width(), height() - (m_bottom ? 1 : 2)));
         p.drawPath(card);
+        p.restore();
         if (m_root) {
             p.fillPath(card, UiStyle::apple::hoverColor());
         }
         if (m_hit || underMouse()) {
             p.fillPath(card, m_hit ? UiStyle::apple::accentSoftColor()
                                   : UiStyle::apple::hoverColor());
+        }
+        if (mainEntry) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(UiStyle::apple::dimColor());
+            for (int y : {-4, 0, 4}) {
+                p.drawEllipse(QPointF(13, height() / 2.0 + y), 0.8, 0.8);
+                p.drawEllipse(QPointF(16, height() / 2.0 + y), 0.8, 0.8);
+            }
         }
         if (hasFocus() && property("kbFocus").toBool()) {
             p.setRenderHint(QPainter::Antialiasing);
@@ -3268,6 +3289,8 @@ struct OutlineRow {
     QString iconId;
     QString summary;
     bool group = false;
+    bool sectionSwitch = false;
+    bool mainEntry = false;
     int depth = 0;
     OutlineRowWidget *row = nullptr;
     QWidget *nameCell = nullptr;
@@ -3331,6 +3354,8 @@ struct OutlineState {
     QLabel *nameHead = nullptr;
     QAction *searchIcon = nullptr;
     QAction *clearSearch = nullptr;
+    QPushButton *mainHeader = nullptr;
+    QCheckBox *sectionSwitches = nullptr;
 
     const OutlineRow *rowFor(const QWidget *widget) const
     {
@@ -3371,7 +3396,8 @@ struct OutlineState {
         const int nameWidth = (tableWidth - 2) * 48 / 100;
         nameHead->setFixedWidth(nameWidth - 9);
         for (const OutlineRow &item : rows) {
-            item.nameCell->setFixedWidth(nameWidth - item.depth * kOutlineIndent);
+            if (!item.mainEntry)
+                item.nameCell->setFixedWidth(nameWidth - item.depth * kOutlineIndent);
         }
     }
 
@@ -3382,11 +3408,21 @@ struct OutlineState {
         // 「这一项已在快捷区、开关也会同时摘掉快捷格」，不改变可见性语义。
         const QStringList quickIds = config.appMenuQuickActions();
         const QStringList promotedIds = config.appMenuPromotedActions();
+        int mainCount = 0;
+        bool mainMatches = false;
         for (const OutlineRow &item : rows) {
             bool visible = query.isEmpty() || searchPath.contains(item.id);
+            if (item.sectionSwitch && query.isEmpty())
+                visible = sectionSwitches->isChecked();
+            if (item.mainEntry) {
+                mainMatches |= visible;
+                visible = visible && (!query.isEmpty() || mainHeader->isChecked());
+            }
             QString disabledBy;
             for (QString parent = item.parentId; !parent.isEmpty(); parent = AppMenu::parentOf(parent)) {
-                visible = visible && isExpanded(parent);
+                const auto *ancestor = AppMenu::find(parent);
+                if (ancestor && ancestor->kind != AppMenu::Section)
+                    visible = visible && isExpanded(parent);
                 if (disabledBy.isEmpty() && !config.appMenuOwnVisible(parent)) {
                     disabledBy = AppMenu::label(parent);
                 }
@@ -3398,6 +3434,8 @@ struct OutlineState {
             const bool inQuick = !item.group
                                  && AppMenu::isQuickCandidate(item.id)
                                  && AppMenu::bodyHiddenByQuick(quickIds, item.id);
+            if (item.mainEntry && !inQuick && !inactive && config.appMenuOwnVisible(item.id))
+                ++mainCount;
             const bool promoted = promotedIds.contains(item.id);
             item.row->setQuickAvailable(!inQuick && (item.pinQuick || item.promote));
             item.row->setDragEnabled(!inQuick && !inactive && (item.pinQuick || item.promote));
@@ -3412,7 +3450,7 @@ struct OutlineState {
             if (inQuick) {
                 if (!summary.isEmpty())
                     summary += u' ';
-                summary += SettingsDialog::tr("在顶部快捷区；关掉开关会同时摘掉快捷格。");
+                summary += SettingsDialog::tr("此项由顶部快捷栏管理。");
             } else if (promoted) {
                 summary = SettingsDialog::tr("已升至一级主菜单");
             } else if (groupOff) {
@@ -3421,6 +3459,14 @@ struct OutlineState {
             item.desc->setText(inQuick ? SettingsDialog::tr("已在顶栏")
                               : promoted ? SettingsDialog::tr("已升一级")
                               : groupOff ? SettingsDialog::tr("已关闭") : QString());
+            if (item.mainEntry) {
+                item.desc->setVisible(!item.desc->text().isEmpty());
+                if (item.desc->property("quickBadge").toBool() != inQuick) {
+                    item.desc->setProperty("quickBadge", inQuick);
+                    item.desc->style()->unpolish(item.desc);
+                    item.desc->style()->polish(item.desc);
+                }
+            }
             item.row->setToolTip(summary);
             const bool hit = !query.isEmpty() && item.label.contains(query, Qt::CaseInsensitive);
             item.row->setVisible(visible);
@@ -3429,7 +3475,7 @@ struct OutlineState {
             item.row->setMatchHit(hit);
             item.name->setTextFormat(hit ? Qt::RichText : Qt::PlainText);
             item.name->setText(hit ? highlightedOutlineLabel(item.label, query) : item.label);
-            item.name->setEnabled(!inactive);
+            item.name->setEnabled(!inactive && !inQuick);
             item.desc->setEnabled(!inactive);
             if (item.fixedStatus) {
                 item.fixedStatus->setEnabled(!inactive);
@@ -3441,7 +3487,7 @@ struct OutlineState {
 
             const bool danger = item.id == QLatin1String("delete_file")
                                 || item.id == QLatin1String("group_danger");
-            const QColor iconColor = inactive ? QColor(UiStyle::fluent::outlineDisabled())
+            const QColor iconColor = inactive || inQuick ? QColor(UiStyle::fluent::outlineDisabled())
                                      : danger ? QColor(UiStyle::fluent::outlineDanger())
                                               : UiStyle::fluent::textColor();
             item.icon->setPixmap(MenuIcons::pixmap(item.iconId, iconColor, 16));
@@ -3455,19 +3501,23 @@ struct OutlineState {
                 item.chev->setEnabled(query.isEmpty());
             }
             if (item.toggle) {
-                item.toggle->setEnabled(!inactive);
+                item.toggle->setEnabled(!inactive && !inQuick);
                 item.toggle->setAccessibleDescription(item.row->accessibleDescription());
-                item.toggle->setToolTip(inactive ? reason : QString());
+                item.toggle->setToolTip(inactive || inQuick ? reason : QString());
             }
             item.row->setFocusPolicy(item.primaryControl() == item.row
                                          ? Qt::StrongFocus : Qt::ClickFocus);
         }
+        mainHeader->setVisible(mainMatches || query.isEmpty());
+        mainHeader->setText(SettingsDialog::tr("%1   一级主菜单   ·   %2 项")
+            .arg(mainHeader->isChecked() || !query.isEmpty() ? QStringLiteral("⌄") : QStringLiteral("›"))
+            .arg(mainCount));
         OutlineRowWidget *last = nullptr;
         for (const OutlineRow &item : rows) {
             if (item.row->isHidden())
                 continue;
             if (last)
-                last->setCardBottom(item.depth == 0);
+                last->setCardBottom(!item.mainEntry && item.depth == 0);
             if (item.cardGap)
                 item.cardGap->setVisible(last != nullptr);
             last = item.row;
@@ -3960,24 +4010,12 @@ void SettingsDialog::refreshExtensionsPage()
     m_extAction->setEnabled(actionEnabled);
     m_extLastStatusText = stateText;
 
-    if (m_extWhereHint) {
-        const QString dir = QCoreApplication::applicationDirPath();
-        QString text;
-        if (st.state == PanoExt::State::Failed)
-            text = tr("上次操作没有完成：%1").arg(st.error);
-        else if (st.state == PanoExt::State::Installed)
-            text = tr("组件文件位于 %1，与安装向导勾选安装共用同一份状态；"
-                      "主程序升级保留已安装的兼容组件，不会替未安装的用户安装。")
-                       .arg(QDir::toNativeSeparators(dir));
-        else if (st.state == PanoExt::State::Installing)
-            text = tr("正在获取组件包：校验通过后才写入 %1。")
-                       .arg(QDir::toNativeSeparators(dir));
-        else
-            text = tr("尚未安装。安装向导与这里使用同一组件版本；"
-                      "安装目录需可写（%1）。")
-                       .arg(QDir::toNativeSeparators(dir));
-        m_extWhereHint->setText(text);
-    }
+    m_extAction->setProperty("extensionUninstall", st.state == PanoExt::State::Installed);
+    m_extAction->setProperty("extensionInstall", st.state == PanoExt::State::NotInstalled);
+    m_extAction->style()->unpolish(m_extAction);
+    m_extAction->style()->polish(m_extAction);
+    if (st.state == PanoExt::State::Failed)
+        m_extRow->setToolTip(st.error);
 }
 
 // 实况卡片刷新：与全景卡片同一套状态语义（只认文件事实），但文案与操作各自独立。
@@ -4033,22 +4071,12 @@ void SettingsDialog::refreshLiveExtensionRow()
     m_liveExtAction->setEnabled(true);
     m_liveExtLastStatusText = stateText;
 
-    if (m_liveExtWhereHint) {
-        const QString dir = QCoreApplication::applicationDirPath();
-        QString text;
-        if (st.state == LivePhotoExt::State::Failed)
-            text = tr("上次操作没有完成：%1").arg(st.error);
-        else if (st.state == LivePhotoExt::State::Installed)
-            text = tr("已装好，播放与逐帧选存都走这个独立进程；升级主程序不会动它。");
-        else if (st.state == LivePhotoExt::State::Installing)
-            text = tr("正在获取组件包：校验通过后才写入 %1。")
-                       .arg(QDir::toNativeSeparators(dir));
-        else
-            text = tr("尚未安装。不装也能查看实况静图、在右键直接导出动态视频；"
-                      "需要播放与逐帧选存时再装（安装目录需可写：%1）。")
-                       .arg(QDir::toNativeSeparators(dir));
-        m_liveExtWhereHint->setText(text);
-    }
+    m_liveExtAction->setProperty("extensionUninstall", st.state == LivePhotoExt::State::Installed);
+    m_liveExtAction->setProperty("extensionInstall", st.state == LivePhotoExt::State::NotInstalled);
+    m_liveExtAction->style()->unpolish(m_liveExtAction);
+    m_liveExtAction->style()->polish(m_liveExtAction);
+    if (st.state == LivePhotoExt::State::Failed)
+        m_liveExtRow->setToolTip(st.error);
 }
 
 void SettingsDialog::onLiveExtensionsAction()
@@ -4455,12 +4483,17 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     auto *bodyLay = new QVBoxLayout(body);
     bodyLay->setContentsMargins(0, 0, 0, 0);
     bodyLay->setSpacing(0);
-    auto *mainDrop = new QLabel(tr("一级主菜单"), body);
+    auto *mainDrop = new QPushButton(body);
     mainDrop->setObjectName(QStringLiteral("appMenuMainDrop"));
-    mainDrop->setFixedHeight(33);
+    mainDrop->setFixedHeight(40);
+    mainDrop->setCheckable(true);
+    mainDrop->setChecked(true);
     mainDrop->setToolTip(tr("将子菜单中的命令拖到这里，可提升到一级主菜单"));
     bodyLay->addWidget(mainDrop);
-    bodyLay->addSpacing(8);
+    st->mainHeader = mainDrop;
+    st->sectionSwitches = new QCheckBox(tr("显示分组总开关"), body);
+    connect(mainDrop, &QPushButton::toggled, this, [st]() { st->refresh(); });
+    connect(st->sectionSwitches, &QCheckBox::toggled, this, [st]() { st->refresh(); });
     st->scroll->promotionTarget = mainDrop;
     const auto setPromotion = [this, st](const QString &id, bool promote) {
         if (!AppMenu::canPromote(id))
@@ -4540,31 +4573,38 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             item.iconId = QLatin1String(node->icon);
             item.depth = depth;
             item.group = node->kind == AppMenu::Section || node->kind == AppMenu::Group;
+            item.sectionSwitch = node->kind == AppMenu::Section;
+            item.mainEntry = depth == 0 && !item.group;
             item.summary = descFor(item.id, node->kind);
-            if (depth == 0) {
+            if (depth == 0 && !item.mainEntry) {
                 item.cardGap = new QWidget(body);
                 item.cardGap->setFixedHeight(10);
-                bodyLay->addWidget(item.cardGap);
             }
-            item.row = new OutlineRowWidget(depth == 0, body);
+            item.row = new OutlineRowWidget(depth == 0 && !item.mainEntry, body);
+            if (item.mainEntry)
+                item.row->setMinimumHeight(36);
             item.row->setObjectName(QStringLiteral("appMenuRow"));
             item.row->setProperty("appMenuId", item.id);
+            item.row->setProperty("outlineGrip", item.mainEntry);
             item.row->setAccessibleName(item.label);
             auto *layout = new QHBoxLayout(item.row);
-            layout->setContentsMargins(kOutlineLeft + depth * kOutlineIndent, 2, kOutlineRight, 2);
+            layout->setContentsMargins(item.mainEntry ? 25 : kOutlineLeft + depth * kOutlineIndent,
+                                       2, kOutlineRight, 2);
             layout->setSpacing(kOutlineGap);
 
             item.nameCell = new QWidget(item.row);
             auto *nameLay = new QHBoxLayout(item.nameCell);
             nameLay->setContentsMargins(0, 0, 0, 0);
             nameLay->setSpacing(4);
-            if (AppMenu::childrenOf(item.id).isEmpty()) {
+            if (item.mainEntry) {
+                // The grip occupies the disclosure column for first-level commands.
+            } else if (item.sectionSwitch || AppMenu::childrenOf(item.id).isEmpty()) {
                 nameLay->addSpacing(kOutlineChevronSize);
             } else {
                 item.chev = new OutlineChevron(item.nameCell);
                 nameLay->addWidget(item.chev);
                 st->expanded.insert(item.id, settings.value(
-                    QStringLiteral("ui/appmenu_expanded/") + item.id, depth == 0).toBool());
+                    QStringLiteral("ui/appmenu_expanded/") + item.id, false).toBool());
                 connect(item.chev, &QAbstractButton::clicked, this, [st, id = item.id]() {
                     if (!st->query.isEmpty()) {
                         return;
@@ -4581,7 +4621,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             item.icon->setFixedSize(16, 16);
             nameLay->addWidget(item.icon);
             item.name = new QLabel(item.label, item.nameCell);
-            item.name->setObjectName(depth == 0 || node->kind == AppMenu::Group
+            item.name->setObjectName(!item.mainEntry && (depth == 0 || node->kind == AppMenu::Group)
                                          ? QStringLiteral("appMenuBranchName")
                                          : QStringLiteral("appMenuName"));
             item.name->setWordWrap(true);
@@ -4590,8 +4630,16 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
 
             item.desc = new QLabel(item.summary, item.row);
             item.desc->setObjectName(QStringLiteral("appMenuDescription"));
-            item.desc->setWordWrap(true);
-            layout->addWidget(item.desc, 1);
+            item.desc->setWordWrap(!item.mainEntry);
+            if (item.mainEntry) {
+                nameLay->setSpacing(7);
+                nameLay->setStretchFactor(item.name, 0);
+                nameLay->addWidget(item.desc, 0, Qt::AlignVCenter);
+                nameLay->addStretch();
+                layout->setStretchFactor(item.nameCell, 1);
+            } else {
+                layout->addWidget(item.desc, 1);
+            }
 
             const bool canPin = !item.group && AppMenu::isQuickCandidate(item.id);
             const bool canPromote = AppMenu::canPromote(item.id);
@@ -4693,12 +4741,24 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             }
 
             control->setFixedWidth(controlsWidth);
-            bodyLay->addWidget(item.row);
             st->rows.append(item);
-            walk(walk, item.id, depth + 1);
+            walk(walk, item.id, item.sectionSwitch ? depth : depth + 1);
         }
     };
     addRows(addRows, QString(), 0);
+    const auto groups = std::stable_partition(st->rows.begin(), st->rows.end(),
+        [](const OutlineRow &item) { return item.mainEntry; });
+    const auto switches = std::stable_partition(groups, st->rows.end(),
+        [](const OutlineRow &item) { return !item.sectionSwitch; });
+    for (auto row = st->rows.begin(); row != st->rows.end(); ++row) {
+        if (row == switches) {
+            bodyLay->addSpacing(10);
+            bodyLay->addWidget(st->sectionSwitches);
+        }
+        if (row->cardGap)
+            bodyLay->addWidget(row->cardGap);
+        bodyLay->addWidget(row->row);
+    }
 
     st->empty = new QLabel(tr("没有匹配的菜单项"), body);
     st->empty->setObjectName(QStringLiteral("appMenuDescription"));
@@ -4724,6 +4784,12 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     // 预览 → 大纲：展开祖先、滚入视口并聚焦对应行（只定位，不执行命令）
     if (auto *preview = qobject_cast<AppMenuPreview *>(m_appMenuPreview)) {
         preview->setLocalizeOutlineFn([st](const QString &id) {
+            for (const OutlineRow &item : std::as_const(st->rows)) {
+                if (item.id == id && item.mainEntry) {
+                    st->mainHeader->setChecked(true);
+                    break;
+                }
+            }
             // 临时展开祖先以带出目标行：只改内存，不写 INI，不覆盖用户的展开状态
             for (QString p = AppMenu::parentOf(id); !p.isEmpty(); p = AppMenu::parentOf(p)) {
                 if (!st->expanded.value(p)) {
@@ -9309,19 +9375,28 @@ void SettingsDialog::showEvent(QShowEvent *event)
 void SettingsDialog::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
-    // 最大化时贴满工作区，四角不该再有圆角缺口（分层窗的透明角会露出桌面）。
-    if (isMaximized()) {
-        p.fillRect(rect(), UiStyle::color(UiStyle::fluent::contentBg()));
-        return;
-    }
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     QPainterPath path;
-    path.addRoundedRect(r, UiStyle::RadiusDialog, UiStyle::RadiusDialog);
-    // 设置框外壳：底色与 1px 边框都取 Apple 定稿（--ap-win-bg / --ap-win-border）。
+    if (isMaximized())
+        path.addRect(QRectF(rect()));
+    else
+        path.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
     p.fillPath(path, UiStyle::color(UiStyle::apple::windowBg()));
-    p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1));
-    p.drawPath(path);
+    p.save();
+    p.setClipPath(path);
+    const auto paintSurface = [this, &p](const QWidget *widget, const QColor &color) {
+        if (widget)
+            p.fillRect(QRect(widget->mapTo(this, QPoint()), widget->size()), color);
+    };
+    paintSurface(m_navRail, UiStyle::color(UiStyle::apple::sidebarBg()));
+    paintSurface(findChild<QWidget *>(QStringLiteral("pageTopBar")),
+                 UiStyle::isLight() ? QColor(245, 245, 247, 209) : QColor(30, 30, 32, 209));
+    paintSurface(m_footer, UiStyle::color(UiStyle::pick("#232326", "#efeff3")));
+    p.restore();
+    if (!isMaximized()) {
+        p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1));
+        p.drawPath(path);
+    }
 }
 
 void SettingsDialog::mousePressEvent(QMouseEvent *event)

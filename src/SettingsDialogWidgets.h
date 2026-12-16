@@ -334,7 +334,7 @@ inline void drawDockZoomCapsule(QPainter &p, const QRectF &r, const QString &tex
     p.setPen(Qt::NoPen);
     p.setBrush(UiStyle::dockPreview::capsuleBg());
     p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-    p.setFont(UiStyle::font(9));
+    p.setFont(UiStyle::font(10));
     p.setPen(UiStyle::dockPreview::capsuleInk());
     p.drawText(r, Qt::AlignCenter, text);
     p.restore();
@@ -395,7 +395,7 @@ inline int dockEntryWidth(const QString &key)
     if (key == QLatin1String(DockLayout::Key::Pager))
         return kDockBtn * 2 + 8 + 40;   // 预览里滑条画 40px 示意
     if (key == QLatin1String(DockLayout::Key::ZoomValue))
-        return 56;   // 文字胶囊宽度（与 dockZoomCapsulePixmap 一致）
+        return 74;
     return kDockBtn;
 }
 } // namespace
@@ -457,7 +457,7 @@ protected:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
-        const int barWidth = styleKey == QLatin1String("edge") ? width() : sizeHint().width();
+        const int barWidth = styleKey == QLatin1String("edge") ? width() : qMin(width(), sizeHint().width() + 32);
         const QRectF r((width() - barWidth) / 2.0 + 0.5, 0.5, barWidth - 1.0, height() - 1.0);
         // #110：原型 .ap-dock-bar-live —— card-solid 底 + 强发丝描边 + 44 高，
         // 胶囊档全圆角、贴底档只留下方圆角。

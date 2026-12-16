@@ -196,7 +196,7 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
         stage->setObjectName(QStringLiteral("dockStage"));
         stage->setAttribute(Qt::WA_StyledBackground, true);
         auto *stageLay = new QVBoxLayout(stage);
-        stageLay->setContentsMargins(10, 14, 10, 10);
+        stageLay->setContentsMargins(14, 14, 14, 13);
         stageLay->setSpacing(8);
 
         auto *previewScroll = new QScrollArea(stage);
@@ -227,7 +227,8 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
         selBar->setObjectName(QStringLiteral("dockSelBar"));
         selBar->setAttribute(Qt::WA_StyledBackground, true);
         auto *selLay = new QHBoxLayout(selBar);
-        selLay->setContentsMargins(10, 4, 10, 4);
+        selLay->setContentsMargins(10, 5, 10, 5);
+        selBar->setMinimumHeight(28);
         selLay->setSpacing(10);
         auto *selText = new QLabel(selBar);
         selText->setObjectName(QStringLiteral("dockSelText"));
@@ -301,14 +302,30 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
                 auto *mime = new QMimeData;
                 mime->setData(QLatin1String(kDockMime), DockLayout::makeDragPayload(k).toUtf8());
                 drag->setMimeData(mime);
-                if (k == QLatin1String(DockLayout::Key::Separator)) {
-                    drag->setPixmap(dockSeparatorPixmap(iconInk));
-                } else if (k == QLatin1String(DockLayout::Key::ZoomValue)) {
-                    drag->setPixmap(dockZoomCapsulePixmap(dockKeyLabel(k)));
-                } else {
-                    drag->setPixmap(AppIcon::pixmap(DockLayout::iconId(k), 18, iconInk,
-                                                    AppIcon::Style::Regular, 2.0));
+                const QString title = dockKeyLabel(k);
+                const QFont inkFont = UiStyle::font(12);
+                const int logicalWidth = QFontMetrics(inkFont).horizontalAdvance(title) + 44;
+                const qreal dpr = devicePixelRatioF();
+                QPixmap badge(qCeil(logicalWidth * dpr), qCeil(32 * dpr));
+                badge.setDevicePixelRatio(dpr);
+                badge.fill(Qt::transparent);
+                {
+                    QPainter painter(&badge);
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    painter.setBrush(UiStyle::color(UiStyle::apple::windowBg()));
+                    painter.setPen(QPen(UiStyle::apple::accentColor(), 1));
+                    painter.drawRoundedRect(QRectF(0.5, 0.5, logicalWidth - 1, 31), 8, 8);
+                    if (k == QLatin1String(DockLayout::Key::Separator))
+                        painter.drawPixmap(QPointF(10, 8), dockSeparatorPixmap(iconInk));
+                    else
+                        AppIcon::paint(painter, DockLayout::iconId(k), QRectF(10, 7, 18, 18), iconInk);
+                    painter.setFont(inkFont);
+                    painter.setPen(UiStyle::apple::textColor());
+                    painter.drawText(QRectF(32, 0, logicalWidth - 36, 32),
+                                     Qt::AlignLeft | Qt::AlignVCenter, title);
                 }
+                drag->setPixmap(badge);
+                drag->setHotSpot(QPoint(12, 16));
                 drag->exec(Qt::CopyAction, Qt::CopyAction);
             };
             btn->onActivate = [this](const QString &k) {
@@ -407,7 +424,7 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
         if (m_refreshDockSelBar)
             m_refreshDockSelBar();
         // #110：说明落到卡片外（原型 .ap-footnote）。
-        addHint(toolSec, tr("双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；"
+        addHint(toolSec, tr("预览条样式随上方选项即时切换。翻页与滑条、底栏锁为固定控件；"
                             "无损保存仅在旋转后条件显示。"));
     }
 

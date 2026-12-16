@@ -645,14 +645,12 @@ private:
     QLabel *m_extStatus = nullptr;        // 未安装 / 安装中 42% / 已安装 0.5.6 / 安装失败
     QProgressBar *m_extProgress = nullptr; // 仅安装中显示
     QPushButton *m_extAction = nullptr;    // 安装 / 取消 / 卸载 / 重试
-    QLabel *m_extWhereHint = nullptr;      // 安装位置与清理范围的说明
     QString m_extLastStatusText;           // 供外部深连高亮对照
     // —— 扩展页 · 实况照片扩展卡片（B1 / Issue #12）——
     QWidget *m_liveExtRow = nullptr;
     QLabel *m_liveExtStatus = nullptr;
     QProgressBar *m_liveExtProgress = nullptr;
     QPushButton *m_liveExtAction = nullptr;
-    QLabel *m_liveExtWhereHint = nullptr;
     QString m_liveExtLastStatusText;
     int m_extPageIndex = -1;               // 扩展页下标（2026-11-22 起「关于」排在它后面）
     int m_aboutPageIndex = -1;             // 关于页下标（验收探针定位用）

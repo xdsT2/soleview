@@ -1036,7 +1036,7 @@ void SettingsDialog::buildExtensionsPage(QWidget *page)
     QWidget *sec = beginSection(page, tr("可选组件"));
     SettingsDialog::SettingRowParts row = addSettingRow(
         sec, tr("360° 全景查看器"),
-        tr("把等距柱状全景图渲染成可拖动的球形视图，独立进程运行；组件缺失时普通看图不受影响。"));
+        tr("将等距柱状全景图渲染为可拖动的球形视图，独立运行。"));
     m_extRow = row.row;
 
     // 状态与进度竖排成一列，动作按钮单独一列：整页控件列宽度按 sizeHint 统一，
@@ -1072,18 +1072,15 @@ void SettingsDialog::buildExtensionsPage(QWidget *page)
     row.controls->addWidget(m_extAction, 0, Qt::AlignVCenter);
     connect(m_extAction, &QPushButton::clicked, this, &SettingsDialog::onExtensionsAction);
 
-    addHint(sec, tr("首版范围为本地已拼好的 360°×180° 等距柱状 JPG："
-                    "带完整 GPano 标记的图在主窗给出「360° 查看」入口，"
-                    "2:1 宽图只在右键提供「尝试以 360° 查看」。"
-                    "局部裁切、其它投影与相片拼接不在本版。"));
+    row.row->setToolTip(tr("支持本地 360°×180° 等距柱状 JPG。带 GPano 标记时可从主窗口进入；"
+                           "2:1 图片还可通过右键菜单尝试打开。"));
 
     // —— 第二张卡片：实况照片扩展（B1 / Issue #12）——
     // 与上一张同构：左侧名称与用途，右侧状态 + 进度竖排、动作按钮单列；
     // 两个组件的状态都只认文件事实，卡片之间互不影响（可以只装其中一个）。
     SettingsDialog::SettingRowParts liveRow = addSettingRow(
         sec, tr("实况照片扩展（Live / Motion Photo）"),
-        tr("播放 iPhone/Android 实况照片里的动态片段，可逐帧选存 PNG/JPEG、无损导出原始视频；"
-           "独立进程运行，缺失时主程序仍可查看实况静图并直接导出视频。"));
+        tr("播放 iPhone / Android 实况动态片段，支持逐帧选存和无损导出。"));
     m_liveExtRow = liveRow.row;
 
     auto *liveStatusBox = new QWidget(liveRow.row);
@@ -1116,45 +1113,31 @@ void SettingsDialog::buildExtensionsPage(QWidget *page)
     connect(m_liveExtAction, &QPushButton::clicked, this,
             &SettingsDialog::onLiveExtensionsAction);
 
-    addHint(sec, tr("范围：Android Motion Photo（Google 新旧 XMP、Samsung 标记、同 stem 侧车）"
-                    "与 Apple 实况图（.livp 压缩容器、HEIC/JPG + MOV 侧车）。"
-                    "视频解码走系统 Media Foundation，不随包分发解码 DLL；"
-                    "系统缺 HEVC 扩展时组件会提示改用「导出动态视频…」。"));
-    addHint(sec, tr("首版默认静音：只做画面、逐帧选存与无损导出；"
-                    "主程序即便不装本组件，也能在右键菜单直接导出原始动态视频。"));
+    liveRow.row->setToolTip(tr("支持 Android Motion Photo 和 Apple 实况照片。"
+                               "缺少系统解码支持时仍可导出原始动态视频。"));
+    addHint(sec, tr("下载包均附带 .sha256 摘要校验。卸载仅移除组件文件，主程序和设置会保留。"));
 
-    // —— 组件信息（安装位置 / 下载源，只读）——
-    // 长路径与长地址放「说明行」而不是控件列：控件列整页同宽，塞长路径会把
-    // 同页其它行的文字列一起挤窄。
-    QWidget *info = beginSection(page, tr("组件信息"));
-    addSettingRow(info, tr("全景组件位置"),
-                  QDir::toNativeSeparators(PanoExt::Manager::exePath()));
-    addSettingRow(info, tr("实况组件位置"),
-                  QDir::toNativeSeparators(LivePhotoExt::Manager::exePath()));
-    m_extWhereHint = addHint(info, QString());
-    m_liveExtWhereHint = addHint(info, QString());
+    QWidget *info = beginSection(page, tr("组件信息与下载源"));
+    const auto addLocation = [this, info](const QString &title, const QString &path) {
+        const auto parts = addSettingRow(info, title, path);
+        auto *readOnly = new QLabel(tr("只读"), parts.row);
+        readOnly->setObjectName(QStringLiteral("rowUnit"));
+        parts.controls->addWidget(readOnly, 0, Qt::AlignVCenter);
+        parts.row->setToolTip(path);
+    };
+    addLocation(tr("全景组件位置"), QDir::toNativeSeparators(PanoExt::Manager::exePath()));
+    addLocation(tr("实况组件位置"), QDir::toNativeSeparators(LivePhotoExt::Manager::exePath()));
 
-    QWidget *secSource = beginSection(page, tr("下载源"));
-    addSettingRow(secSource, tr("全景组件包"),
-                  [this]() {
-                      const QString source = PanoExt::Manager::instance().sourceUrl();
-                      return source.isEmpty() ? tr("未配置") : source;
-                  }());
-    addSettingRow(secSource, tr("实况组件包"),
-                  [this]() {
-                      const QString source = LivePhotoExt::Manager::instance().sourceUrl();
-                      return source.isEmpty() ? tr("未配置") : source;
-                  }());
-    addHint(secSource,
-            tr("受控下载入口：用户不需要访问代码托管站点。安装包自带组件时无需下载；"
-               "未配置地址可运行安装包勾选该组件，或在 config.ini 写入 "
-               "config/ext/pano_source（支持 http(s) 与本地 file:// 测试源）。"));
-    addHint(secSource,
-            tr("实况组件对应 config/ext/live_source（或环境变量 SOLEVIEW_LIVE_SOURCE），"
-               "规则与全景组件一致。"));
-    addHint(secSource,
-            tr("下载包须带同址 .sha256 摘要，校验通过才落盘；取消、断网、摘要不符"
-               "都保留原有可用状态。卸载只删组件自身文件，不碰主程序与设置。"));
+    const QString panoSource = PanoExt::Manager::instance().sourceUrl();
+    const QString liveSource = LivePhotoExt::Manager::instance().sourceUrl();
+    const auto source = addSettingRow(info, tr("组件包下载源"), tr("受控发布源（支持本地文件与内网镜像）"));
+    source.row->setToolTip(tr("全景：%1\n实况：%2")
+        .arg(panoSource.isEmpty() ? tr("未配置") : panoSource,
+             liveSource.isEmpty() ? tr("未配置") : liveSource));
+    auto *sourceStatus = new QLabel(panoSource.isEmpty() && liveSource.isEmpty()
+        ? tr("未配置") : tr("已配置"), source.row);
+    sourceStatus->setObjectName(QStringLiteral("rowUnit"));
+    source.controls->addWidget(sourceStatus, 0, Qt::AlignVCenter);
 
     refreshExtensionsPage();
     refreshLiveExtensionRow();
