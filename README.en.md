@@ -117,7 +117,7 @@ cmake --build build
 ## Layout
 
 ```
-src/          application sources (94 .cpp + 108 .h, ~88k lines of C++, incl. pano/ and live/)
+src/          application sources (94 .cpp + 108 .h, ~93k lines of C++, incl. pano/ and live/)
 shared/       shared config key definitions
 shell-ext/    Explorer shell extension: thumbnail + context menu (COM)
 shell/        earlier shell extension: thumbnail + preview pane (kept for reference)
