@@ -115,8 +115,8 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
     // 2026-12-10 拆分：原「外观与显示」的底栏与工具栏两组独立成页。
     // 键与即时下发链路全部不变；dock/style 仍是 m_liveCombos 链路。
     // —— DOCK-2 底栏自定义：三张预览卡（两套悬浮 + 一套贴底）——
-    // 即时预览：点卡即改运行态并写盘，取消/关闭由 rollbackImgProcBaseline
-    // 回到进入设置时的值；重启按已保存的选择构建。隐藏下拉是数据孪生，
+    // 即时生效：点卡即改运行态并写盘，关闭设置（含取消 / Esc / ✕）即保留，
+    // 重启按已保存的选择构建。隐藏下拉是数据孪生，
     // 卡片只负责可视化选中态与点击，链路与既有 LiveCombo 完全共用。
     QWidget *dockSec = beginSection(page, tr("底栏自定义"));
     QWidget *dockCardHost = groupCard(dockSec);

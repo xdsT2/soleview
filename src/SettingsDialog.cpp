@@ -7364,8 +7364,15 @@ void SettingsDialog::updateLiveNote(const QString &key, const QVariant &value)
     } else {
         valueText = value.toString();
     }
-    note->setText(tr("「%1」已即时生效：%2 · %3；无需保存，按「取消」/ Esc 会回到进入设置时的状态。")
-                      .arg(name, valueText, premise.isEmpty() ? tr("即时可见") : premise));
+    const QString premiseText = premise.isEmpty() ? tr("即时可见") : premise;
+    if (m_imgProcBaseline.contains(key)) {
+        note->setText(tr("「%1」已即时生效：%2 · %3；无需保存，按「取消」/ Esc 会回到进入设置时的状态。")
+                          .arg(name, valueText, premiseText));
+    } else {
+        // 底栏页等普通即时项：关闭即保留，不再提「取消会回到进入设置时」误导用户。
+        note->setText(tr("「%1」已即时生效：%2 · %3；无需保存，关闭设置后保留。")
+                          .arg(name, valueText, premiseText));
+    }
     note->show();
     // 页内状态行在页面顶部，翻到下面改控件时可能不在视野里；再补一条设置窗内的
     // 轻提示（Chrome::Toast），保证「切换即预览」当场可见。
@@ -7401,9 +7408,12 @@ void SettingsDialog::captureImgProcBaseline()
 {
     MainWindow *host = qobject_cast<MainWindow *>(parentWidget());
     m_imgProcBaseline.clear();
+    // 底栏页两项（dock/style、dock/buttons）是普通即时设置：点选即写盘并下发运行态，
+    // 关闭设置（含取消 / Esc / ✕）一律保留，不进取消回滚基线（与页脚「普通设置
+    // 修改后立即生效；仅热键改绑需要点击保存」一致）。
     for (const char *key : { "imageproc/preview_mode", "imageproc/interpolate",
                              "imageproc/pageturn_fx", "imageproc/gif_transparent",
-                             "imageproc/canvas_bg", "dock/style", "dock/buttons" }) {
+                             "imageproc/canvas_bg" }) {
         const QString k = QString::fromLatin1(key);
         m_imgProcBaseline.insert(k, imgProcNormValue(host, k));
     }
@@ -7440,19 +7450,6 @@ void SettingsDialog::rollbackImgProcBaseline()
                 item.combo->setCurrentIndex(idx);
             break;
         }
-        if (key == QLatin1String("dock/style"))
-            refreshDockStyleCards();   // 阻断器下卡片高亮跟随基线回刷
-        if (key == QLatin1String("dock/buttons") && m_dockPreview) {
-            // 空配置 = 出厂布局：回填出厂序，不能拿 sanitize("") 的骨架当用户布局。
-            QStringList baseKeys = base.trimmed().isEmpty() ? DockLayout::defaultOrder()
-                                                            : DockLayout::sanitize(base);
-            if (DockLayout::isDefault(baseKeys))
-                baseKeys = DockLayout::defaultOrder();
-            m_dockKeys = baseKeys;
-            static_cast<DockPreviewBar *>(m_dockPreview)->setKeys(baseKeys);
-            if (m_rebuildDockPalette)
-                m_rebuildDockPalette();
-        }
         for (LiveCheck &item : m_liveChecks) {
             if (key != QString::fromLatin1(item.key))
                 continue;
@@ -7467,17 +7464,15 @@ void SettingsDialog::rollbackImgProcBaseline()
         host->setLivePreviewQuiet(false);
     if (!revert.isEmpty())
         commitValues(revert);   // 配置回到进入设置时的值（不弹窗、不整表重写）
-    // 出厂序 = 未自定义：回滚到出厂序时删键，别留一个「看起来像自定义」的空串。
-    if (m_imgProcBaseline.contains(QStringLiteral("dock/buttons"))
-        && m_imgProcBaseline.value(QStringLiteral("dock/buttons")).toString().trimmed().isEmpty()) {
-        QSettings &s = Config::instance().settings();
-        s.remove(QStringLiteral("config/dock/buttons"));
-        s.sync();
+    // 这批回滚项分居「渲染与画质 / 缓存与载入 / 画面信息」：只更新这些项所属页的
+    // 状态行；底栏与工具栏页没有回滚项，其状态行保持「关闭设置后保留」的说明。
+    QSet<QLabel *> rollbackNotes;
+    for (auto it = m_imgProcBaseline.cbegin(); it != m_imgProcBaseline.cend(); ++it) {
+        if (QLabel *n = liveNoteFor(it.key()))
+            rollbackNotes.insert(n);
     }
-    // 拆页后这批即时项分居「渲染与画质 / 缓存与载入 / 画面信息 / 底栏与工具栏」：
-    // 回滚结论贴到全部相关页的状态行，浏览页那条保持自己的翻页口径。
     for (QLabel *note : m_liveNotes) {
-        if (!note || note == m_viewLiveNote)
+        if (!note || note == m_viewLiveNote || !rollbackNotes.contains(note))
             continue;
         note->setText(revert.isEmpty()
                           ? tr("已关闭设置，图像处理页未保留即时改动。")
@@ -10071,7 +10066,7 @@ void SettingsDialog::reject()
         }
         rollbackBrowseLiveBaseline();   // 批次03：取消 / Esc / ✕ 三链路同口径回滚
         rollbackImageProcLiveBaseline();   // 批次04：图像处理四项同口径
-        rollbackImgProcBaseline();      // 批次05：图像处理/外观五项同口径回滚
+        rollbackImgProcBaseline();      // 批次05：图像处理五项同口径回滚（底栏两项关闭即保留）
         QDialog::reject();
         return;
     }
