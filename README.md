@@ -105,7 +105,7 @@ cmake --build build
 ## 目录结构
 
 ```
-src/          主程序源码（94 个 .cpp + 108 个 .h，约 8.8 万行 C++，含 pano/ 与 live/ 独立组件）
+src/          主程序源码（94 个 .cpp + 108 个 .h，约 9.3 万行 C++，含 pano/ 与 live/ 独立组件）
 shared/       主程序与工具共享配置键定义
 shell-ext/    资源管理器壳扩展：缩略图 + 右键菜单（COM）
 shell/        早期壳扩展实现：缩略图 + 预览窗格（保留备查）
