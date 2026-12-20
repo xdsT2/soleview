@@ -72,13 +72,13 @@ scripts/
 
 ## 支持格式
 
-png / jpg / jpeg / bmp / gif / webp / tif / tiff（系统 WIC 解码器），
-缩略图与上下文菜单过滤共用同一份列表（`module.cpp` 的 `kSupportedExts`，
-改动须同步 scripts/*.ps1 的 `$Exts`）。
+png / jpg / jpeg / bmp / gif / webp / tif / tiff（系统 WIC 解码器）、psd / psb（内嵌缩略图）及 svg（仅缩略图，nanosvg 软渲染）。
+缩略图注册清单 = 上下文菜单清单（`module.cpp` 的 `kSupportedExts`，共 10 种，不含 svg）＋ 仅缩略图的 `kThumbOnlyExts`（`.svg`），改动须同步 `scripts/*.ps1` 的 `$Exts` 与 `$ThumbOnlyExts`。
 
 - **webp**：需 Windows 10 1809+ 的内置 WIC WebP 解码器（本机实测可解码）；
   更老系统该格式静默回退默认图标，不影响其它格式。
 - **PSD/PSB**：优先提取文件内嵌 JPEG 缩略图。没有内嵌缩略图时回退为系统默认文件图标。
+- **SVG**：走 DLL 内置 nanosvg 软渲染（`src/svg_raster.cpp`），仅注册缩略图（`kThumbOnlyExts` / `$ThumbOnlyExts`），主程序白名单未包含 `.svg` 故不进入右键菜单。
 - **`--batch` 现状**：主程序 `src/main.cpp` 尚未定义该选项（QCommandLineParser
   会拒绝未知选项），「用 SoleView 转换」在主程序接线 `ctxmenu/transform_dlg`
   之前点了不会有转换行为——属主程序批次的工作，本 DLL 按交办单口径先传参。
