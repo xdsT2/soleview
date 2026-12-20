@@ -123,7 +123,7 @@ shell-ext/    Explorer shell extension: thumbnail + context menu (COM)
 shell/        earlier shell extension: thumbnail + preview pane (kept for reference)
 tests/        unit and integration test suite (62 test source files)
 third_party/  vendored libraries (psd_sdk, nanosvg, qlementine, zlib-ng, libultrahdr)
-translations/ .ts language files (9 languages)
+translations/ 8 .ts translation files (+ built-in Simplified Chinese, 9 UI languages)
 resources/    icons and UI artwork, all drawn for this project (see docs/ATTRIBUTION.md)
 config/       portable configuration (config.ini, not tracked)
 docs/         screenshots, pipeline notes, asset provenance, design guidelines

@@ -111,7 +111,7 @@ shell-ext/    资源管理器壳扩展：缩略图 + 右键菜单（COM）
 shell/        早期壳扩展实现：缩略图 + 预览窗格（保留备查）
 tests/        单元测试与契约/端到端测试集（62 个测试源码文件）
 third_party/  内嵌第三方库（psd_sdk、nanosvg、qlementine、zlib-ng、libultrahdr）
-translations/ 语言文件（9 种语言的 .ts）
+translations/ 语言文件（8 个 .ts + 内建简体中文，共 9 种界面语言）
 resources/    图标与界面素材（全部原创绘制，见 docs/ATTRIBUTION.md）
 config/       便携配置（config.ini，不入库）
 docs/         截图、管线文档、素材来源与设计规范
