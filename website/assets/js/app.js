@@ -531,6 +531,33 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.4",
+      version: "0.9.4",
+      title: "SoleView 0.9.4",
+      subtitle: "底栏与设置修复 · 文档同步",
+      date: "2026-12-21",
+      url: REPO_URL + "/releases/tag/v0.9.4",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.4-setup.exe", size: 34418843, url: REPO_URL + "/releases/download/v0.9.4/SoleView-0.9.4-setup.exe" },
+        { name: "soleview-0.9.4-win64.zip", size: 48683874, url: REPO_URL + "/releases/download/v0.9.4/soleview-0.9.4-win64.zip" },
+        { name: "soleview-live-0.9.4.zip", size: 252214, url: REPO_URL + "/releases/download/v0.9.4/soleview-live-0.9.4.zip" },
+        { name: "soleview-pano-0.9.4.zip", size: 212198, url: REPO_URL + "/releases/download/v0.9.4/soleview-pano-0.9.4.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.4/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 日更小版本，合入两笔底栏与设置界面修复，并同步 v0.9.3 后的架构、设计规范、壳扩展与翻译目录文档。",
+        "",
+        "### 修复",
+        "- **底栏样式与按钮布局关闭设置即保留**：在设置「底栏与工具栏」页切换底栏样式或调整按钮布局后，取消 / Esc / 关闭设置不再回滚，改动即时写盘并保留。",
+        "- **中窄档底栏保留翻页滑条与底栏锁**：悬浮控制岛、长胶囊与贴底工具条在中档与窄档均保留翻页滑条与锁定按钮（「更多」移至翻页箭头左侧），并统一自定义布局的顺序与窄档折叠行为。",
+        "",
+        "### 文档",
+        "- 同步修正 `ARCHITECTURE.md`、`docs/design/SOLEVIEW-DESIGN.md`、`README.md`、`README.en.md`、`shell-ext/README.md`、`shell/README.md` 中的格式清单、旧脚本名、翻译文件数与代码行数说明。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.3",
       version: "0.9.3",
       title: "SoleView 0.9.3",
