@@ -1,11 +1,11 @@
 # SoleView 架构
 
-> 当前版本 **0.9.3**（2026-12-17 发布，tag `v0.9.3`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
+> 当前版本 **0.9.4**（2026-12-21 发布，tag `v0.9.4`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
 ## 模块划分
 
-`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,767 行（`.cpp` 77,982 + `.h` 14,785），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-17 实测快照，以文件实际内容为准）。
+`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,661 行（`.cpp` 77,881 + `.h` 14,780），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-21 实测快照，以文件实际内容为准）。
 
 **入口与外壳**
 
@@ -13,7 +13,7 @@
 |---|---|---|
 | `main.cpp` | 572 | 入口、单实例双管道并行探测（共用 300ms 截止）、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
 | `MainWindow` | 12024+4819+488 + 1011 | 主窗口核心已拆分：`MainWindow.cpp`（主逻辑/交互/调度）、`MainWindow.Smoke.cpp`（无头冒烟入口）、`MainWindow.Probe.cpp`（探针/状态导出） |
-| `Chrome` | 3786 + 636 (+85) | 界面外壳：v0.9.3 Apple HIG 沉浸式顶栏（38px，含 HDR 入口）、三档底栏（悬浮 / 长胶囊凹槽轨道+白圆滑块 / 贴边；宽/中/窄自适应 + 拖拽排序按钮 + 「更多」菜单）、GIF/动图播放条、信息浮层；顶底栏布局常量与显隐几何收口到 `ChromeLayoutMath.h` |
+| `Chrome` | 3690 + 631 (+85) | 界面外壳：v0.9.3 Apple HIG 沉浸式顶栏（38px，含 HDR 入口）、三档底栏（悬浮 / 长胶囊凹槽轨道+白圆滑块 / 贴边；宽/中/窄自适应 + 拖拽排序按钮 + 「更多」菜单；v0.9.4 中窄档统一保留翻页滑条与底栏锁并规范自定义布局顺序）、GIF/动图播放条、信息浮层；顶底栏布局常量与显隐几何收口到 `ChromeLayoutMath.h` |
 | `PillToggle` | 234 + 63 | Apple HIG 38×22 蓝开关（滑块 18、内边距 2、无轨道描边） |
 | `PanoChip` | 102 + 28 | 主窗「360° 查看」胶囊：高 30 / 半径 15 / 12px DemiBold、`Qt::NoFocus`、悬停提亮；只在**完整球形全景图**上出现，居中贴底岛上沿 10px |
 
@@ -56,7 +56,7 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `SettingsDialog` | 9550+3658 + 756+1649 | v0.9.3 Apple HIG **13 页设置**重做（线标侧栏、分组卡片、搜索高亮、查看器右键菜单自由布局；支持每页独立「恢复本页默认」与非首屏懒构建），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
+| `SettingsDialog` | 9545+3658 + 756+1649 | v0.9.3 Apple HIG **13 页设置**重做（线标侧栏、分组卡片、搜索高亮、查看器右键菜单自由布局；支持每页独立「恢复本页默认」与非首屏懒构建；v0.9.4 底栏样式与按钮布局关闭设置即保留、不进取消回滚基线），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
 | `MetadataPanel` | 1845 + 203 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
 | `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
 | `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |
