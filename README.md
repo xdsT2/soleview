@@ -10,7 +10,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 > **Windows x64 下载** · 到[最新发布页](https://github.com/xdsT2/soleview/releases/latest)选择安装版或便携 ZIP。便携版解压即可运行，无需另装 Qt。
 > **官方网站**：[https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ 交流群**：`1134122173`
 
-> **0.9.3** 已发布：设置中心、主窗口顶底栏、左右 HUD / HDR 面板与右键、汉堡、顶栏菜单全面重构为 **Apple HIG** 风格——圆角毛玻璃实底、统一配色与 5px 子菜单贴合；设置中心 13 页重做并支持搜索高亮与自由布局；主窗口默认纯画布沉浸态，顶栏 / 底栏可热区呼出或锁定常驻，底栏新增长胶囊凹槽轨道与白色滑块；同时修复图片放大后缩小丢失缩放、HDR 浮层点击图片区无法关闭、右键菜单卡顿、顶栏悬停白块与 Windows 集成页首行暗条等问题。完整清单见 [更新日志](CHANGELOG.md) 与 [v0.9.3 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.3)。
+> **0.9.4** 已发布：日更修复版——设置页修改底栏样式与按钮布局后关闭设置（含取消 / Esc / ✕）即保留、不再回滚；底栏在中档与窄档统一保留翻页滑条与底栏锁并规范自定义布局顺序；同时同步 v0.9.3 后的架构、设计规范、壳扩展与翻译目录文档。完整清单见 [更新日志](CHANGELOG.md) 与 [v0.9.4 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.4)。
 
 ![SoleView 主窗口：顶部栏与底部控制胶囊浮在照片上](docs/screenshots/01-main.webp)
 
@@ -105,13 +105,13 @@ cmake --build build
 ## 目录结构
 
 ```
-src/          主程序源码（94 个 .cpp + 108 个 .h，约 8.8 万行 C++，含 pano/ 与 live/ 独立组件）
+src/          主程序源码（94 个 .cpp + 108 个 .h，约 9.3 万行 C++，含 pano/ 与 live/ 独立组件）
 shared/       主程序与工具共享配置键定义
 shell-ext/    资源管理器壳扩展：缩略图 + 右键菜单（COM）
 shell/        早期壳扩展实现：缩略图 + 预览窗格（保留备查）
 tests/        单元测试与契约/端到端测试集（62 个测试源码文件）
 third_party/  内嵌第三方库（psd_sdk、nanosvg、qlementine、zlib-ng、libultrahdr）
-translations/ 语言文件（9 种语言的 .ts）
+translations/ 语言文件（8 个 .ts + 内建简体中文，共 9 种界面语言）
 resources/    图标与界面素材（全部原创绘制，见 docs/ATTRIBUTION.md）
 config/       便携配置（config.ini，不入库）
 docs/         截图、管线文档、素材来源与设计规范

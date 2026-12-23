@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.3** is now available: the Settings center, main-window top/bottom chrome, HUD/HDR panels, and context/hamburger/top-bar menus have been rebuilt in an **Apple HIG** style with rounded frosted-glass surfaces, consistent colors and 5 px submenu spacing; all 13 Settings pages are redesigned with search highlighting and free-form layout; the single-image view defaults to an immersive canvas with edge-reveal or lockable top/bottom chrome and a new long-capsule groove dock style; fixes include lost zoom when shrinking from a magnified image, clicking the image area now closes the HDR panel, faster context menus, no hover white block on the top bar, and no dark first row on the Windows integration page. See the [changelog](CHANGELOG.md) and [v0.9.3 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.3).
+> **0.9.4** is now available: a maintenance release that preserves dock style and button layout changes when closing Settings (including Cancel / Esc / ✕), keeps the page slider and dock lock visible in medium and narrow tiers with unified custom layout ordering, and syncs documentation (architecture, design spec, shell-ext, and translation directory counts) after v0.9.3. See the [changelog](CHANGELOG.md) and [v0.9.4 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.4).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 
@@ -117,13 +117,13 @@ cmake --build build
 ## Layout
 
 ```
-src/          application sources (94 .cpp + 108 .h, ~88k lines of C++, incl. pano/ and live/)
+src/          application sources (94 .cpp + 108 .h, ~93k lines of C++, incl. pano/ and live/)
 shared/       shared config key definitions
 shell-ext/    Explorer shell extension: thumbnail + context menu (COM)
 shell/        earlier shell extension: thumbnail + preview pane (kept for reference)
 tests/        unit and integration test suite (62 test source files)
 third_party/  vendored libraries (psd_sdk, nanosvg, qlementine, zlib-ng, libultrahdr)
-translations/ .ts language files (9 languages)
+translations/ 8 .ts translation files (+ built-in Simplified Chinese, 9 UI languages)
 resources/    icons and UI artwork, all drawn for this project (see docs/ATTRIBUTION.md)
 config/       portable configuration (config.ini, not tracked)
 docs/         screenshots, pipeline notes, asset provenance, design guidelines

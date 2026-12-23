@@ -1,6 +1,6 @@
 // DOCK-2 底栏三档样式（Floating / Capsule / Edge）映射与几何/档位单测。
 // 覆盖：配置键 ↔ 枚举互转与未知值回落；宽档轨道长度、贴底满宽与滑条上限；
-// 窄档不超可用宽、轨道收起；宽档不常驻页码。
+// 三档不超可用宽，保留轨道，均不常驻页码。
 // #44：翻页两键相邻且统一排在进度区左侧（宽/中/窄三档都要断言）。
 // 离屏 QApplication，不依赖真实光标。
 #include "Chrome.h"
@@ -161,80 +161,44 @@ int main(int argc, char **argv)
 
         if (c.style == Style::Capsule) {
             // #124 长胶囊缩到 650 可用宽时按 248/164/108 三档模型进入中档：
-            // 轨道固定 164，页码让位给滑条，自然宽 452。
+            // 轨道固定 164，保留打开/总览/缩略图/更多/翻页/锁，自然宽 415。
             bar.setAvailableWidth(650);
             CHECK(bar.tierLevel() == 1);
             CHECK(bar.trackWidth() == 164);
-            CHECK(bar.width() == 452);
+            CHECK(bar.width() == 415);
             checkNavAdjacent(parseItems(bar.layoutDump()));
         }
 
-        // —— 中档：Prev → Next → 进度（悬浮/贴底是页码；长胶囊是 164 滑条）——
-        // 长胶囊中档阈值 452 + 48 = 500，用 520 落中档；其余样式维持 458。
-        bar.setAvailableWidth(c.style == Style::Capsule ? 520 : 458);
-        CHECK(bar.tierLevel() == 1);
-        if (c.style == Style::Capsule) {
-            CHECK(bar.trackWidth() == 164);
-        } else {
-            CHECK(bar.trackWidth() == 0);
-        }
-        const QVector<Item> mediumItems = parseItems(bar.layoutDump());
-        checkNavAdjacent(mediumItems);
-        const Item *mNext = findItem(mediumItems, ActNext);
-        if (c.style == Style::Capsule) {
-            const Item *mSlider = findItem(mediumItems, ActSlider);
-            CHECK(findItem(mediumItems, ActPageValue) == nullptr);
-            CHECK(mNext != nullptr && mSlider != nullptr);
-            if (mNext && mSlider)
-                CHECK(mSlider->rect.left() > mNext->rect.right());
-            CHECK(bar.width() == 452);
-        } else {
-            const Item *mPage = findItem(mediumItems, ActPageValue);
-            CHECK(mNext != nullptr && mPage != nullptr);
-            if (mNext && mPage) {
-                CHECK(mPage->rect.left() > mNext->rect.right());
-            }
-            if (!c.filledWidth) {
-                CHECK(bar.width() == 319);
-            } else {
-                CHECK(bar.width() == 458);
-            }
-        }
-
-        // 窄窗：悬浮两套轨道收起；Edge 外壳铺满可用宽、滑条压到 48 保留且不进隐藏表。
-        bar.setAvailableWidth(240);
-        CHECK(bar.tierLevel() == 2);
-        const QVector<Item> narrowItems = parseItems(bar.layoutDump());
-        checkNavAdjacent(narrowItems);
-        const Item *nNext = findItem(narrowItems, ActNext);
-        const Item *nMore = findItem(narrowItems, ActMore);
-        const Item *nSlider = findItem(narrowItems, ActSlider);
-        CHECK(nNext != nullptr && nMore != nullptr);
-        if (c.style == Style::Edge) {
-            CHECK(bar.width() == 240);
-            CHECK(bar.trackWidth() == 48);
+        const int mediumThreshold = (c.style == Style::Capsule ? 415 : 323) + 2 * 24;
+        for (int available : {540, 458, 360, 240}) {
+            bar.setAvailableWidth(available);
+            const bool isMed = available >= mediumThreshold;
+            CHECK(bar.tierLevel() == (isMed ? 1 : 2));
+            const auto items = parseItems(bar.layoutDump());
+            checkNavAdjacent(items);
+            const auto *next = findItem(items, ActNext);
+            const auto *more = findItem(items, ActMore);
+            const auto *slider = findItem(items, ActSlider);
+            const auto *lock = findItem(items, ActLock);
+            CHECK(next && more && slider && lock);
+            CHECK(!findItem(items, ActPageValue));
             CHECK(!hasHidden(bar.hiddenActionIds(), 9));
-            CHECK(nSlider != nullptr);
-            if (nNext && nSlider && nMore) {
-                CHECK(nSlider->rect.left() > nNext->rect.right());
-                CHECK(nMore->rect.left() > nSlider->rect.right());
+            CHECK(!hasHidden(bar.hiddenActionIds(), 12));
+            CHECK(hasHidden(bar.hiddenActionIds(), 3));
+            CHECK(hasHidden(bar.hiddenActionIds(), 0) == !isMed);
+            const int expectTrack = (c.style == Style::Capsule)
+                ? (isMed ? 164 : qMin(108, available - 152))
+                : 72;
+            const int expectNatural = (isMed ? 251 : 152) + expectTrack;
+            CHECK(bar.width() == (c.filledWidth ? available : expectNatural));
+            if (next && more && slider && lock) {
+                CHECK(more->rect.right() < next->rect.left());
+                CHECK(slider->rect.left() > next->rect.right());
+                CHECK(slider->rect.width() == expectTrack);
+                CHECK(slider->rect == bar.progressRect());
+                CHECK(lock->rect.left() > slider->rect.right());
+                CHECK(lock->rect.right() < bar.width());
             }
-        } else if (c.style == Style::Capsule) {
-            // #124：窄档保留 108 滑条（240 紧窄窗按差额压到 106 紧凑响应）。
-            CHECK(bar.width() <= 240);
-            CHECK(bar.trackWidth() == 106);
-            CHECK(!hasHidden(bar.hiddenActionIds(), 9));
-            CHECK(nSlider != nullptr && nMore != nullptr && nNext != nullptr);
-            if (nNext && nSlider && nMore) {
-                CHECK(nSlider->rect.left() > nNext->rect.right());
-                CHECK(nMore->rect.left() > nSlider->rect.right());
-            }
-        } else {
-            CHECK(bar.trackWidth() == 0);
-            CHECK(bar.width() <= 240);
-            CHECK(bar.preferredWidth() <= 240 || bar.width() <= 240);
-            CHECK(nSlider == nullptr);
-            CHECK(nMore != nullptr && nNext != nullptr && nMore->rect.left() > nNext->rect.right());
         }
     }
 
@@ -243,9 +207,10 @@ int main(int argc, char **argv)
         Chrome::ControlBar bar;
         bar.setStyle(style);
         bar.setPage(3, 10);
-        // Capsule #124 档位自然宽：宽档 668（248+420）、中档 452（164+288）。
+        // Capsule #124 档位自然宽：宽档 668（248+420）、中档 415（164+251）；
+        // Floating 宽档 540（120+420）、中档 323（72+251）。
         const int wideBase = (style == Style::Capsule ? 668 : 540) + 2 * 24;
-        const int mediumBase = (style == Style::Capsule ? 452 : 319) + 2 * 24;
+        const int mediumBase = (style == Style::Capsule ? 415 : 323) + 2 * 24;
         bar.setAvailableWidth(1600);
         CHECK(bar.tierLevel() == 0);
         bar.setAvailableWidth(wideBase + 5);
