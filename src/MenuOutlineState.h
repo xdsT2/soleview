@@ -8,6 +8,8 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
 #include <QPushButton>
@@ -37,26 +39,83 @@ inline void drawDisclosure(QPainter &p, const QPointF &center, bool expanded)
 }
 
 // 与分组使用同一折叠指示，避免依赖字体是否提供向下的特殊符号。
-class OutlineMainButton : public QPushButton
+class OutlineMainButton : public QAbstractButton
 {
 public:
-    using QPushButton::QPushButton;
-    bool filtering = false;
+    explicit OutlineMainButton(QWidget *parent) : QAbstractButton(parent)
+    {
+        setObjectName(QStringLiteral("appMenuMainDrop"));
+        setAttribute(Qt::WA_Hover);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+        setCheckable(true);
+        setChecked(true);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setFixedHeight(kOutlineHeaderHeight);
+
+        auto *line = new QHBoxLayout(this);
+        line->setContentsMargins(kOutlineLeft + kOutlineChevronSize + 4, 0, 10, 0);
+        line->setSpacing(4);
+        m_icon = new QLabel(this);
+        m_icon->setFixedSize(16, 16);
+        m_title = new QLabel(SettingsDialog::tr("一级主菜单"), this);
+        m_title->setObjectName(QStringLiteral("appMenuBranchName"));
+        m_count = new QLabel(this);
+        m_count->setObjectName(QStringLiteral("appMenuQuickMeta"));
+        for (auto *label : {m_icon, m_title, m_count}) {
+            label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            line->addWidget(label);
+        }
+        line->addStretch();
+    }
+
+    void setSummary(int count, bool filtering)
+    {
+        m_filtering = filtering;
+        m_icon->setPixmap(MenuIcons::pixmap(QStringLiteral("text-bullet-list"),
+                                           UiStyle::fluent::textColor(), 16));
+        m_count->setText(SettingsDialog::tr("%1 个项目").arg(count));
+        setAccessibleName(m_title->text() + u' ' + m_count->text());
+        setAccessibleDescription(filtering
+            ? SettingsDialog::tr("查找期间沿匹配路径展开")
+            : isChecked() ? SettingsDialog::tr("已展开") : SettingsDialog::tr("已收起"));
+        setToolTip(filtering ? accessibleDescription()
+                            : SettingsDialog::tr("点击展开或收起，也可拖入命令将它放到一级菜单末尾"));
+        update();
+    }
 
 protected:
-    void paintEvent(QPaintEvent *event) override
+    void paintEvent(QPaintEvent *) override
     {
-        QPushButton::paintEvent(event);
         QPainter p(this);
-        drawDisclosure(p, QPointF(kOutlineLeft + kOutlineChevronSize / 2, height() / 2.0),
-                       isChecked() || filtering);
+        p.setRenderHint(QPainter::Antialiasing);
+        const auto bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const bool expanded = isChecked() || m_filtering;
+        drawOutlineCard(p, bounds, true, !expanded, false, underMouse() && !m_filtering, false);
+        if (property("dropActive").toBool()) {
+            p.setPen(QPen(UiStyle::apple::accentColor(), 1.5));
+            p.setBrush(UiStyle::apple::accentSoftColor());
+            p.drawRoundedRect(bounds.adjusted(0.75, 0.75, -0.75, -0.75), 9, 9);
+        }
+        if (hasFocus() && property("kbFocus").toBool()) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(UiStyle::fluent::focus()), 2));
+            p.drawRoundedRect(bounds.adjusted(3, 2, -3, -2), 5, 5);
+        }
+        drawDisclosure(p, QPointF(kOutlineLeft + kOutlineChevronSize / 2, height() / 2.0), expanded);
     }
 
     void nextCheckState() override
     {
-        if (!filtering)
-            QPushButton::nextCheckState();
+        if (!m_filtering)
+            QAbstractButton::nextCheckState();
     }
+
+private:
+    QLabel *m_icon;
+    QLabel *m_title;
+    QLabel *m_count;
+    bool m_filtering = false;
 };
 
 class OutlineChevron : public QAbstractButton
@@ -174,7 +233,6 @@ struct OutlineState {
     QPointer<QWidget> priorFocus;
     OutlineAnchor priorAnchor;
     QFrame *table = nullptr;
-    QWidget *header = nullptr;
     OutlineScroll *scroll = nullptr;
     QLineEdit *find = nullptr;
     QLabel *count = nullptr;
@@ -379,13 +437,7 @@ struct OutlineState {
                                          ? Qt::StrongFocus : Qt::ClickFocus);
         }
         mainHeader->setVisible(mainMatches || query.isEmpty());
-        mainHeader->filtering = !query.isEmpty();
-        mainHeader->setAccessibleDescription(!query.isEmpty()
-            ? SettingsDialog::tr("查找期间沿匹配路径展开")
-            : mainHeader->isChecked() ? SettingsDialog::tr("已展开") : SettingsDialog::tr("已收起"));
-        mainHeader->setText(SettingsDialog::tr("%1   一级主菜单   ·   %2 项")
-            .arg(QString()).arg(mainCount).trimmed());
-        mainHeader->update();
+        mainHeader->setSummary(mainCount, !query.isEmpty());
         OutlineRowWidget *last = nullptr;
         for (const OutlineRow &item : rows) {
             if (item.row->isHidden())
@@ -393,7 +445,7 @@ struct OutlineState {
             if (last)
                 last->setCardBottom(!item.mainEntry && item.depth == 0);
             if (item.cardGap)
-                item.cardGap->setVisible(last != nullptr);
+                item.cardGap->setVisible(last || !mainHeader->isHidden());
             last = item.row;
         }
         if (last)

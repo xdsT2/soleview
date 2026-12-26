@@ -358,7 +358,6 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
 
     auto *head = new QWidget(table);
     head->setObjectName(QStringLiteral("appMenuColumnHeader"));
-    st->header = head;
     head->setFixedHeight(31);
     tableLay->addWidget(head);
     head->hide();
@@ -381,15 +380,10 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     bodyLay->setContentsMargins(0, 0, 0, 0);
     bodyLay->setSpacing(0);
     auto *mainDrop = new MenuEditor::OutlineMainButton(body);
-    mainDrop->setObjectName(QStringLiteral("appMenuMainDrop"));
-    mainDrop->setFixedHeight(40);
-    mainDrop->setCheckable(true);
-    mainDrop->setChecked(true);
-    mainDrop->setToolTip(tr("将任意命令拖到这里，可提升到一级主菜单末尾"));
     bodyLay->addWidget(mainDrop);
     st->mainHeader = mainDrop;
     st->sectionSwitches = new QCheckBox(tr("显示分组总开关"), body);
-    connect(mainDrop, &QPushButton::toggled, this, [st]() { st->refresh(); });
+    connect(mainDrop, &QAbstractButton::toggled, this, [st]() { st->refresh(); });
     connect(st->sectionSwitches, &QCheckBox::toggled, this, [st]() { st->refresh(); });
     st->scroll->promotionTarget = mainDrop;
     st->layout = Config::instance().appMenuLayout();
@@ -547,7 +541,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             item.summary = descFor(item.id, node->kind);
             if (depth == 0 && !item.mainEntry) {
                 item.cardGap = new QWidget(body);
-                item.cardGap->setFixedHeight(10);
+                item.cardGap->setFixedHeight(kOutlineCardGap);
             }
             item.row = new OutlineRowWidget(depth == 0 && !item.mainEntry, body, drag);
             if (item.mainEntry)

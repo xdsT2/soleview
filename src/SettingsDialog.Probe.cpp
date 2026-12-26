@@ -171,7 +171,19 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                     positions << QStringLiteral("%1,%2,%3,%4").arg(rect.x()).arg(rect.y())
                                      .arg(rect.width()).arg(rect.height());
                 }
-                auto *mainDrop = m_appMenuPage->findChild<QPushButton *>(QStringLiteral("appMenuMainDrop"));
+                auto *mainDrop = m_appMenuPage->findChild<QAbstractButton *>(QStringLiteral("appMenuMainDrop"));
+                QStringList panels;
+                const auto sectionRect = [&panels](QWidget *header) {
+                    if (header && !header->isHidden()) {
+                        panels << QStringLiteral("%1,%2,%3,%4")
+                                      .arg(header->x()).arg(header->y())
+                                      .arg(header->width()).arg(header->height());
+                    }
+                };
+                sectionRect(mainDrop);
+                for (const auto &id : {"group_browse", "group_image", "group_file"})
+                    sectionRect(rowById(QString::fromLatin1(id)));
+                states << QStringLiteral("  %1.headers=%2").arg(label, panels.join(u'|'));
                 auto *quickCard = m_appMenuPage->findChild<QFrame *>(QStringLiteral("appMenuQuickCard"));
                 if (quickCard && find && sc) {
                     states << QStringLiteral("  %1.pinned=%2/%3/%4/%5/%6").arg(label)
@@ -306,7 +318,7 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                     } else if (step.startsWith(QLatin1String("drag="))) {
                         drag(step);
                     } else if (step == QLatin1String("foldmain")) {
-                        if (auto *head = m_appMenuPage->findChild<QPushButton *>(QStringLiteral("appMenuMainDrop")))
+                        if (auto *head = m_appMenuPage->findChild<QAbstractButton *>(QStringLiteral("appMenuMainDrop")))
                             head->click();
                     } else if (step == QLatin1String("settle")) {
                         m_liveResize = false;

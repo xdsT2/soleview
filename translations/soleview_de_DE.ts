@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>Hauptmenü</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>Zum Ein- oder Ausklappen klicken. Ziehen Sie einen Befehl hierher, um ihn ans Ende des Hauptmenüs zu verschieben.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>Gruppenschalter anzeigen</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>Die Oberflächensprache wird sofort umgestellt und die Einstellung gespeichert</translation>
         </message>

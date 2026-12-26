@@ -125,3 +125,13 @@ endforeach()
 expect("closed.fold=0/0/0/0")
 expect("tall.fold=0/0/0/0")
 expect("again.fold=1/1/0/0")
+
+# 四个标题均靠左、同宽且高 40，相邻卡片各留 10，首组前的空隙也必须保留。
+foreach(step closed tiny tall)
+    string(REGEX MATCH "${step}\\.headers=0,0,([0-9]+),40" first_header "${report}")
+    set(w "${CMAKE_MATCH_1}")
+    if(NOT first_header OR w LESS 1)
+        message(FATAL_ERROR "Missing or misaligned main menu header at ${step}")
+    endif()
+    expect("${step}.headers=0,0,${w},40|0,50,${w},40|0,100,${w},40|0,150,${w},40")
+endforeach()

@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>第一層選單</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>按一下以展開或收合。將指令拖到這裡，即可放在第一層選單的末尾。</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>顯示群組總開關</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>選擇後立即切換介面語言並寫入設定</translation>
         </message>

@@ -12,6 +12,37 @@
 
 namespace MenuEditor {
 
+constexpr int kOutlineHeaderHeight = 40;
+constexpr int kOutlineCardGap = 10;
+
+// 一级标题、分组标题与子项共用卡片边界，悬停底色只在指针进入时出现。
+inline void drawOutlineCard(QPainter &p, const QRectF &bounds, bool top, bool bottom,
+                            bool mainEntry, bool hovered, bool hit)
+{
+    QPainterPath card;
+    card.addRoundedRect(bounds, 10, 10);
+    if (!top) {
+        QPainterPath squareTop;
+        squareTop.addRect(QRectF(bounds.left(), bounds.top(), bounds.width(), 10));
+        card = card.united(squareTop);
+    }
+    if (!bottom) {
+        QPainterPath squareBottom;
+        squareBottom.addRect(QRectF(bounds.left(), bounds.bottom() - 10, bounds.width(), 10));
+        card = card.united(squareBottom);
+    }
+    p.fillPath(card, UiStyle::apple::cardColor());
+    p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
+    p.setBrush(Qt::NoBrush);
+    p.save();
+    if (mainEntry)
+        p.setClipRect(QRectF(0, 1, bounds.width() + 1, bounds.height() - (bottom ? 0 : 1)));
+    p.drawPath(card);
+    p.restore();
+    if (hit || hovered)
+        p.fillPath(card, hit ? UiStyle::apple::accentSoftColor() : UiStyle::apple::hoverColor());
+}
+
 class OutlineRowWidget : public QWidget
 {
 public:
@@ -20,7 +51,7 @@ public:
     {
         setAttribute(Qt::WA_Hover);
         setFocusPolicy(Qt::StrongFocus);
-        setMinimumHeight(root ? 33 : 32);
+        setMinimumHeight(root ? kOutlineHeaderHeight : 32);
     }
 
     void setMatchHit(bool hit)
@@ -82,34 +113,8 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        QPainterPath card;
-        card.addRoundedRect(bounds, 10, 10);
-        if (!m_root) {
-            QPainterPath squareTop;
-            squareTop.addRect(QRectF(bounds.left(), bounds.top(), bounds.width(), 10));
-            card = card.united(squareTop);
-        }
-        if (!m_bottom) {
-            QPainterPath squareBottom;
-            squareBottom.addRect(QRectF(bounds.left(), bounds.bottom() - 10, bounds.width(), 10));
-            card = card.united(squareBottom);
-        }
-        p.fillPath(card, UiStyle::apple::cardColor());
-        p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
-        p.setBrush(Qt::NoBrush);
         const bool mainEntry = property("outlineGrip").toBool();
-        p.save();
-        if (mainEntry)
-            p.setClipRect(QRectF(0, 1, width(), height() - (m_bottom ? 1 : 2)));
-        p.drawPath(card);
-        p.restore();
-        if (m_root) {
-            p.fillPath(card, UiStyle::apple::hoverColor());
-        }
-        if (m_hit || underMouse()) {
-            p.fillPath(card, m_hit ? UiStyle::apple::accentSoftColor()
-                                  : UiStyle::apple::hoverColor());
-        }
+        drawOutlineCard(p, bounds, m_root, m_bottom, mainEntry, underMouse(), m_hit);
         if (mainEntry) {
             p.setPen(Qt::NoPen);
             p.setBrush(UiStyle::apple::dimColor());

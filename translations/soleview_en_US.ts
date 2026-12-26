@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>Main menu</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>Click to expand or collapse. Drop a command here to add it to the end of the main menu.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>Show group switches</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>Switches the interface language immediately and saves the setting</translation>
         </message>

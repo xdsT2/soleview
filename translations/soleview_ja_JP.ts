@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>メインメニュー</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>クリックして展開または折りたたみます。コマンドをここにドラッグすると、メインメニューの末尾に移動します。</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>グループの切り替えスイッチを表示</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>選択するとすぐに表示言語を切り替え、設定に保存します</translation>
         </message>

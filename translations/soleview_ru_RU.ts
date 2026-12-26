@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>Главное меню</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>Нажмите, чтобы развернуть или свернуть меню. Перетащите команду сюда, чтобы поместить её в конец главного меню.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>Показать переключатели групп</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>Язык интерфейса переключается сразу, настройка сохраняется</translation>
         </message>

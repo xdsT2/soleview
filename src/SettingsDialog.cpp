@@ -622,11 +622,6 @@ QFrame#appMenuSurface {
 QFrame#appMenuQuickCard { background: @GenCardBg@; border: 1px solid @GenCardLine@; border-radius: 10px; }
 QFrame#appMenuQuickInner { background: transparent; border: 0; }
 QLabel#appMenuQuickTitle { color: @GenText@; font-size: 12px; font-weight: 600; }
-QPushButton#appMenuMainDrop { color: @GenText@; background: @GenCardBg@; border: 1px solid @GenCardLine@;
-    border-radius: 9px; padding: 0 13px 0 32px; font-size: 12px; font-weight: 600; text-align: left; }
-QPushButton#appMenuMainDrop:checked { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-QPushButton#appMenuMainDrop:hover { background: @GenHover@; }
-QPushButton#appMenuMainDrop[dropActive="true"] { color: @GenAccent@; border-color: @GenAccent@; background: @GenHover@; }
 QLabel#appMenuDescription[quickBadge="true"] { color: @GenAccent@; background: @GenHover@;
     border-radius: 7px; padding: 0 5px; }
 QWidget#appMenuPreviewColumn { background: @GenNavBg@; border-left: 1px solid @GenCardLine@; }

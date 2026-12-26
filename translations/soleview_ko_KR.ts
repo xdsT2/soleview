@@ -2852,6 +2852,18 @@
         <context>
         <name>SettingsDialog</name>
         <message>
+            <source>一级主菜单</source>
+            <translation>기본 메뉴</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>클릭하여 펼치거나 접습니다. 명령을 여기로 끌어오면 기본 메뉴 맨 아래에 놓입니다.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>그룹 스위치 표시</translation>
+        </message>
+        <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>선택하면 즉시 인터페이스 언어가 전환되고 설정에 저장됩니다</translation>
         </message>
