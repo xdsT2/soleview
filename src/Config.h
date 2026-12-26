@@ -218,6 +218,7 @@ public:
     // Parent（子菜单入口，如「图像旋转」默认关）的开关只决定正文要不要那个
     // 二级菜单，不拦用户显式放进快捷区的单命令。settings 恒可见。
     bool appMenuQuickVisible(const QString &id) const;
+    bool appMenuQuickVisible(const QString &id, const AppMenu::Layout &layout) const;
 
     // 应用内右键菜单可见性（键 config/appmenu/<id>；目录与默认值唯一来源是
     // MenuCatalog.h）。缺键 = 首次安装 / 旧配置 / 恢复默认，一律按目录默认表出值。

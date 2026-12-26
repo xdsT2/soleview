@@ -128,6 +128,7 @@
 #include "TileStoreSource.h"
 #include "WholeImageGuard.h"
 #include "MenuCatalog.h"
+#include "MenuPresentation.h"
 #include "PsdLoader.h"
 #include "SvgLoader.h"
 #include "ExtraImageLoader.h"
@@ -4012,7 +4013,7 @@ QMenu *MainWindow::buildContextMenu()
         if (quick.size() >= quickMax) {
             break;
         }
-        if (!cfg.appMenuQuickVisible(id)) {
+        if (!cfg.appMenuQuickVisible(id, layout)) {
             continue;
         }
         if (id == QLatin1String("copy_clipboard") && !cfg.contextCopy()) {
@@ -4021,10 +4022,8 @@ QMenu *MainWindow::buildContextMenu()
         addQuick(id);
     }
 
-    auto liveNow = [this]() {
-        return m_live.valid()
-               && (m_livePath == m_displayedPath || m_livePath == m_currentPath);
-    };
+    const bool liveNow = hasLivePhotoForMenu();
+    const bool contextCopy = cfg.contextCopy();
     // 正文可见性：目录开关 × 祖先总开关 × 快捷区去重 × 特殊情况
     auto bodyVisible = [&](const QString &id) -> bool {
         if (!vis(id)) {
@@ -4033,14 +4032,7 @@ QMenu *MainWindow::buildContextMenu()
         if (AppMenu::bodyHiddenByQuick(quickIds, id)) {
             return false;
         }
-        if (id == QLatin1String("copy_clipboard") && !cfg.contextCopy()) {
-            return false;
-        }
-        if ((id == QLatin1String("view_live_play")
-             || id == QLatin1String("view_live_export")) && !liveNow()) {
-            return false;
-        }
-        return true;
+        return AppMenu::availableInBody(id, contextCopy, liveNow);
     };
 
     // —— 单个目录节点 → QAction（挂进给定菜单；id 全路径共用同一份行为实现）——
@@ -4428,55 +4420,16 @@ QMenu *MainWindow::buildContextMenu()
         bool borderlessPseudo = false;
     };
     QVector<TopEntry> topEntries;
-    auto sectionKey = [&layout](const AppMenu::Node *n) -> QString {
-        QString ep = AppMenu::effectiveParent(*n, layout);
-        for (int depth = 0; depth < 8; ++depth) {
-            if (ep.isEmpty() || ep == QLatin1String("main")) {
-                return QStringLiteral("main");
-            }
-            const AppMenu::Node *p = AppMenu::find(ep);
-            if (!p) {
-                return QStringLiteral("main");
-            }
-            if (p->kind == AppMenu::Section) {
-                return ep;
-            }
-            ep = QLatin1String(p->parent);
-        }
-        return QStringLiteral("main");
-    };
+    const bool offerBorderless = m_pictureBorderless || canEnterPictureBorderless();
     for (const QString &id : layout.order) {
         const AppMenu::Node *n = AppMenu::find(id);
         if (!n) {
             continue;
         }
-        if (id == QLatin1String("always_on_top")) {
-            if (m_pictureBorderless || canEnterPictureBorderless()) {
-                topEntries.append(TopEntry{ QString(), true });
-            }
+        if (AppMenu::insertBorderlessBefore(id, offerBorderless)) {
+            topEntries.append(TopEntry{ QString(), true });
         }
-        if (id == QLatin1String("group_file")) {
-            if (bodyVisible(id)) {
-                topEntries.append(TopEntry{ id, false });
-            }
-            continue;
-        }
-        if (n->kind == AppMenu::Section || n->kind == AppMenu::Group) {
-            continue;
-        }
-        const QString ep = AppMenu::effectiveParent(*n, layout);
-        bool top = false;
-        if (ep == QLatin1String("main")) {
-            top = true;
-        } else if (const AppMenu::Node *p = AppMenu::find(ep)) {
-            if (p->kind == AppMenu::Section) {
-                top = true;
-            } else if (p->kind == AppMenu::Group
-                       && QLatin1String(p->id) != QLatin1String("group_file")) {
-                top = true;
-            }
-        }
-        if (top && bodyVisible(id)) {
+        if (AppMenu::isTopLevelEntry(*n, layout) && bodyVisible(id)) {
             topEntries.append(TopEntry{ id, false });
         }
     }
@@ -4508,9 +4461,7 @@ QMenu *MainWindow::buildContextMenu()
         if (!n) {
             continue;
         }
-        const QString sec = (entry.id == QLatin1String("group_file"))
-                                ? QStringLiteral("group_task")
-                                : sectionKey(n);
+        const QString sec = AppMenu::topLevelSection(*n, layout);
         if (n->kind == AppMenu::Parent || entry.id == QLatin1String("group_file")) {
             StyledMenu *sub = buildSubmenu(entry.id);
             if (!sub) {
@@ -11765,13 +11716,21 @@ void MainWindow::closeEvent(QCloseEvent *event)
     QMainWindow::closeEvent(event);
 }
 
+bool MainWindow::hasLivePhotoForMenu() const
+{
+    return m_live.valid() && (m_livePath == m_displayedPath || m_livePath == m_currentPath);
+}
+
 void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
 {
     if (!dlg) {
         return;
     }
     SettingsDialog::AppMenuRunState s;
-    s.hasImage = !m_currentImage.isNull();
+    s.hasImage = !m_currentImage.isNull() || previewPixelsPending();
+    s.hasLivePhoto = hasLivePhotoForMenu();
+    s.offerBorderless = m_pictureBorderless || canEnterPictureBorderless();
+    s.pictureBorderless = m_pictureBorderless.has_value();
     s.sortMode = Config::instance().sortMode();
     s.sortDescending = Config::instance().sortDescending();
     s.currentViewMode = (m_spreadMode == 3) ? QStringLiteral("spread_l2r")

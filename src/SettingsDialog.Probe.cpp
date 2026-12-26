@@ -159,6 +159,13 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                               .arg(find->hasFocus() ? 1 : 0).arg(find->text());
                 states << QStringLiteral("  tableWidth=%1 navWidth=%2")
                               .arg(sc->parentWidget()->width()).arg(m_navRail->width());
+                if (auto *pv = qobject_cast<AppMenuPreview *>(m_appMenuPreview)) {
+                    for (const QString &container : {QStringLiteral("quick"), QStringLiteral("main"),
+                                                     QStringLiteral("group_file")}) {
+                        states << QStringLiteral("  %1.preview.%2=%3").arg(
+                            label, container, pv->probeItems(container).join(u','));
+                    }
+                }
                 for (QWidget *row : rows) {
                     if (!row->isVisible())
                         continue;
@@ -172,6 +179,89 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                                   .arg(row->accessibleDescription());
                 }
             };
+            // drag=来源:目标:before|after|cancel。逗号由 --smoke 用于分隔命令。
+            // 所有鼠标事件都送到按下的控件，
+            // 让页面自己的拖动逻辑按全局坐标命中目标。释放后行控件可能已重建。
+            bool capturedDrag = false;
+            auto drag = [&](const QString &step) {
+                const QStringList args = step.mid(5).split(u':');
+                const QString mode = args.value(2);
+                const auto &cfg = Config::instance();
+                const int count = int(cfg.appMenuQuickActions().size());
+                const int cells = qMin(count + 1, cfg.appMenuQuickMax());
+                auto endpoint = [&](const QString &id, QPoint &pos, bool from) -> QWidget * {
+                    const int quarter = from ? 2 : (mode == QLatin1String("after") ? 3 : 1);
+                    if (id.startsWith(QLatin1String("quick"))) {
+                        auto *strip = m_appMenuPage->findChild<QWidget *>(QStringLiteral("appMenuQuickStrip"));
+                        bool ok = false;
+                        const int index = id.mid(5).toInt(&ok);
+                        if (!strip || !ok || index < 0 || index >= (from ? count : cells))
+                            return nullptr;
+                        pos = QPoint(strip->width() * (4 * index + quarter) / (4 * cells),
+                                     strip->height() / 2);
+                        return strip;
+                    }
+                    QWidget *row = id == QLatin1String("main")
+                        ? m_appMenuPage->findChild<QWidget *>(QStringLiteral("appMenuMainDrop"))
+                        : rowById(id);
+                    if (row)
+                        pos = QPoint(from ? 12 : row->width() / 2, row->height() * quarter / 4);
+                    return row;
+                };
+                QPoint start, end;
+                QPointer<QWidget> src = endpoint(args.value(0), start, true);
+                QPointer<QWidget> dst = endpoint(args.value(1), end, false);
+                if (args.size() != 3 || !src || !dst || !src->isVisible() || !dst->isVisible()
+                    || args.first() == QLatin1String("main")
+                    || (mode != QLatin1String("before") && mode != QLatin1String("after")
+                        && mode != QLatin1String("cancel"))) {
+                    states << step + QStringLiteral(" error=invalid-or-hidden");
+                    return;
+                }
+                auto layoutState = [&cfg]() {
+                    return QStringLiteral("order=%1 parents=%2 quick=%3")
+                        .arg(cfg.appMenuLayoutOrder(), cfg.appMenuLayoutParent(),
+                             cfg.appMenuQuickActions().join(u','));
+                };
+                const QString before = layoutState();
+                auto mouse = [&src](QEvent::Type type, const QPoint &global) {
+                    if (!src)
+                        return;
+                    QMouseEvent event(type, src->mapFromGlobal(global), global,
+                                      type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                                      type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton,
+                                      Qt::NoModifier);
+                    QApplication::sendEvent(src, &event);
+                };
+                if (sc && sc->widget()->isAncestorOf(src))
+                    sc->ensureWidgetVisible(src, 0, 8);
+                const QPoint origin = src->mapToGlobal(start);
+                mouse(QEvent::MouseButtonPress, origin);
+                mouse(QEvent::MouseMove, origin + QPoint(QApplication::startDragDistance() + 2, 0));
+                if (sc && sc->widget()->isAncestorOf(dst))
+                    sc->ensureWidgetVisible(dst, 0, 8);
+                const QPoint drop = dst->mapToGlobal(end);
+                mouse(QEvent::MouseMove, drop);
+                const auto ghosts = findChildren<QWidget *>(QStringLiteral("appMenuDragGhost"));
+                const bool ghost = std::any_of(ghosts.cbegin(), ghosts.cend(),
+                                               [](QWidget *w) { return w->isVisible(); });
+                QString feedback = QStringLiteral("%1 ghost=%2").arg(step).arg(int(ghost));
+                if (args.at(1) == QLatin1String("main"))
+                    feedback += QStringLiteral(" dropActive=%1").arg(int(dst->property("dropActive").toBool()));
+                else if (!args.at(1).startsWith(QLatin1String("quick")))
+                    feedback += QStringLiteral(" hint=%1").arg(dst->property("menuDropHint").toInt());
+                states << feedback;
+                if (!capturedDrag)
+                    capturedDrag = grab().save(out + QStringLiteral(".drag.png"));
+                if (src && mode == QLatin1String("cancel")) {
+                    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                    QApplication::sendEvent(src, &esc);
+                }
+                mouse(QEvent::MouseButtonRelease, drop);
+                QApplication::processEvents();
+                const QString after = layoutState();
+                states << QStringLiteral("%1 changed=%2 %3").arg(step).arg(int(before != after)).arg(after);
+            };
             if (!steps.isEmpty()) {
                 for (const QString &step : steps.split(QLatin1Char(';'))) {
                     QApplication::processEvents();
@@ -183,6 +273,8 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                             clear->trigger();
                     } else if (step.startsWith(QLatin1String("state="))) {
                         snapshot(step.mid(6));
+                    } else if (step.startsWith(QLatin1String("drag="))) {
+                        drag(step);
                     } else if (step.startsWith(QLatin1String("size="))) {
                         const QStringList size = step.mid(5).split(u'x');
                         resize(size.value(0).toInt(), size.value(1).toInt());

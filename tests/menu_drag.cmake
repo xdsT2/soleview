@@ -1,0 +1,81 @@
+# 拖动、保存、重启后的展示顺序。只在 CTest 目录内写测试配置，不用桌面鼠标。
+cmake_minimum_required(VERSION 3.16)
+if(NOT EXISTS "${SOLEVIEW_EXE}" OR NOT SOLEVIEW_WORK_ROOT)
+    message(FATAL_ERROR "Missing test executable or working directory")
+endif()
+
+set(work "${SOLEVIEW_WORK_ROOT}/menu-drag")
+file(MAKE_DIRECTORY "${work}")
+set(ENV{QT_QPA_PLATFORM} "offscreen")
+set(ENV{QT_SCALE_FACTOR} "1")
+set(ENV{SOLEVIEW_TILE_ROOT} "${work}/tiles")
+set(ini "${work}/user.ini")
+set(ENV{SOLEVIEW_CONFIG_PATH} "${ini}")
+file(WRITE "${ini}" "[config]\nlanguage=zh_CN\nappmenu\\copy_path=false\n")
+
+function(run_editor name steps)
+    set(shot "${work}/${name}.png")
+    file(WRITE "${shot}.txt" "")
+    execute_process(
+        COMMAND "${SOLEVIEW_EXE}" --smoke "appmenushot:${shot}|1280x900||${steps}"
+        WORKING_DIRECTORY "${work}"
+        RESULT_VARIABLE code OUTPUT_VARIABLE stdout ERROR_VARIABLE stderr TIMEOUT 30)
+    file(READ "${shot}.txt" report)
+    if(NOT code STREQUAL "0" OR NOT report MATCHES "final size=" OR report MATCHES " error=")
+        message(FATAL_ERROR "${name} failed (${code}), see ${shot}.txt\n${stdout}\n${stderr}")
+    endif()
+    set(report "${report}" PARENT_SCOPE)
+endfunction()
+
+function(expect token)
+    string(FIND "${report}" "${token}" at)
+    if(at LESS 0)
+        message(FATAL_ERROR "Missing ${token} in ${work}")
+    endif()
+endfunction()
+
+string(CONCAT steps
+    "drag=select_image:locate_file:after;state=ordered;drag=select_image:locate_file:cancel;"
+    "expand=group_browse;drag=parent_sort:group_image:before;drag=parent_sort:parent_view:after;"
+    "drag=quick4:group_image:after;toggle=group_file;drag=quick2:group_file:before;toggle=group_file;"
+    "drag=copy_path:quick2:after;state=pinned;drag=quick2:copy_exif:before;"
+    "find=图;drag=select_image:group_file:after;clear;state=done")
+run_editor(edit "${steps}")
+expect("drag=select_image:locate_file:after ghost=1 hint=2")
+expect("ordered.preview.main=locate_file,select_image,")
+expect("drag=select_image:locate_file:cancel changed=0")
+expect("drag=parent_sort:group_image:before ghost=1 hint=0")
+expect("drag=parent_sort:group_image:before changed=0")
+expect("drag=parent_sort:parent_view:after changed=1")
+expect("drag=quick4:group_image:after changed=0")
+expect("drag=quick2:group_file:before ghost=1 hint=0")
+expect("drag=quick2:group_file:before changed=0")
+expect("pinned.preview.quick=open_image,copy_clipboard,copy_path,delete_file,settings")
+expect("drag=select_image:group_file:after ghost=1 hint=3")
+expect("done.preview.main=locate_file,image_info,copy_path,copy_exif,")
+expect("parent_view,parent_sort,")
+expect("done.preview.group_file=wallpaper,copy_folder,open_editor,print,print_preview,select_image")
+if(NOT report MATCHES "copy_path y=[0-9]+ h=[0-9]+ expanded=-1 switch=1 enabled=0")
+    message(FATAL_ERROR "Pinning a hidden command must update its switch and lock the body row")
+endif()
+foreach(section main quick group_file)
+    string(REGEX MATCH "done\\.preview\\.${section}=([^\r\n]+)" match "${report}")
+    if(NOT match)
+        message(FATAL_ERROR "Missing preview for ${section}")
+    endif()
+    set(saved_${section} "${CMAKE_MATCH_1}")
+endforeach()
+
+run_editor(reopen "state=reopened")
+foreach(section main quick group_file)
+    string(REGEX MATCH "reopened\\.preview\\.${section}=([^\r\n]+)" match "${report}")
+    if(NOT CMAKE_MATCH_1 STREQUAL saved_${section})
+        message(FATAL_ERROR "Preview changed after reopening: ${section}")
+    endif()
+endforeach()
+
+file(WRITE "${ini}" "[config]\nlanguage=zh_CN\ntheme=light\nappmenu\\quick_max=6\n")
+set(ENV{QT_SCALE_FACTOR} "1.25")
+run_editor(six "drag=copy_path:quick5:after;drag=quick5:quick0:before;drag=quick0:quick5:cancel")
+expect("drag=quick0:quick5:cancel changed=0")
+expect("final.preview.quick=copy_path,open_image,copy_clipboard,rename_file,delete_file,settings")

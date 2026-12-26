@@ -152,9 +152,14 @@ endif()
 # 相同的 Low 级别。Low 级别进程无法在 Medium 级别的 %TEMP% 下创建目录（QTemporaryDir
 # ::isValid() 恒为 false），GUI 主程序在测试执行器的隐藏窗口站下也无法正常起窗。
 # 这里在链接后显式把文件完整性标签重置回 Medium（桌面默认级别）；只改文件安全标签，
-# 不改程序运行时权限与功能逻辑。
+# 不改程序运行时权限与功能逻辑。没有修改标签权限的本机测试可显式保留继承值，
+# 这时 TEMP/TMP 必须指向可写的测试目录。正常构建及发布仍执行原有检查。
+option(SOLEVIEW_TEST_INHERITED_INTEGRITY "Keep inherited Windows integrity labels for local tests only" OFF)
+if(WIN32 AND SOLEVIEW_TEST_INHERITED_INTEGRITY)
+    message(WARNING "Local test build with inherited Windows integrity labels. Do not distribute.")
+endif()
 function(soleview_reset_integrity_label target)
-    if(WIN32)
+    if(WIN32 AND NOT SOLEVIEW_TEST_INHERITED_INTEGRITY)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND icacls "$<TARGET_FILE:${target}>" /setintegritylevel medium
             VERBATIM)
@@ -308,6 +313,8 @@ add_executable(soleview WIN32
     src/SettingsDialog.cpp
     src/SettingsDialog.Probe.cpp
     src/SettingsDialog.Pages.cpp
+    src/SettingsDialog.MenuPage.cpp
+    src/SettingsDialog.MenuPreview.cpp
     src/SettingsDialog.WindowsPage.cpp
     src/SettingsDialog.DockPage.cpp
     src/SettingsDialog.KeyboardPage.cpp
@@ -325,6 +332,12 @@ add_executable(soleview WIN32
     src/AppIcon.cpp
     src/AppIcon.h
     src/MenuCatalog.h
+    src/MenuDragController.h
+    src/MenuOutlineDrop.h
+    src/MenuOutlineState.h
+    src/MenuOutlineWidgets.h
+    src/MenuPresentation.h
+    src/MenuQuickStrip.h
     src/AppMenuPreview.cpp
     src/AppMenuPreview.h
     src/BatchConvertDialog.cpp
@@ -1214,6 +1227,23 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-ctxmenu-quick-test PRIVATE Qt6::Gui)
     add_test(NAME ctxmenu-quick.pure COMMAND soleview-ctxmenu-quick-test)
     soleview_reset_integrity_label(soleview-ctxmenu-quick-test)
+
+    # #110 窗内手势与滚动反馈，向自建控件发送 Qt 事件，不控制桌面鼠标。
+    add_executable(soleview-menu-drag-test
+        tests/unit/menu_drag_test.cpp
+        src/MenuIcons.cpp
+        src/AppIcon.cpp)
+    target_include_directories(soleview-menu-drag-test PRIVATE src)
+    target_link_libraries(soleview-menu-drag-test PRIVATE Qt6::Widgets Qt6::Svg)
+    add_test(NAME ctxmenu-drag.widgets COMMAND soleview-menu-drag-test)
+    set_tests_properties(ctxmenu-drag.widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    soleview_reset_integrity_label(soleview-menu-drag-test)
+    add_test(NAME ctxmenu-drag.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-menu
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_drag.cmake)
+    set_tests_properties(ctxmenu-drag.settings PROPERTIES TIMEOUT 100)
 
     # #85 回归：右键菜单**真实鼠标点击**（QMouseEvent press+release 走 CtxMenu 的
     # mousePressEvent/mouseReleaseEvent 全链路）必须能触发每一行，重点是底部

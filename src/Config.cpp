@@ -1079,6 +1079,11 @@ bool Config::setAppMenuQuickActions(const QStringList &ids)
 
 bool Config::appMenuQuickVisible(const QString &id) const
 {
+    return appMenuQuickVisible(id, appMenuLayout());
+}
+
+bool Config::appMenuQuickVisible(const QString &id, const AppMenu::Layout &layout) const
+{
     // 设置… 是防呆关键入口：任何配置下快捷格都在。
     if (AppMenu::isCriticalEntry(id)) {
         return true;
@@ -1093,14 +1098,18 @@ bool Config::appMenuQuickVisible(const QString &id) const
     }
     // 祖先：分组 / 根组总开关照旧生效；Parent 是「正文二级菜单入口」的开关
     // （如「图像旋转」出厂关闭），不该拦用户显式放进快捷区的旋转命令。
-    for (QString p = AppMenu::parentOf(id); !p.isEmpty(); p = AppMenu::parentOf(p)) {
+    // 跟随布局里的有效祖先，提升后原分组的开关不再隐藏新快捷格。
+    QSet<QString> seen;
+    QString p = AppMenu::effectiveParent(*node, layout);
+    while (!p.isEmpty() && p != QLatin1String("main")) {
         const AppMenu::Node *parent = AppMenu::find(p);
-        if (parent && parent->kind == AppMenu::Parent) {
-            continue;
-        }
-        if (!appMenuOwnVisible(p)) {
+        if (!parent || seen.contains(p))
+            return false;
+        if (parent->kind != AppMenu::Parent && !appMenuOwnVisible(p)) {
             return false;
         }
+        seen.insert(p);
+        p = AppMenu::effectiveParent(*parent, layout);
     }
     return true;
 }

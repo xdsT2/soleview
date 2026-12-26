@@ -608,6 +608,7 @@ private:
     // 打开设置时把运行态（有图、勾选、互斥当前值、可用性）一次性推给
     // 「查看器右键菜单」的常驻预览，避免设置页自己维护第二份动作真源。
     void pushAppMenuRunState(SettingsDialog *dlg);
+    bool hasLivePhotoForMenu() const;
 
     QAction *actSettings = nullptr;
     QAction *actFavorite = nullptr;
