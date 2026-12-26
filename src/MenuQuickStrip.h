@@ -71,7 +71,8 @@ protected:
         p.setFont(UiStyle::font(11));
         const QFontMetrics fm(UiStyle::font(11));
 
-        const int cells = ids.size() + (ids.size() < maxSlots ? 1 : 0);
+        const int cells = cellCount();
+        const int hovered = indexAt(m_hoverPos, cells);
         if (cells == 0) {
             p.setPen(QPen(UiStyle::apple::mutedColor()));
             p.drawText(rail.adjusted(kRailPad + 4, 0, -kRailPad - 4, 0),
@@ -85,7 +86,7 @@ protected:
             const bool placeholder = i >= ids.size();
             if (placeholder) {
                 const int rest = maxSlots - ids.size();
-                const bool hot = i == m_hovered;
+                const bool hot = i == hovered;
                 p.setPen(QPen(hot ? UiStyle::apple::accentColor()
                                   : UiStyle::apple::lineStrongColor(),
                               1, Qt::DashLine));
@@ -110,7 +111,7 @@ protected:
             p.setPen(QPen(UiStyle::apple::cardBorderColor(), 1));
             const QColor slotBg = UiStyle::isLight() ? QColor(0xf3, 0xf3, 0xf6)
                                                      : QColor(255, 255, 255, 16);
-            p.setBrush(i == m_hovered ? UiStyle::apple::hoverColor() : slotBg);
+            p.setBrush(i == hovered ? UiStyle::apple::hoverColor() : slotBg);
             p.drawRoundedRect(cell, 8, 8);
             if (i == selected) {
                 p.setPen(QPen(UiStyle::apple::accentColor(), 1.5));
@@ -144,7 +145,7 @@ protected:
             p.drawText(cell.adjusted(3, 0, -3, -4), Qt::AlignHCenter | Qt::AlignBottom, text);
 
             // 悬停格右上角的 × （原型 .ap-slot-rm：悬停才出现）。
-            if (i == m_hovered) {
+            if (i == hovered) {
                 const QRectF rm = removeRectFor(cell);
                 p.setPen(QPen(UiStyle::apple::mutedColor(), 1.2,
                               Qt::SolidLine, Qt::RoundCap));
@@ -186,12 +187,11 @@ protected:
             return;
         }
         // × 命中：移出，不进入选中 / 拖动。
-        if (idx == m_hovered && removeRectFor(cellRectFor(idx, cells))
-                                    .adjusted(-2, -2, 2, 2)
-                                    .contains(e->position())) {
+        const QRectF removeHit = removeRectFor(cellRectFor(idx, cells)).adjusted(-2, -2, 2, 2);
+        if (idx == indexAt(m_hoverPos, cells) && removeHit.contains(e->position())) {
+            m_pressed = -1;
             if (onRemove)
                 onRemove(idx);
-            m_pressed = -1;
             return;
         }
         m_drag->press(this, e->globalPosition().toPoint(), { ids.at(idx), idx });
@@ -204,11 +204,10 @@ protected:
     void mouseMoveEvent(QMouseEvent *e) override
     {
         const int cells = cellCount();
-        const int idx = indexAt(e->position().toPoint(), cells);
-        if (idx != m_hovered) {
-            m_hovered = idx;
+        const int previous = indexAt(m_hoverPos, cells);
+        m_hoverPos = e->position().toPoint();
+        if (indexAt(m_hoverPos, cells) != previous)
             update();
-        }
         QWidget::mouseMoveEvent(e);
     }
 
@@ -228,7 +227,7 @@ protected:
 
     void leaveEvent(QEvent *e) override
     {
-        m_hovered = -1;
+        m_hoverPos = {-1, -1};
         update();
         QWidget::leaveEvent(e);
     }
@@ -284,6 +283,8 @@ protected:
 public:
     void hover(const MenuEditor::DragItem &item, QPoint global)
     {
+        // 拖动期间只显示插入或替换提示，不能让旧格的移除按钮留下来。
+        m_hoverPos = {-1, -1};
         m_dragFrom = item.quickIndex;
         m_dragging = item.fromQuick();
         const auto pos = mapFromGlobal(global);
@@ -312,6 +313,8 @@ public:
         const int replace = m_replaceIndex;
         const int insert = m_insertIndex;
         clearDrag();
+        // 控制器截获了移动和松手。按松手位置重新命中，增删格子后也用新的格宽。
+        m_hoverPos = mapFromGlobal(global);
         if (item.fromQuick()) {
             const int from = item.quickIndex;
             if (insert >= 0 && ids.value(from) == item.id && onReorder)
@@ -361,7 +364,7 @@ private:
     static constexpr int kRailPad = 5;
     static constexpr int kGap = 6;
     static constexpr int kSlotH = 46;
-    int m_hovered = -1;
+    QPoint m_hoverPos{-1, -1};
     int m_pressed = -1;
     int m_dragFrom = -1;
     int m_insertIndex = -1;

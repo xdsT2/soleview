@@ -1,5 +1,6 @@
 #include "PopupComboBox.h"
 #include "SettingsDialog.h"
+#include "SettingsWindowGeometry.h"
 
 #include "AppMenuPreview.h"
 #include "Chrome.h"
@@ -7323,10 +7324,19 @@ void SettingsDialog::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     QPainterPath path;
-    if (isMaximized())
+    if (isMaximized()) {
         path.addRect(QRectF(rect()));
-    else
-        path.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
+    } else {
+        constexpr int radius = SettingsWindowGeometry::cornerRadius;
+#ifdef Q_OS_WIN
+        // 分层窗口的全透明像素会把按下直接交给背后的画布，根本收不到
+        // WM_NCHITTEST。只在四角垫最低非零 alpha，让拖角不会误移图片。
+        for (int x : {0, width() - radius})
+            for (int y : {0, height() - radius})
+                p.fillRect(x, y, radius, radius, QColor(0, 0, 0, 1));
+#endif
+        path.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+    }
     p.fillPath(path, UiStyle::color(UiStyle::apple::windowBg()));
     p.save();
     p.setClipPath(path);
@@ -7404,7 +7414,7 @@ bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qin
 {
     // 无边框窗口没有系统边框，靠 WM_NCHITTEST 把四边/四角交回系统处理：
     // 光标形状与拖动改大小都由 Windows 原生完成，Qt 只接收 WM_SIZE 重排布局。
-    // 6px 以内算边框（含四角），其余仍走客户区，标题栏拖动不受影响。
+    // 直边和圆角分开判断，其余仍走客户区，标题栏拖动不受影响。
     if (eventType == QByteArrayLiteral("windows_generic_MSG")) {
         auto *msg = static_cast<MSG *>(message);
         if (msg && msg->message == WM_GETMINMAXINFO) {
@@ -7440,11 +7450,11 @@ bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qin
                 *result = HTCLIENT;
                 return true;
             }
-            constexpr int kEdge = 6;
-            const bool left = local.x() < kEdge;
-            const bool right = local.x() >= width() - kEdge;
-            const bool top = local.y() < kEdge;
-            const bool bottom = local.y() >= height() - kEdge;
+            const auto edges = SettingsWindowGeometry::resizeEdges(size(), local);
+            const bool left = edges.testFlag(Qt::LeftEdge);
+            const bool right = edges.testFlag(Qt::RightEdge);
+            const bool top = edges.testFlag(Qt::TopEdge);
+            const bool bottom = edges.testFlag(Qt::BottomEdge);
             int ht = 0;
             if (top && left)
                 ht = HTTOPLEFT;

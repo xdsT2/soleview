@@ -50,11 +50,14 @@ int main(int argc, char **argv)
     MenuEditor::QuickSlotStrip strip(&page, &drag);
     strip.resize(500, 58);
     strip.setIds(AppMenu::defaultQuickActions(), -1);
-    int picked = 0, removed = 0, moved = 0;
+    int picked = 0, removed = 0, moved = 0, removedIndex = -1;
     strip.onPick = [&](int) { ++picked; };
-    strip.onRemove = [&](int) { ++removed; };
+    strip.onRemove = [&](int index) { ++removed; removedIndex = index; };
     strip.onReorder = [&](int from, int to) {
         check(from == 0 && to == 4, "first quick item must be inserted at the end");
+        auto next = strip.ids;
+        next.move(from, to);
+        strip.setIds(next, to);
         ++moved;
     };
 
@@ -141,8 +144,15 @@ int main(int argc, char **argv)
     mouse(&strip, QEvent::MouseMove, last);
     mouse(&strip, QEvent::MouseMove, first);
     mouse(&strip, QEvent::MouseMove, last);
-    mouse(&strip, QEvent::MouseButtonRelease, last);
+    // 在最后一格的 × 上松手，鼠标不再移动。此时旧格不能残留悬停状态。
+    const QPoint removeLast = strip.mapToGlobal(QPoint(485, 15));
+    mouse(&strip, QEvent::MouseButtonRelease, removeLast);
     check(drops == 1 && moved == 1 && !ghost(), "fast reversal commits once at release");
+    check(removed == 0 && picked == 1, "a drop over the remove button only reorders");
+    mouse(&strip, QEvent::MouseButtonPress, removeLast);
+    mouse(&strip, QEvent::MouseButtonRelease, removeLast);
+    check(removed == 1 && removedIndex == 4 && picked == 1,
+          "the removal affordance follows the release point without an extra mouse move");
 
     // 指针不动，滚动一行；提示必须移到新目标，释放使用相同的目标。
     auto *source = rows.first();
@@ -194,7 +204,8 @@ int main(int argc, char **argv)
     mouse(middleRow, QEvent::MouseButtonRelease, visible);
     check(up < middle && up == bar->value() && drops == 2 && !ghost(),
           "escape during upward auto-scroll leaves the position fixed");
+    const int removedBeforeKey = removed;
     key(&strip, Qt::Key_Delete);
-    check(removed == 1, "normal keyboard handling resumes after drag");
+    check(removed == removedBeforeKey + 1, "normal keyboard handling resumes after drag");
     return failures ? 1 : 0;
 }
