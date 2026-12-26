@@ -40,6 +40,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     //       上限 config/appmenu/quick_max（5 / 6）；改动即时写盘，与「保存设置 /
     //       取消」口径一致（都是即时生效项）。
     auto *findHost = new QWidget(page);
+    findHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *findLay = new QHBoxLayout(findHost);
     findLay->setContentsMargins(0, 0, 0, 10);
     findLay->setSpacing(10);
@@ -72,6 +73,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     findLay->addWidget(maxSeg, 0, Qt::AlignVCenter);
 
     auto *quickSec = new QFrame(page);
+    quickSec->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     quickSec->setAttribute(Qt::WA_StyledBackground);
     quickSec->setObjectName(QStringLiteral("appMenuQuickCard"));
     auto *quickSecLay = new QVBoxLayout(quickSec);

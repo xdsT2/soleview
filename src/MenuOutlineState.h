@@ -398,10 +398,8 @@ struct OutlineState {
         }
         if (last)
             last->setCardBottom(true);
-        const QMargins margins = table->layout()->contentsMargins();
-        const int contentHeight = scroll->widget()->layout()->sizeHint().height();
-        table->setMaximumHeight((header->isHidden() ? 0 : header->height()) + margins.top()
-                                + contentHeight + margins.bottom());
+        // 保留列表视口的可用高度。全部折叠或搜索结果很少时，行后的弹簧
+        // 吸收剩余空间，不能把多余高度分给吸顶搜索框和快捷图标栏。
     }
 };
 

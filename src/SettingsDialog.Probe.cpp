@@ -172,6 +172,13 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                                      .arg(rect.width()).arg(rect.height());
                 }
                 auto *mainDrop = m_appMenuPage->findChild<QPushButton *>(QStringLiteral("appMenuMainDrop"));
+                auto *quickCard = m_appMenuPage->findChild<QFrame *>(QStringLiteral("appMenuQuickCard"));
+                if (quickCard && find && sc) {
+                    states << QStringLiteral("  %1.pinned=%2/%3/%4/%5/%6").arg(label)
+                                  .arg(find->mapTo(this, QPoint()).y()).arg(find->height())
+                                  .arg(quickCard->mapTo(this, QPoint()).y()).arg(quickCard->height())
+                                  .arg(sc->mapTo(this, QPoint()).y());
+                }
                 const auto rowVisible = [&rowById](const QString &id) {
                     auto *row = rowById(id);
                     return row && !row->isHidden();
