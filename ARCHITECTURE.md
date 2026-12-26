@@ -3,9 +3,31 @@
 > 当前版本 **0.9.4**（2026-12-21 发布，tag `v0.9.4`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
+## 右键菜单和汉堡菜单
+
+按需求从下表的一行开始。普通拖动调参不必通读主窗口、解码或整个设置窗。跨分组、增删命令和配置兼容需联查对应接口。下列路径均在 `src/`。
+
+| 改动 | 实现入口 | 首选回归 |
+|---|---|---|
+| 起拖距离、拖影、Esc、失去捕获 | [MenuDragController.h](src/MenuDragController.h) | `ctxmenu-drag.widgets` |
+| 同组排序、跨组、一级菜单、禁止落点 | [MenuOutlineDrop.h](src/MenuOutlineDrop.h) 的 `outlineDrop`，目录约束见 [MenuCatalog.h](src/MenuCatalog.h) | `ctxmenu-quick.pure` |
+| 插入线、分组高亮、边缘滚动 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 的 `OutlineScroll` | `ctxmenu-drag.widgets` |
+| 快捷格命中、插入或替换 | [MenuQuickStrip.h](src/MenuQuickStrip.h) | `ctxmenu-drag.widgets`、`ctxmenu-drag.settings` |
+| 查找、滚动恢复、开关状态 | [MenuOutlineState.h](src/MenuOutlineState.h) | `ctxmenu-drag.settings` |
+| 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
+| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、`MainWindow::buildContextMenu` | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
+| 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure` |
+| 快捷键提示随改绑或停用更新 | `MainWindow::applyShortcutConfig` 安装按键，`appMenuShortcutOverrides` 读取绑定。菜单和设置预览只读取显示值 | `ctxmenu-hints.settings` |
+
+悬停和释放共用一次落点判断规则。拖动期间不落盘，成功释放后只提交一次。快捷项回正文时，移出快捷格与新位置一起保存。设置页重建后用命令 ID 找回原行。
+
+在固定的 `build/` 完成编译后，运行 `ctest --test-dir build -R "^ctxmenu-" --output-on-failure`。控件测试使用 Qt 事件，设置页测试用隔离配置重启进程。完整回归入口仍是 `ctest --test-dir build --output-on-failure`。
+
+在明确设置 `QT_QPA_PLATFORM=offscreen` 的测试环境里，`--smoke menuhints` 向 `SOLEVIEW_PROBE_OUT` 指定的文件写入各层菜单项和提示。`--smoke menuhintshots` 另存控件截图及行坐标，不触发被检查的命令。示例和隔离配置见 [menu_hints.cmake](tests/menu_hints.cmake)。
+
 ## 模块划分
 
-`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,661 行（`.cpp` 77,881 + `.h` 14,780），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-21 实测快照，以文件实际内容为准）。
+2026-12-21 的统计快照中，`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,661 行（`.cpp` 77,881 + `.h` 14,780），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-21 实测快照，以文件实际内容为准）。
 
 **入口与外壳**
 
@@ -56,7 +78,7 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `SettingsDialog` | 9545+3658 + 756+1649 | v0.9.3 Apple HIG **13 页设置**重做（线标侧栏、分组卡片、搜索高亮、查看器右键菜单自由布局；支持每页独立「恢复本页默认」与非首屏懒构建；v0.9.4 底栏样式与按钮布局关闭设置即保留、不进取消回滚基线），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
+| `SettingsDialog` | 9545+3658 + 756+1649 | v0.9.3 Apple HIG **13 页设置**重做（线标侧栏、分组卡片、搜索高亮、查看器右键菜单自由布局；支持每页独立「恢复本页默认」与非首屏懒构建；v0.9.4 底栏样式与按钮布局关闭设置即保留、不进取消回滚基线），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.MenuPage.cpp`、`SettingsDialog.MenuPreview.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
 | `MetadataPanel` | 1845 + 203 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
 | `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
 | `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |

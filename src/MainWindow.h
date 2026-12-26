@@ -609,6 +609,7 @@ private:
     // 「查看器右键菜单」的常驻预览，避免设置页自己维护第二份动作真源。
     void pushAppMenuRunState(SettingsDialog *dlg);
     bool hasLivePhotoForMenu() const;
+    QHash<QString, QString> appMenuShortcutOverrides() const;
 
     QAction *actSettings = nullptr;
     QAction *actFavorite = nullptr;

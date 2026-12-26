@@ -338,6 +338,86 @@
             <source>打印预览…</source>
             <translation>Print Preview…</translation>
         </message>
+        <message>
+            <source>按序号跳转…</source>
+            <translation>Go to Image Number…</translation>
+        </message>
+        <message>
+            <source>在文件夹中显示</source>
+            <translation>Show in Folder</translation>
+        </message>
+        <message>
+            <source>复制整张图像</source>
+            <translation>Copy Entire Image</translation>
+        </message>
+        <message>
+            <source>复制可见画面</source>
+            <translation>Copy Visible Area</translation>
+        </message>
+        <message>
+            <source>复制图片文件</source>
+            <translation>Copy Image File</translation>
+        </message>
+        <message>
+            <source>复制完整路径</source>
+            <translation>Copy Full Path</translation>
+        </message>
+        <message>
+            <source>复制 EXIF 信息</source>
+            <translation>Copy EXIF Info</translation>
+        </message>
+        <message>
+            <source>复制到文件夹…</source>
+            <translation>Copy to Folder…</translation>
+        </message>
+        <message>
+            <source>最后一张</source>
+            <translation>Last Image</translation>
+        </message>
+        <message>
+            <source>第一张</source>
+            <translation>First Image</translation>
+        </message>
+        <message>
+            <source>向后跳 10 张</source>
+            <translation>Skip Ahead 10 Images</translation>
+        </message>
+        <message>
+            <source>向前跳 10 张</source>
+            <translation>Go Back 10 Images</translation>
+        </message>
+        <message>
+            <source>向后随机跳转</source>
+            <translation>Jump to a Random Later Image</translation>
+        </message>
+        <message>
+            <source>向前随机跳转</source>
+            <translation>Jump to a Random Earlier Image</translation>
+        </message>
+        <message>
+            <source>按修改时间</source>
+            <translation>By Date Modified</translation>
+        </message>
+        <message>
+            <source>按文件大小</source>
+            <translation>By File Size</translation>
+        </message>
+        <message>
+            <source>优先显示 RAW</source>
+            <translation>Prefer RAW</translation>
+        </message>
+        <message>
+            <source>删除文件</source>
+            <translation>Delete File</translation>
+        </message>
+        <message>
+            <source>重置旋转和翻转</source>
+            <translation>Reset Rotation and Flips</translation>
+        </message>
+        <message>
+            <source>调整 Gamma…</source>
+            <translation>Adjust Gamma…</translation>
+        </message>
 </context>
         <context>
         <name>BatchConvertDialog</name>
@@ -2091,6 +2171,74 @@
         <message>
             <source>已保留当前编辑，瓦片缓存将在下次打开时生效</source>
             <translation>Kept your current edits; the tile cache will apply next time.</translation>
+        </message>
+        <message>
+            <source>复制与移动</source>
+            <translation>Copy and Move</translation>
+        </message>
+        <message>
+            <source>显示与排序</source>
+            <translation>Display and Sorting</translation>
+        </message>
+        <message>
+            <source>管理书签…</source>
+            <translation>Manage Bookmarks…</translation>
+        </message>
+        <message>
+            <source>清空全部书签</source>
+            <translation>Clear All Bookmarks</translation>
+        </message>
+        <message>
+            <source>打开偏好设置…</source>
+            <translation>Open Preferences…</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 1</source>
+            <translation>Copy to Image Folder 1</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 2</source>
+            <translation>Copy to Image Folder 2</translation>
+        </message>
+        <message>
+            <source>移动到图片文件夹 1</source>
+            <translation>Move to Image Folder 1</translation>
+        </message>
+        <message>
+            <source>设置图片文件夹…</source>
+            <translation>Set Up Image Folders…</translation>
+        </message>
+        <message>
+            <source>打开图片文件夹 1</source>
+            <translation>Open Image Folder 1</translation>
+        </message>
+        <message>
+            <source>每张 %1 秒</source>
+            <translation>%1 s per Slide</translation>
+        </message>
+        <message>
+            <source>循环播放</source>
+            <translation>Loop Slideshow</translation>
+        </message>
+        <message>
+            <source>随机播放</source>
+            <translation>Shuffle Slides</translation>
+        </message>
+        <message>
+            <source>批量转换…</source>
+            <translation>Batch Convert…</translation>
+        </message>
+        <message>
+            <source>图片信息与性能</source>
+            <translation>Image Info and Performance</translation>
+        </message>
+        <message>
+            <source>固定顶部工具栏</source>
+            <translation>Keep Top Toolbar Visible</translation>
+        </message>
+        <message>
+            <source>固定底部控制栏</source>
+            <translation>Keep Bottom Controls Visible</translation>
         </message>
 </context>
         <context>
@@ -5414,6 +5562,469 @@ Restored the original value; nothing was written to the config.</translation>
         <message>
             <source>关闭</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>MenuHints</name>
+        <message>
+            <source>选择要打开的图片或文件夹</source>
+            <translation>Choose an image or folder to open.</translation>
+        </message>
+        <message>
+            <source>输入图片序号，跳到当前列表中的那一张</source>
+            <translation>Enter an image number to jump to it in the current list.</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
+            <translation>Show the image in File Explorer. For archived images, show the archive.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
+            <translation>Show or hide image details, camera settings, and performance data.</translation>
+        </message>
+        <message>
+            <source>复制整张图像，动图复制当前帧</source>
+            <translation>Copy the whole image or the current animation frame.</translation>
+        </message>
+        <message>
+            <source>将图片的拍摄信息复制为文本</source>
+            <translation>Copy the image’s camera metadata as text.</translation>
+        </message>
+        <message>
+            <source>复制完整路径，包含文件名和扩展名</source>
+            <translation>Copy the full path, including the file name and extension.</translation>
+        </message>
+        <message>
+            <source>只复制画布上当前看得到的区域</source>
+            <translation>Copy only the area currently visible on the canvas.</translation>
+        </message>
+        <message>
+            <source>复制图片文件，可直接粘贴到文件夹</source>
+            <translation>Copy the image file so you can paste it into a folder.</translation>
+        </message>
+        <message>
+            <source>更改当前图片的文件名</source>
+            <translation>Change the name of the current image file.</translation>
+        </message>
+        <message>
+            <source>让查看器保持在其他窗口上方</source>
+            <translation>Keep the viewer above other windows.</translation>
+        </message>
+        <message>
+            <source>按位置跳转，或切换到相邻文件夹</source>
+            <translation>Jump within the list or switch to a neighboring folder.</translation>
+        </message>
+        <message>
+            <source>查看列表中的下一张图片</source>
+            <translation>View the next image in the list.</translation>
+        </message>
+        <message>
+            <source>查看列表中的上一张图片</source>
+            <translation>View the previous image in the list.</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的第一张图片</source>
+            <translation>Go to the first image in the current list.</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的最后一张图片</source>
+            <translation>Go to the last image in the current list.</translation>
+        </message>
+        <message>
+            <source>向列表末尾跳 10 张</source>
+            <translation>Jump 10 images toward the end of the list.</translation>
+        </message>
+        <message>
+            <source>向列表开头跳 10 张</source>
+            <translation>Jump 10 images toward the start of the list.</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之后的图片中随机选一张</source>
+            <translation>Pick a random image, preferring those after the current one.</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之前的图片中随机选一张</source>
+            <translation>Pick a random image, preferring those before the current one.</translation>
+        </message>
+        <message>
+            <source>切换到下一个图片文件夹</source>
+            <translation>Switch to the next image folder.</translation>
+        </message>
+        <message>
+            <source>切换到上一个图片文件夹</source>
+            <translation>Switch to the previous image folder.</translation>
+        </message>
+        <message>
+            <source>选择图片的排列依据和顺序</source>
+            <translation>Choose how to sort the image list.</translation>
+        </message>
+        <message>
+            <source>按文件名排列图片</source>
+            <translation>Sort images by file name.</translation>
+        </message>
+        <message>
+            <source>按文件的最后修改时间排列</source>
+            <translation>Sort by the file’s last modification time.</translation>
+        </message>
+        <message>
+            <source>按文件占用的空间排列</source>
+            <translation>Sort by file size.</translation>
+        </message>
+        <message>
+            <source>按文件扩展名排列</source>
+            <translation>Sort by file extension.</translation>
+        </message>
+        <message>
+            <source>勾选后按降序排列，取消勾选恢复升序</source>
+            <translation>Check for descending order. Uncheck for ascending order.</translation>
+        </message>
+        <message>
+            <source>选择原大、适合窗口或双页浏览</source>
+            <translation>Choose actual size, fit to window, or two-page view.</translation>
+        </message>
+        <message>
+            <source>以 100% 缩放查看图片</source>
+            <translation>View the image at 100% zoom.</translation>
+        </message>
+        <message>
+            <source>等比缩放，让整张图片放进窗口</source>
+            <translation>Fit the entire image in the window without stretching it.</translation>
+        </message>
+        <message>
+            <source>按窗口宽度缩放，长图可上下滚动查看</source>
+            <translation>Fit the window width and scroll vertically through tall images.</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从左向右阅读</source>
+            <translation>Show two pages side by side, read from left to right.</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从右向左阅读</source>
+            <translation>Show two pages side by side, read from right to left.</translation>
+        </message>
+        <message>
+            <source>调整显示比例，或让下一张沿用当前比例</source>
+            <translation>Change the zoom level or keep it for the next image.</translation>
+        </message>
+        <message>
+            <source>放大当前画面，查看细节</source>
+            <translation>Zoom in to see details.</translation>
+        </message>
+        <message>
+            <source>缩小当前画面，查看更多内容</source>
+            <translation>Zoom out to see more of the image.</translation>
+        </message>
+        <message>
+            <source>切换图片时保留当前缩放比例</source>
+            <translation>Keep the current zoom level when switching images.</translation>
+        </message>
+        <message>
+            <source>将显示比例恢复到 100%</source>
+            <translation>Reset the zoom level to 100%.</translation>
+        </message>
+        <message>
+            <source>将缩放比例增加 1 个百分点</source>
+            <translation>Increase zoom by one percentage point.</translation>
+        </message>
+        <message>
+            <source>将缩放比例减少 1 个百分点</source>
+            <translation>Decrease zoom by one percentage point.</translation>
+        </message>
+        <message>
+            <source>设置同名 RAW 和 JPG 的显示方式</source>
+            <translation>Choose how to display matching RAW and JPG files.</translation>
+        </message>
+        <message>
+            <source>将同名 RAW 和 JPG 合并成一个浏览项</source>
+            <translation>Browse matching RAW and JPG files as a single item.</translation>
+        </message>
+        <message>
+            <source>分组时优先显示 RAW，取消勾选则优先显示 JPG</source>
+            <translation>Prefer RAW in a pair. Uncheck to prefer JPG.</translation>
+        </message>
+        <message>
+            <source>在全景查看器中环视这张图片</source>
+            <translation>Look around this image in the panorama viewer.</translation>
+        </message>
+        <message>
+            <source>播放实况照片，逐帧查看并保存选中的画面</source>
+            <translation>Play the live photo, step through frames, and save a still.</translation>
+        </message>
+        <message>
+            <source>将实况照片中的视频单独保存</source>
+            <translation>Save the video from the live photo as a separate file.</translation>
+        </message>
+        <message>
+            <source>选择缩放图片时的采样方式</source>
+            <translation>Choose how to resample images when zooming.</translation>
+        </message>
+        <message>
+            <source>采用双线性插值，优先保证缩放流畅</source>
+            <translation>Use bilinear interpolation for smoother zooming.</translation>
+        </message>
+        <message>
+            <source>采用双三次插值，让缩放后的边缘更平滑</source>
+            <translation>Use bicubic interpolation for smoother edges.</translation>
+        </message>
+        <message>
+            <source>采用 Lanczos 插值，保留更多细节</source>
+            <translation>Use Lanczos interpolation to preserve fine detail.</translation>
+        </message>
+        <message>
+            <source>调整色调、反色或翻转画面</source>
+            <translation>Adjust tones, invert colors, or flip the image.</translation>
+        </message>
+        <message>
+            <source>反转画面中各个像素的颜色</source>
+            <translation>Invert the colors in the image.</translation>
+        </message>
+        <message>
+            <source>调整中间调的明暗</source>
+            <translation>Adjust the brightness of midtones.</translation>
+        </message>
+        <message>
+            <source>将画面上下翻转</source>
+            <translation>Flip the image vertically.</translation>
+        </message>
+        <message>
+            <source>将画面左右翻转</source>
+            <translation>Flip the image horizontally.</translation>
+        </message>
+        <message>
+            <source>旋转当前图片，或恢复原始方向</source>
+            <translation>Rotate the image or restore its original orientation.</translation>
+        </message>
+        <message>
+            <source>清除旋转和翻转，恢复图片的原始方向</source>
+            <translation>Reset rotation and flips to restore the original orientation.</translation>
+        </message>
+        <message>
+            <source>将图片向左旋转 90°</source>
+            <translation>Rotate the image 90° counterclockwise.</translation>
+        </message>
+        <message>
+            <source>将图片向右旋转 90°</source>
+            <translation>Rotate the image 90° clockwise.</translation>
+        </message>
+        <message>
+            <source>将图片旋转半圈</source>
+            <translation>Rotate the image half a turn.</translation>
+        </message>
+        <message>
+            <source>选择画面的减淡或锐化效果</source>
+            <translation>Choose a lightening or sharpening effect.</translation>
+        </message>
+        <message>
+            <source>关闭减淡和锐化效果</source>
+            <translation>Turn off lightening and sharpening.</translation>
+        </message>
+        <message>
+            <source>让画面颜色更淡</source>
+            <translation>Lighten the image.</translation>
+        </message>
+        <message>
+            <source>减淡画面并增强边缘细节</source>
+            <translation>Lighten the image and sharpen edges.</translation>
+        </message>
+        <message>
+            <source>复制文件、用其他程序打开或打印图片</source>
+            <translation>Copy the file, open it in another app, or print it.</translation>
+        </message>
+        <message>
+            <source>将当前图片设为桌面背景</source>
+            <translation>Use the current image as the desktop background.</translation>
+        </message>
+        <message>
+            <source>选择文件的复制位置</source>
+            <translation>Choose a destination for the file copy.</translation>
+        </message>
+        <message>
+            <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
+            <translation>Choose a folder for a copy. Keep the original and skip existing files.</translation>
+        </message>
+        <message>
+            <source>选择用于打开图片的程序</source>
+            <translation>Choose an app to open the image.</translation>
+        </message>
+        <message>
+            <source>在图像编辑器中打开当前文件</source>
+            <translation>Open the current file in an image editor.</translation>
+        </message>
+        <message>
+            <source>打开打印对话框，选择打印机和打印选项</source>
+            <translation>Open the print dialog to choose a printer and print options.</translation>
+        </message>
+        <message>
+            <source>先查看图片在纸张上的大小和位置</source>
+            <translation>Preview the size and position of the image on paper.</translation>
+        </message>
+        <message>
+            <source>移入回收站。若失败，会先询问是否永久删除</source>
+            <translation>Move to the Recycle Bin. If that fails, ask before deleting permanently.</translation>
+        </message>
+        <message>
+            <source>调整看图、界面、快捷键和菜单等偏好</source>
+            <translation>Customize viewing, appearance, shortcuts, and menus.</translation>
+        </message>
+        <message>
+            <source>查看 SoleView 的版本和相关信息</source>
+            <translation>View the SoleView version and app information.</translation>
+        </message>
+        <message>
+            <source>关闭当前查看器窗口</source>
+            <translation>Close the current viewer window.</translation>
+        </message>
+        <message>
+            <source>关闭当前 SoleView 窗口</source>
+            <translation>Close this SoleView window.</translation>
+        </message>
+        <message>
+            <source>隐藏或恢复窗口边框和工具栏</source>
+            <translation>Hide or restore the window frame and toolbars.</translation>
+        </message>
+        <message>
+            <source>将图片另存到指定位置，可选择输出格式</source>
+            <translation>Save the image to a chosen location and format.</translation>
+        </message>
+        <message>
+            <source>选择每张图片的播放时长，设置循环或随机播放</source>
+            <translation>Choose the slide duration, looping, or random playback.</translation>
+        </message>
+        <message>
+            <source>停止自动切换图片，停在当前画面</source>
+            <translation>Stop the slideshow on the current image.</translation>
+        </message>
+        <message>
+            <source>选择后开始播放。播放中选择可更改间隔</source>
+            <translation>Start the slideshow or change its interval during playback.</translation>
+        </message>
+        <message>
+            <source>播到最后一张后，从第一张继续</source>
+            <translation>Continue from the first image after the last slide.</translation>
+        </message>
+        <message>
+            <source>每次随机选择下一张图片</source>
+            <translation>Pick the next slide at random.</translation>
+        </message>
+        <message>
+            <source>收藏当前图片，或查看和整理已有书签</source>
+            <translation>Bookmark the current image or manage saved bookmarks.</translation>
+        </message>
+        <message>
+            <source>把当前图片加入书签，方便下次打开</source>
+            <translation>Bookmark this image for quick access later.</translation>
+        </message>
+        <message>
+            <source>移除当前书签，保留图片文件</source>
+            <translation>Remove this bookmark and keep the image file.</translation>
+        </message>
+        <message>
+            <source>打开书签列表，查看或整理收藏的图片</source>
+            <translation>Open the bookmark list to review or organize saved images.</translation>
+        </message>
+        <message>
+            <source>立即清空全部书签，保留图片文件</source>
+            <translation>Clear all bookmarks immediately. Image files are kept.</translation>
+        </message>
+        <message>
+            <source>打开 SoleView 偏好设置</source>
+            <translation>Open SoleView preferences.</translation>
+        </message>
+        <message>
+            <source>调整图片尺寸、翻转画面或批量转换文件</source>
+            <translation>Resize, flip, or batch convert images.</translation>
+        </message>
+        <message>
+            <source>输入百分比，按比例调整整张图片的尺寸</source>
+            <translation>Enter a percentage to resize the whole image proportionally.</translation>
+        </message>
+        <message>
+            <source>选择多张图片，统一旋转、裁剪或转换格式</source>
+            <translation>Rotate, crop, or convert multiple images together.</translation>
+        </message>
+        <message>
+            <source>把当前文件复制或移动到预设文件夹</source>
+            <translation>Copy or move the current file to a preset folder.</translation>
+        </message>
+        <message>
+            <source>复制到指定文件夹，原文件保留在原处</source>
+            <translation>Copy to the selected folder and keep the original in place.</translation>
+        </message>
+        <message>
+            <source>移动到指定文件夹，原位置不再保留该文件</source>
+            <translation>Move the file to the selected folder and remove it from its old location.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏常用图片文件夹面板</source>
+            <translation>Show or hide the image folders panel.</translation>
+        </message>
+        <message>
+            <source>打开偏好设置，在“浏览”中配置图片文件夹</source>
+            <translation>Open preferences and set up image folders under Browsing.</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中打开第一个预设文件夹</source>
+            <translation>Open the first preset folder in File Explorer.</translation>
+        </message>
+        <message>
+            <source>浏览图片、切换面板或调整窗口显示方式</source>
+            <translation>Navigate images, toggle panels, or change the window view.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏缩略图胶片栏</source>
+            <translation>Show or hide the thumbnail filmstrip.</translation>
+        </message>
+        <message>
+            <source>放大图片时，用小地图查看当前画面的位置</source>
+            <translation>Use a minimap to locate the visible area when zoomed in.</translation>
+        </message>
+        <message>
+            <source>用缩略图网格浏览当前列表</source>
+            <translation>Browse the current list in a thumbnail grid.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏当前 PSD 文件的图层面板</source>
+            <translation>Show or hide the layer panel for the current PSD file.</translation>
+        </message>
+        <message>
+            <source>查看动图的上一帧</source>
+            <translation>View the previous animation frame.</translation>
+        </message>
+        <message>
+            <source>查看动图的下一帧</source>
+            <translation>View the next animation frame.</translation>
+        </message>
+        <message>
+            <source>并排查看两张图片，比较细节</source>
+            <translation>Compare two images side by side.</translation>
+        </message>
+        <message>
+            <source>进入或退出全屏查看</source>
+            <translation>Enter or leave full screen.</translation>
+        </message>
+        <message>
+            <source>切换图片时保持窗口大小不变</source>
+            <translation>Keep the window size when switching images.</translation>
+        </message>
+        <message>
+            <source>调整浏览方式、缩放、旋转、排序和显示效果</source>
+            <translation>Adjust viewing mode, zoom, rotation, sorting, and display effects.</translation>
+        </message>
+        <message>
+            <source>允许小图放大到适合窗口的尺寸</source>
+            <translation>Allow small images to scale up to fit the window.</translation>
+        </message>
+        <message>
+            <source>勾选使用深色界面，取消勾选切换到浅色</source>
+            <translation>Check for a dark interface. Uncheck for a light interface.</translation>
+        </message>
+        <message>
+            <source>让顶部工具栏保持可见，移开鼠标后也不收起</source>
+            <translation>Keep the top toolbar visible when the pointer moves away.</translation>
+        </message>
+        <message>
+            <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
+            <translation>Keep the bottom controls visible when the pointer moves away.</translation>
         </message>
     </context>
 </TS>

@@ -45,6 +45,7 @@ int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
     QWidget page;
+    page.setAttribute(Qt::WA_DontShowOnScreen);
     MenuEditor::DragController drag(&page);
     MenuEditor::QuickSlotStrip strip(&page, &drag);
     strip.resize(500, 58);
@@ -178,6 +179,21 @@ int main(int argc, char **argv)
     mouse(source, QEvent::MouseButtonRelease, bottom);
     check(drops == 2 && stop == bar->value() && !ghost() && !source->graphicsEffect(),
           "escape stops the timer and restores the source");
+    bar->setValue(bar->maximum() / 2);
+    const int middle = bar->value();
+    const QPoint visible = scroll.viewport()->mapToGlobal(QPoint(80, 78));
+    auto *middleRow = scroll.rowWidgetAt(QPoint(80, 78));
+    if (!middleRow)
+        return 2;
+    mouse(middleRow, QEvent::MouseButtonPress, visible);
+    mouse(middleRow, QEvent::MouseMove, scroll.viewport()->mapToGlobal(QPoint(80, 0)));
+    waitForEvents(70);
+    const int up = bar->value();
+    key(middleRow, Qt::Key_Escape);
+    waitForEvents(60);
+    mouse(middleRow, QEvent::MouseButtonRelease, visible);
+    check(up < middle && up == bar->value() && drops == 2 && !ghost(),
+          "escape during upward auto-scroll leaves the position fixed");
     key(&strip, Qt::Key_Delete);
     check(removed == 1, "normal keyboard handling resumes after drag");
     return failures ? 1 : 0;

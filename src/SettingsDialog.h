@@ -214,6 +214,7 @@ public:
         bool hasLivePhoto = false;
         bool offerBorderless = false;
         bool pictureBorderless = false;
+        QHash<QString, QString> shortcuts;
         QHash<QString, bool> checked;   // stable id -> checked（互斥单选 / 布尔勾选）
         QHash<QString, bool> enabled;   // stable id -> enabled（未登记 = 视命令本身启用）
         QString currentViewMode;        // actual / fit / fitwidth / spread_l2r / spread_r2l

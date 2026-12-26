@@ -10,12 +10,14 @@
 //   5) 正文去重规则与 settings 必可达（快捷区 / 正文原位必居其一）。
 #include "Config.h"
 #include "MenuCatalog.h"
+#include "MenuHints.h"
 #include "MenuOutlineDrop.h"
 #include "MenuPresentation.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QSettings>
+#include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
 
@@ -53,6 +55,33 @@ QStringList list(std::initializer_list<const char *> items)
 bool singleCommand(AppMenu::Kind kind)
 {
     return kind == AppMenu::Single || kind == AppMenu::Fixed || kind == AppMenu::Leaf;
+}
+
+void checkMenuHints()
+{
+    QSet<QString> seen;
+    bool unique = true, complete = true;
+    for (const auto &entry : MenuHints::kEntries) {
+        const QString id = QString::fromLatin1(entry.id);
+        unique &= !id.isEmpty() && !seen.contains(id);
+        seen.insert(id);
+    }
+    for (const auto &node : AppMenu::kNodes) {
+        const QString id = QString::fromLatin1(node.id);
+        if (AppMenu::isStructuralNode(node) && id != QLatin1String("group_file"))
+            continue;
+        if (MenuHints::forCommand(id).trimmed().isEmpty()) {
+            std::fprintf(stderr, "Missing command hint: %s\n", node.id);
+            complete = false;
+        }
+    }
+    check(unique && MenuHints::forCommand("unknown_action").isEmpty(),
+          "菜单提示按稳定 ID 唯一索引，未知动作不显示其它项的提示");
+    check(complete, "所有可显示的右键命令和子菜单均有说明");
+    QSet<QString> copies;
+    for (const char *id : {"copy_clipboard", "copy_file", "copy_visible", "copy_path", "copy_exif"})
+        copies.insert(MenuHints::forCommand(QString::fromLatin1(id)));
+    check(copies.size() == 5, "整图、文件、画面、路径、EXIF 分别说明复制结果");
 }
 
 void checkOutlineDrops()
@@ -120,6 +149,7 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     checkOutlineDrops();
+    checkMenuHints();
 
     // ------------------------------------------------------------------
     // 1. 出厂五项与上限

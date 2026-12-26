@@ -39,7 +39,7 @@ string(CONCAT steps
     "expand=group_browse;drag=parent_sort:group_image:before;drag=parent_sort:parent_view:after;"
     "drag=quick4:group_image:after;toggle=group_file;drag=quick2:group_file:before;toggle=group_file;"
     "drag=copy_path:quick2:after;state=pinned;drag=quick2:copy_exif:before;"
-    "find=图;drag=select_image:group_file:after;clear;state=done")
+    "find=文件;drag=locate_file:group_file:after;clear;state=done")
 run_editor(edit "${steps}")
 expect("drag=select_image:locate_file:after ghost=1 hint=2")
 expect("ordered.preview.main=locate_file,select_image,")
@@ -51,10 +51,10 @@ expect("drag=quick4:group_image:after changed=0")
 expect("drag=quick2:group_file:before ghost=1 hint=0")
 expect("drag=quick2:group_file:before changed=0")
 expect("pinned.preview.quick=open_image,copy_clipboard,copy_path,delete_file,settings")
-expect("drag=select_image:group_file:after ghost=1 hint=3")
-expect("done.preview.main=locate_file,image_info,copy_path,copy_exif,")
+expect("drag=locate_file:group_file:after ghost=1 hint=3")
+expect("done.preview.main=select_image,image_info,copy_path,copy_exif,")
 expect("parent_view,parent_sort,")
-expect("done.preview.group_file=wallpaper,copy_folder,open_editor,print,print_preview,select_image")
+expect("done.preview.group_file=wallpaper,copy_folder,open_editor,print,print_preview,locate_file")
 if(NOT report MATCHES "copy_path y=[0-9]+ h=[0-9]+ expanded=-1 switch=1 enabled=0")
     message(FATAL_ERROR "Pinning a hidden command must update its switch and lock the body row")
 endif()

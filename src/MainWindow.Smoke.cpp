@@ -109,6 +109,7 @@
 #include "HdrPanel.h"
 #include "HudShell.h"
 #include "CtxMenu.h"
+#include "MenuHintProbe.h"
 #include "StyledMenu.h"
 #include "MenuIcons.h"
 #include "AppIcon.h"
@@ -1175,6 +1176,20 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         }
     }
     else if (c == QLatin1String("pin")) { toggleAlwaysOnTop(); }
+    else if (c == QLatin1String("menuhints") || c == QLatin1String("menuhintshots")) {
+        const QString out = qEnvironmentVariable("SOLEVIEW_PROBE_OUT");
+        if (!out.isEmpty()) {
+            QFile file(out);
+            if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                QTextStream report(&file);
+                report.setEncoding(QStringConverter::Utf8);
+                const QString shots = c == QLatin1String("menuhintshots") ? out : QString();
+                MenuHintProbe::record(buildContextMenu(), "context", report, shots);
+                MenuHintProbe::record(buildHamburgerMenu(), "hamburger", report, shots);
+            }
+        }
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+    }
     else if (c == QLatin1String("hamburger")) {
         QMenu *menu = buildHamburgerMenu();
         smokeMarkTopBarMenu(menu);

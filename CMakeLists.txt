@@ -333,6 +333,8 @@ add_executable(soleview WIN32
     src/AppIcon.h
     src/MenuCatalog.h
     src/MenuDragController.h
+    src/MenuHints.h
+    src/MenuHintProbe.h
     src/MenuOutlineDrop.h
     src/MenuOutlineState.h
     src/MenuOutlineWidgets.h
@@ -1244,6 +1246,12 @@ if(BUILD_TESTING)
             -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-menu
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_drag.cmake)
     set_tests_properties(ctxmenu-drag.settings PROPERTIES TIMEOUT 100)
+    add_test(NAME ctxmenu-hints.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-menu
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_hints.cmake)
+    set_tests_properties(ctxmenu-hints.settings PROPERTIES TIMEOUT 75)
 
     # #85 回归：右键菜单**真实鼠标点击**（QMouseEvent press+release 走 CtxMenu 的
     # mousePressEvent/mouseReleaseEvent 全链路）必须能触发每一行，重点是底部

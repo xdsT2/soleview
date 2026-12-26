@@ -7,6 +7,7 @@
 #include "MenuIcons.h"
 #include "UiStyle.h"
 
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -275,6 +276,33 @@ void CtxMenu::leaveEvent(QEvent *event)
     StyledMenu::leaveEvent(event);
 }
 
+bool CtxMenu::event(QEvent *event)
+{
+    if (event->type() == QEvent::ToolTip && !m_quick.isEmpty()) {
+        auto *help = static_cast<QHelpEvent *>(event);
+        if (help->pos().y() < quickBodyTop()) {
+            const int index = quickIndexAt(help->pos());
+            if (index < 0) {
+                showMenuTip(help, {}, {});
+                return true;
+            }
+            auto *action = m_quick.at(index);
+            QString text = displayLabel(action);
+            const QString shortcut = displayShortcut(action);
+            if (!shortcut.isEmpty())
+                text += QStringLiteral(" (%1)").arg(shortcut);
+            const QString description = itemHint(action);
+            if (!description.isEmpty())
+                text += u'\n' + description;
+            QVector<QRect> cells;
+            quickGeometry(&cells, nullptr);
+            showMenuTip(help, text, cells.at(index));
+            return true;
+        }
+    }
+    return StyledMenu::event(event);
+}
+
 void CtxMenu::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_quick.isEmpty()) {
@@ -282,19 +310,8 @@ void CtxMenu::mouseMoveEvent(QMouseEvent *event)
             const int idx = quickIndexAt(event->pos());
             if (m_quickHover != idx) {
                 m_quickHover = idx;
-                // 快捷区是自绘区域，QMenu 的 action tooltip 通道不覆盖这里，
-                // 悬停时自行弹出「完整名称 (快捷键)」提示。
-                if (idx >= 0) {
-                    QAction *a = m_quick.at(idx);
-                    QString tip = displayLabel(a);
-                    const QString sc = displayShortcut(a);
-                    if (!sc.isEmpty()) {
-                        tip += QStringLiteral(" (%1)").arg(sc);
-                    }
-                    QToolTip::showText(event->globalPosition().toPoint(), tip, this);
-                } else {
-                    QToolTip::hideText();
-                }
+                // 只在 Qt 发送悬停提示事件时显示说明，遵守应用的“关闭提示”设置。
+                QToolTip::hideText();
                 update();
             }
             setActiveAction(nullptr);   // 悬停快捷区时不亮正文行

@@ -92,7 +92,7 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
         r.id = QLatin1String(n.id);
         r.label = AppMenu::label(r.id);
         r.icon = QLatin1String(n.icon);
-        r.shortcut = AppMenu::shortcut(r.id);
+        r.shortcut = s.shortcuts.value(r.id, AppMenu::shortcut(r.id));
         r.isGroup = group;
         r.danger = r.id == QLatin1String("delete_file");
         bool radio = false;
