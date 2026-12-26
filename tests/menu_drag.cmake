@@ -79,3 +79,33 @@ set(ENV{QT_SCALE_FACTOR} "1.25")
 run_editor(six "drag=copy_path:quick5:after;drag=quick5:quick0:before;drag=quick0:quick5:cancel")
 expect("drag=quick0:quick5:cancel changed=0")
 expect("final.preview.quick=copy_path,open_image,copy_clipboard,rename_file,delete_file,settings")
+
+# 缩放中、停手后以及折叠重排时逐一比较 13 个按钮的位置和尺寸。
+# 搜索暂时显示命中项，不能改写手动折叠状态或丢失已展开的子菜单。
+file(WRITE "${ini}" "[config]\nlanguage=zh_CN\ntheme=light\nappmenu\\quick_max=6\n")
+string(CONCAT nav_steps
+    "state=large;expand=group_browse;expand=parent_sort;state=opened;foldmain;state=mainfold;"
+    "find=按序号跳转;foldmain;state=filtered;clear;state=cleared;"
+    "live=919x719;state=narrowing;live=900x660;state=minimum;settle;state=small;"
+    "expand=group_browse;state=folded;size=920x720;state=boundary;expand=group_browse;"
+    "state=reopened;foldmain;state=unfold;live=1280x680;state=wide;settle;"
+    "size=1280x900;state=restored;page=0;state=general;page=9;state=returned")
+run_editor(navigation "${nav_steps}")
+string(REGEX MATCH "large\\.nav=([^\r\n]+)" match "${report}")
+set(nav_rects "${CMAKE_MATCH_1}")
+string(REGEX MATCHALL "10,[0-9]+,212,32" buttons "${nav_rects}")
+list(LENGTH buttons button_count)
+if(NOT nav_rects MATCHES "^232/13/1/" OR NOT button_count EQUAL 13)
+    message(FATAL_ERROR "Navigation has clipped, overlapping or uneven rows: ${nav_rects}")
+endif()
+foreach(phase opened mainfold filtered cleared narrowing minimum small folded boundary
+              reopened unfold wide restored general returned final)
+    expect("${phase}.nav=${nav_rects}")
+endforeach()
+expect("mainfold.fold=0/0/1/1")
+expect("filtered.fold=0/1/0/0")
+expect("cleared.fold=0/0/1/1")
+expect("small.fold=0/0/1/1")
+expect("folded.fold=0/0/0/0")
+expect("reopened.fold=0/0/1/1")
+expect("returned.fold=1/1/1/1")

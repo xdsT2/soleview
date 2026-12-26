@@ -23,6 +23,42 @@ constexpr int kOutlineRight = 2;
 constexpr int kOutlineScrollWidth = 10;
 constexpr int kOutlineGap = 6;
 
+inline void drawDisclosure(QPainter &p, const QPointF &center, bool expanded)
+{
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.translate(center);
+    if (expanded)
+        p.rotate(90);
+    p.setPen(Qt::NoPen);
+    p.setBrush(UiStyle::fluent::descColor());
+    p.drawPolygon(QPolygonF({{-2.5, -4}, {3, 0}, {-2.5, 4}}));
+    p.restore();
+}
+
+// 与分组使用同一折叠指示，避免依赖字体是否提供向下的特殊符号。
+class OutlineMainButton : public QPushButton
+{
+public:
+    using QPushButton::QPushButton;
+    bool filtering = false;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QPushButton::paintEvent(event);
+        QPainter p(this);
+        drawDisclosure(p, QPointF(kOutlineLeft + kOutlineChevronSize / 2, height() / 2.0),
+                       isChecked() || filtering);
+    }
+
+    void nextCheckState() override
+    {
+        if (!filtering)
+            QPushButton::nextCheckState();
+    }
+};
+
 class OutlineChevron : public QAbstractButton
 {
 public:
@@ -64,13 +100,7 @@ protected:
             p.setPen(QPen(QColor(UiStyle::fluent::focus()), 2));
             p.drawRoundedRect(target, 4, 4);
         }
-        p.translate(width() / 2.0, height() / 2.0);
-        if (isChecked()) {
-            p.rotate(90);
-        }
-        p.setPen(Qt::NoPen);
-        p.setBrush(UiStyle::fluent::descColor());
-        p.drawPolygon(QPolygonF({{-2.5, -4}, {3, 0}, {-2.5, 4}}));
+        drawDisclosure(p, QPointF(width() / 2.0, height() / 2.0), isChecked());
     }
 
     // The saved or filtered tree is the source of the checked state.
@@ -152,7 +182,7 @@ struct OutlineState {
     QLabel *nameHead = nullptr;
     QAction *searchIcon = nullptr;
     QAction *clearSearch = nullptr;
-    QPushButton *mainHeader = nullptr;
+    OutlineMainButton *mainHeader = nullptr;
     QCheckBox *sectionSwitches = nullptr;
     std::function<void()> installRowFilters;
     std::function<void()> rebuildOutline;
@@ -349,9 +379,13 @@ struct OutlineState {
                                          ? Qt::StrongFocus : Qt::ClickFocus);
         }
         mainHeader->setVisible(mainMatches || query.isEmpty());
+        mainHeader->filtering = !query.isEmpty();
+        mainHeader->setAccessibleDescription(!query.isEmpty()
+            ? SettingsDialog::tr("查找期间沿匹配路径展开")
+            : mainHeader->isChecked() ? SettingsDialog::tr("已展开") : SettingsDialog::tr("已收起"));
         mainHeader->setText(SettingsDialog::tr("%1   一级主菜单   ·   %2 项")
-            .arg(mainHeader->isChecked() || !query.isEmpty() ? QStringLiteral("⌄") : QStringLiteral("›"))
-            .arg(mainCount));
+            .arg(QString()).arg(mainCount).trimmed());
+        mainHeader->update();
         OutlineRowWidget *last = nullptr;
         for (const OutlineRow &item : rows) {
             if (item.row->isHidden())

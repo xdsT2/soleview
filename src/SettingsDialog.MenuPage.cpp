@@ -378,7 +378,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     auto *bodyLay = new QVBoxLayout(body);
     bodyLay->setContentsMargins(0, 0, 0, 0);
     bodyLay->setSpacing(0);
-    auto *mainDrop = new QPushButton(body);
+    auto *mainDrop = new MenuEditor::OutlineMainButton(body);
     mainDrop->setObjectName(QStringLiteral("appMenuMainDrop"));
     mainDrop->setFixedHeight(40);
     mainDrop->setCheckable(true);

@@ -14,6 +14,8 @@
 | 插入线、分组高亮、边缘滚动 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 的 `OutlineScroll` | `ctxmenu-drag.widgets` |
 | 快捷格命中、插入或替换 | [MenuQuickStrip.h](src/MenuQuickStrip.h) | `ctxmenu-drag.widgets`、`ctxmenu-drag.settings` |
 | 查找、滚动恢复、开关状态 | [MenuOutlineState.h](src/MenuOutlineState.h) | `ctxmenu-drag.settings` |
+| 一级菜单和分组折叠 | [MenuOutlineState.h](src/MenuOutlineState.h) 的 `OutlineMainButton`、`OutlineChevron` 和 `refresh`。查找时临时展开匹配路径 | `ctxmenu-drag.settings` |
+| 窗口缩放时左侧导航的位置与行高 | [SettingsDialog.cpp](src/SettingsDialog.cpp) 中 `kNavW`、`kGenNavRowH` 和 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
 | 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、`MainWindow::buildContextMenu` | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
 | 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure` |

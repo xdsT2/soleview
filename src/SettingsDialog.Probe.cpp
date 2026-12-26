@@ -159,6 +159,29 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                               .arg(find->hasFocus() ? 1 : 0).arg(find->text());
                 states << QStringLiteral("  tableWidth=%1 navWidth=%2")
                               .arg(sc->parentWidget()->width()).arg(m_navRail->width());
+                QStringList positions;
+                bool fits = true;
+                int bottom = -1;
+                for (auto *button : m_tabs) {
+                    if (!button->isVisible())
+                        continue;
+                    const QRect rect = button->geometry();
+                    fits = fits && m_navRail->rect().contains(rect) && rect.top() > bottom;
+                    bottom = rect.bottom();
+                    positions << QStringLiteral("%1,%2,%3,%4").arg(rect.x()).arg(rect.y())
+                                     .arg(rect.width()).arg(rect.height());
+                }
+                auto *mainDrop = m_appMenuPage->findChild<QPushButton *>(QStringLiteral("appMenuMainDrop"));
+                const auto rowVisible = [&rowById](const QString &id) {
+                    auto *row = rowById(id);
+                    return row && !row->isHidden();
+                };
+                states << QStringLiteral("  %1.nav=%2/%3/%4/%5").arg(label)
+                              .arg(m_navRail->width()).arg(positions.size()).arg(fits)
+                              .arg(positions.join(u'|'));
+                states << QStringLiteral("  %1.fold=%2/%3/%4/%5").arg(label)
+                              .arg(mainDrop && mainDrop->isChecked()).arg(rowVisible(QStringLiteral("select_image")))
+                              .arg(rowVisible(QStringLiteral("parent_sort"))).arg(rowVisible(QStringLiteral("sort_name")));
                 if (auto *pv = qobject_cast<AppMenuPreview *>(m_appMenuPreview)) {
                     for (const QString &container : {QStringLiteral("quick"), QStringLiteral("main"),
                                                      QStringLiteral("group_file")}) {
@@ -275,9 +298,18 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                         snapshot(step.mid(6));
                     } else if (step.startsWith(QLatin1String("drag="))) {
                         drag(step);
-                    } else if (step.startsWith(QLatin1String("size="))) {
+                    } else if (step == QLatin1String("foldmain")) {
+                        if (auto *head = m_appMenuPage->findChild<QPushButton *>(QStringLiteral("appMenuMainDrop")))
+                            head->click();
+                    } else if (step == QLatin1String("settle")) {
+                        m_liveResize = false;
+                        finishResize();
+                    } else if (step.startsWith(QLatin1String("size=")) || step.startsWith(QLatin1String("live="))) {
+                        m_liveResize = step.startsWith(QLatin1String("live="));
                         const QStringList size = step.mid(5).split(u'x');
                         resize(size.value(0).toInt(), size.value(1).toInt());
+                        if (m_liveResize)
+                            updateContentColumnWidth(false);
                     } else if (step.startsWith(QLatin1String("page="))) {
                         selectPage(step.mid(5).toInt());
                     } else if (step.startsWith(QLatin1String("theme=")) && m_themeCombo) {

@@ -232,7 +232,7 @@ constexpr int kDlgMinH = 660;
 // 46px 是品牌区（.ap-win-chrome）。无边框窗的拖动 / 双击区域就是这两条。
 constexpr int kTopBarH = 50;       // 原型 .ap-topbar height 50
 constexpr int kBrandH = 46;        // 原型 .ap-win-chrome height 46
-constexpr int kNavW = 232;         // 原型 .ap-shell grid-template-columns: 232px（窄窗 196）
+constexpr int kNavW = 232;         // 调整窗口大小、切页与折叠菜单时保持导航栏宽度不变
 constexpr int kFooterH = 46;       // 原型 .ap-footer height 46
 // #110：页内控件高统一 28（原型 .ap-btn / .ap-pop-btn / .ap-input 都是 28）。
 // QSS 里按内容盒写 26（+1px 上下边框 = 28 总高）。
@@ -253,7 +253,7 @@ constexpr int kPageCtlW = 190;
 // —— 「设置 › 一般」v2 母版专用尺寸 ——
 // 标准 1068×784：卡片列居中最大 660（原型 .ap-col max-width 660）、组间距 18、
 // 行高按内容撑开、导航行 32 / 行距 1、控件高 28。
-// 窄窗 900×660：左栏 196、导航行 30、组间距 12、行高 38。
+// 窄窗 900×660 仅压缩正文的组间距和行高，左栏沿用标准尺寸。
 constexpr int kGenContentMaxW = 660;   // 原型 .ap-col max-width 660
 constexpr int kGenColumnPadX = 26;     // 原型 .ap-scroll padding 18px 26px 28px
 constexpr int kGenCompactPadX = 24;
@@ -268,10 +268,6 @@ constexpr int kGenNavRowH = 32;
 constexpr int kGenCtrlH = 28;  // #110 原型按钮 / 输入框 / 下拉统一 28 高
 constexpr int kGenNavSpacing = 1;      // 原型 .ap-nav-list gap 1px
 // 紧凑档（窗口宽 < 920 时启用）
-constexpr int kGenCompactNavW = 196;   // 原型 @media (max-width: 960px) 196px
-constexpr int kGenCompactNavRowH = 30;
-constexpr int kGenCompactNavSpacing = 1;
-constexpr int kGenCompactFooterH = 46;
 constexpr int kGenCompactGroupGap = 12;
 constexpr int kGenCompactRowH = 38;
 constexpr int kGenCompactFirstGap = 12;
@@ -582,7 +578,7 @@ QLineEdit#navSearch[kbFocus="true"]:focus { border: 2px solid @GenAccent@; paddi
 
 /* 13 项导航：定稿「苹果极简线标」——单色细线图标 + 柔和圆角胶囊选中态，
    选中项图标高亮为主题蓝，不画彩色方块底板、不画 Win11 左侧竖条。 */
-/* 行高由 setFixedHeight(kGenNavRowH / kGenCompactNavRowH) 独占：这里不能再写
+/* 行高由 setFixedHeight(kGenNavRowH) 独占：这里不能再写
    min-height，否则主题重装样式（refreshDialogStyle）时 QSS 的最小高会在
    1px 边框之外再撑 2px，导航行 36→38、整套左栏跟着变高（浅/深色切换可见）。 */
 QPushButton#navItem { background: transparent; border: 1px solid transparent;
@@ -627,7 +623,7 @@ QFrame#appMenuQuickCard { background: @GenCardBg@; border: 1px solid @GenCardLin
 QFrame#appMenuQuickInner { background: transparent; border: 0; }
 QLabel#appMenuQuickTitle { color: @GenText@; font-size: 12px; font-weight: 600; }
 QPushButton#appMenuMainDrop { color: @GenText@; background: @GenCardBg@; border: 1px solid @GenCardLine@;
-    border-radius: 9px; padding: 0 13px; font-size: 12px; font-weight: 600; text-align: left; }
+    border-radius: 9px; padding: 0 13px 0 32px; font-size: 12px; font-weight: 600; text-align: left; }
 QPushButton#appMenuMainDrop:checked { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 QPushButton#appMenuMainDrop:hover { background: @GenHover@; }
 QPushButton#appMenuMainDrop[dropActive="true"] { color: @GenAccent@; border-color: @GenAccent@; background: @GenHover@; }
@@ -1363,6 +1359,7 @@ QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
     btn->setObjectName(QStringLiteral("navItem"));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
+    btn->ensurePolished();
     btn->setFixedHeight(kGenNavRowH);
     connect(btn, &QPushButton::clicked, this, [this, index]() { selectPage(index); });
     m_navLayout->addWidget(btn);
@@ -1560,24 +1557,12 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
     // 空间均分到两侧（align=AlignHCenter 已在外壳上设好）。窗口继续拉宽时
     // 卡片不变宽，只有两侧留白变大；窗口变窄时列跟着收，不再叠第二层内边距。
     const bool outline = m_appMenuPageIndex >= 0 && m_stack->currentIndex() == m_appMenuPageIndex;
-    // 公共外壳按窗口宽度切档，切换页面时保持原位。
-    const int navW = m_compact ? kGenCompactNavW : kNavW;
-    m_navRail->setFixedWidth(navW);
-    m_footer->setFixedHeight(m_compact ? kGenCompactFooterH : kFooterH);
-    // 侧栏行数会随拆页增长（10 → 13）：标准档（行高 32 / 行距 1）放不下时切紧凑档，
-    // 否则导航项溢出或被底部弹簧挤掉。chrome = 底栏 + 侧栏内边距 + 品牌区 + 搜索框。
-    const int navRows = m_tabs.size();
-    constexpr int kNavChromeH = 150;
-    const int stdNeed = navRows * kGenNavRowH + qMax(0, navRows - 1) * kGenNavSpacing
-                        + kNavChromeH;
-    const bool shortNav = m_compact || height() < qMax(720, stdNeed);
-    const int navRowH = shortNav ? kGenCompactNavRowH : kGenNavRowH;
-    m_navLayout->setSpacing(shortNav ? kGenCompactNavSpacing : kGenNavSpacing);
-    for (QAbstractButton *button : m_tabs) {
-        button->setFixedHeight(navRowH);
-    }
-    for (QWidget *gap : m_navGroupGaps) {
-        gap->setFixedHeight(kGenNavGroupGap);
+    // 13 个导航项在最小窗仍能完整显示。换肤可能重设按钮的最小高度，
+    // 仅在约束被样式改写时恢复，不按窗口高度或宽度改变导航尺寸。
+    const int navW = m_navRail->width();
+    for (auto *button : m_tabs) {
+        if (button->minimumHeight() != kGenNavRowH || button->maximumHeight() != kGenNavRowH)
+            button->setFixedHeight(kGenNavRowH);
     }
     const int padX = m_compact ? kGenCompactPadX : kGenColumnPadX;
     int colW = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
