@@ -15,7 +15,7 @@ struct Entry {
 inline constexpr Entry kEntries[] = {
     { "open_image", QT_TRANSLATE_NOOP("MenuHints", "选择要打开的图片或文件夹") },
     { "select_image", QT_TRANSLATE_NOOP("MenuHints", "输入图片序号，跳到当前列表中的那一张") },
-    { "locate_file", QT_TRANSLATE_NOOP("MenuHints", "在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包") },
+    { "locate_file", QT_TRANSLATE_NOOP("MenuHints", "在资源管理器中选中图片或其所在的压缩包") },
     { "image_info", QT_TRANSLATE_NOOP("MenuHints", "显示或隐藏图片信息、拍摄参数和性能数据") },
     { "copy_clipboard", QT_TRANSLATE_NOOP("MenuHints", "复制整张图像，动图复制当前帧") },
     { "copy_exif", QT_TRANSLATE_NOOP("MenuHints", "将图片的拍摄信息复制为文本") },

@@ -5587,8 +5587,8 @@ Restored the original value; nothing was written to the config.</translation>
             <translation>Enter an image number to jump to it in the current list.</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>Show the image in File Explorer. For archived images, show the archive.</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>Select the image or its archive in File Explorer.</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>

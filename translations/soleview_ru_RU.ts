@@ -5587,8 +5587,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>Введите номер изображения, чтобы перейти к нему в текущем списке.</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>Показать изображение в Проводнике. Если оно в архиве, будет показан архив.</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>Выбрать изображение или архив с ним в Проводнике.</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>

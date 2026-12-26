@@ -5587,8 +5587,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>画像番号を入力して、現在の一覧の該当する画像に移動します</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>エクスプローラーで画像の場所を表示します。圧縮ファイル内の画像の場合は、圧縮ファイルの場所を表示します</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>エクスプローラーで画像または画像を含む圧縮ファイルを選択します</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>

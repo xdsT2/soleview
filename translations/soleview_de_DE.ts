@@ -5587,8 +5587,8 @@ Ursprungswert wiederhergestellt; nichts in die Konfiguration geschrieben.</trans
             <translation>Bildnummer eingeben, um zum entsprechenden Bild in der aktuellen Liste zu springen.</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>Bild im Datei-Explorer anzeigen. Bei Bildern in einem Archiv wird das Archiv angezeigt.</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>Bild oder zugehöriges Archiv im Explorer auswählen.</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>

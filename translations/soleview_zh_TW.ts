@@ -5587,8 +5587,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>輸入圖片編號，跳至目前清單中對應的圖片</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>在檔案總管中顯示圖片的位置。如果圖片在壓縮檔中，則顯示壓縮檔的位置</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>在檔案總管中選取圖片或其所在的壓縮檔</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>

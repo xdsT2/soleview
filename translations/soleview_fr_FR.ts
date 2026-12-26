@@ -5587,8 +5587,8 @@ Valeur d'origine restaurée ; rien n'a été écrit dans la configuration.</tran
             <translation>Saisir le numéro d’une image pour y accéder dans la liste actuelle.</translation>
         </message>
         <message>
-            <source>在文件资源管理器中定位图片，压缩包内的图片会定位到压缩包</source>
-            <translation>Afficher l’image dans l’Explorateur de fichiers. Si elle se trouve dans une archive, afficher cette archive.</translation>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>Sélectionner l’image ou son archive dans l’Explorateur.</translation>
         </message>
         <message>
             <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
