@@ -1,99 +1,66 @@
-#include "PopupComboBox.h"
 #include "SettingsDialog.h"
+#include "AppIcon.h"
+#include "Chrome.h"
+#include "Config.h"
+#include "DecodeService.h"
+#include "LanguageRuntime.h"
+#include "MainWindow.h"
+#include "MenuIcons.h"
+#include "PerfBudget.h"
+#include "PillToggle.h"
+#include "PopupComboBox.h"
 #include "SettingsDialogWidgets.h"
+#include "SettingsMetrics.h"
 #include "SettingsNavigation.h"
 #include "SettingsStyle.h"
 #include "SettingsTiming.h"
 #include "SettingsWindowGeometry.h"
-
-#include "AppMenuPreview.h"
-#include "Chrome.h"
-#include "CommandCatalog.h"
-#include "DecodeService.h"
-#include "DirectoryLoader.h"
-#include "LanguageRuntime.h"
-#include "PanoExtension.h"
-#include "LivePhotoExtension.h"
-#include "PerfBudget.h"
-#include "TileStore.h"
-
-#include "sole_config_keys.h"
+#include "Theme.h"
+#include "UiStyle.h"
 
 #include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QCheckBox>
-#include <QClipboard>
 #include <QColorDialog>
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFile>
-#include <QFileDialog>
-#include <QFutureWatcher>
+#include <QElapsedTimer>
 #include <QFileInfo>
-#include <QTextStream>
-#include <QToolTip>
-#include <QCursor>
-#include <QDateTime>
-#include <QTime>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
 #include <QFontMetrics>
 #include <QFrame>
-#include <QGridLayout>
-#include <QElapsedTimer>
-
-#include <cstdio>
-#include <functional>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPointer>
 #include <QMessageBox>
 #include <QMouseEvent>
-#include <QDrag>
-#include <QDragEnterEvent>
-#include <QDragLeaveEvent>
-#include <QDropEvent>
-#include <QMimeData>
-#include <QToolButton>
-#include <QPalette>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPaintEvent>
-#include <QProgressBar>
+#include <QPointer>
 #include <QPushButton>
+#include <QResizeEvent>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QScreen>
 #include <QSet>
-#include <QSizePolicy>
+#include <QSettings>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStandardItemModel>
-#include <QStyledItemDelegate>
-#include <QAbstractItemView>
-#include <QFont>
 #include <QStyle>
-#include <QStyleHints>
-#include <QStyleOptionButton>
-#include <QStylePainter>
 #include <QTimer>
 #include <QUrl>
-#include <QVersionNumber>
 #include <QVBoxLayout>
-#include <QWidget>
 #include <QWheelEvent>
+
 #include <functional>
-#include <algorithm>
-#include <memory>
-#include <cmath>
-#include <shobjidl.h>
+#include <utility>
+
 #ifdef Q_OS_WIN
 #  ifndef NOMINMAX
 #    define NOMINMAX
@@ -101,24 +68,9 @@
 #  include <windows.h>
 #endif
 
-#include "Config.h"
-#include "MainWindow.h"
-#include "MenuCatalog.h"
-#include "MenuIcons.h"
-#include "PillToggle.h"
-#include "Theme.h"
-#include "UpdateChecker.h"
-#include "UiStyle.h"
-#include "AppIcon.h"
+using namespace SettingsMetrics;
 
-#include <QOperatingSystemVersion>
-
-namespace {
-
-// 2026-11-17 注释精简：把原本占第二行的说明搬到整行 tooltip。
-// 传开关 / 下拉 / 行控件都可以：传行控件时 tooltip 就落在行上，传控件时落在它所在的行上。
-// 行高仍由「有没有第二行」决定（applyPageRhythm 的 38 / 44），不改版式。
-void descToRowTip(QWidget *control, const QString &text)
+void SettingsDialog::pageDescToRowTip(QWidget *control, const QString &text)
 {
     if (!control)
         return;
@@ -126,8 +78,6 @@ void descToRowTip(QWidget *control, const QString &text)
     QWidget *target = isRow ? control : control->parentWidget();
     (target ? target : control)->setToolTip(text);
 }
-
-} // namespace
 
 // ---------------------------------------------------------------------------
 // 输入来源追踪（v2 焦点可见性，2026-11-11 修订规格）
@@ -221,59 +171,6 @@ private:
 namespace {
 
 // ---------------------------------------------------------------------------
-// 设置窗口标准尺寸 1068 × 784，最小 900 × 660。
-// 其余十页沿用 2026-11-11 的 kPage* 节奏，取值不变。
-// ---------------------------------------------------------------------------
-// 2026-11-12 用户纠偏：窗口随内容收紧（参考 macOS 设置窗口），默认逻辑宽
-// 920（原 1068 让卡片两侧留出大片无用空白），侧栏 208，卡片最大 640，
-// 超出继续拉宽时额外空间均分两侧、卡片不再变宽。实测：卡片 638、左右留白
-// 36/37；125% 下物理 1150 × 980。
-constexpr int kDlgW = 1068;   // 2026-11-16 开关层级修订：按设计稿恢复到 1068（覆盖 11-12 的 920 定档）
-constexpr int kDlgH = 784;
-constexpr int kDlgMinW = 900;
-constexpr int kDlgMinH = 660;
-// #110 定稿原型没有独立标题栏：窗口顶部 50px 是正文页头（.ap-topbar），侧栏顶部
-// 46px 是品牌区（.ap-win-chrome）。无边框窗的拖动 / 双击区域就是这两条。
-constexpr int kTopBarH = 50;       // 原型 .ap-topbar height 50
-constexpr int kBrandH = 46;        // 原型 .ap-win-chrome height 46
-constexpr int kFooterH = 46;       // 原型 .ap-footer height 46
-// #110：页内控件高统一 28（原型 .ap-btn / .ap-pop-btn / .ap-input 都是 28）。
-// QSS 里按内容盒写 26（+1px 上下边框 = 28 总高）。
-constexpr int kComboH = 28;
-// 其余十页的设置行节奏（既有实现，不变）
-constexpr int kRowMinH = 44;
-constexpr int kRowPadX = 11;
-constexpr int kRowPadY = 9;   // #110 原型 .ap-row padding 9px 14px
-constexpr int kGroupTop = 16;
-// #110 原型：首组上距 = .ap-scroll padding-top 18，组间 = .ap-col gap 18；
-// 行高不分单行 / 双行，.ap-row 一律 min-height 44。
-constexpr int kPageFirstGap = 18;
-constexpr int kPageGroupGap = 18;
-constexpr int kPageRowH = 44;        // 标题+说明
-constexpr int kPageCtlW = 190;
-
-// —— 「设置 › 一般」v2 母版专用尺寸 ——
-// 标准 1068×784：卡片列居中最大 660（原型 .ap-col max-width 660）、组间距 18、
-// 行高按内容撑开、导航行 32 / 行距 1、控件高 28。
-// 窄窗 900×660 仅压缩正文的组间距和行高，左栏沿用标准尺寸。
-constexpr int kGenContentMaxW = 660;   // 原型 .ap-col max-width 660
-constexpr int kGenColumnPadX = 26;     // 原型 .ap-scroll padding 18px 26px 28px
-constexpr int kGenCompactPadX = 24;
-constexpr int kGenPaneTop = 0;         // 页头已独立成 50px 顶栏，正文不再留上距
-constexpr int kGenFirstGap = 18;       // 原型 .ap-scroll padding-top 18
-constexpr int kGenGroupGap = 18;       // 原型 .ap-col gap 18
-constexpr int kGenRowH = 44;   // #110 原型 .ap-row min-height 44（说明行由内容撑高）
-constexpr int kGenRowPadX = 14;
-constexpr int kGenTextGap = 16;
-constexpr int kGenCtrlH = 28;  // #110 原型按钮 / 输入框 / 下拉统一 28 高
-// 紧凑档（窗口宽 < 920 时启用）
-constexpr int kGenCompactGroupGap = 12;
-constexpr int kGenCompactRowH = 38;
-constexpr int kGenCompactFirstGap = 12;
-constexpr int kGenCompactPaneTop = 0;
-constexpr int kGenCompactThreshold = 920;   // 小于默认宽度才进紧凑档
-
-// ---------------------------------------------------------------------------
 // QSettings 便捷读写（统一 config/ 前缀）
 // ---------------------------------------------------------------------------
 QString sGet(const char *key, const QString &def = QString())
@@ -287,26 +184,6 @@ bool bGet(const char *key, bool def)
 int iGet(const char *key, int def)
 {
     return Config::instance().settings().value(QStringLiteral("config/") + key, def).toInt();
-}
-
-// ---------------------------------------------------------------------------
-// 语言下拉按已安装的界面语言填充。
-void populateLanguageCombo(QComboBox *combo)
-{
-    combo->addItem(QObject::tr("跟随系统"), QStringLiteral("system"));
-    combo->addItem(QStringLiteral("中文(简体)"), QStringLiteral("zh_CN"));
-    combo->addItem(QStringLiteral("中文(繁體)"), QStringLiteral("zh_TW"));
-    combo->addItem(QStringLiteral("English"), QStringLiteral("en_US"));
-    combo->addItem(QStringLiteral("日本語"), QStringLiteral("ja_JP"));
-    combo->addItem(QStringLiteral("한국어"), QStringLiteral("ko_KR"));
-    combo->addItem(QStringLiteral("Français"), QStringLiteral("fr_FR"));
-    combo->addItem(QStringLiteral("Deutsch"), QStringLiteral("de_DE"));
-    combo->addItem(QStringLiteral("Español"), QStringLiteral("es_ES"));
-    combo->addItem(QStringLiteral("Русский"), QStringLiteral("ru_RU"));
-    // 批次23 验收钩子：SOLEVIEW_TEST_LANG_EXTRA=1（兼容 QUIKVIEW_TEST_LANG_EXTRA=1）
-    if (!qEnvironmentVariableIsEmpty("SOLEVIEW_TEST_LANG_EXTRA")
-        || !qEnvironmentVariableIsEmpty("QUIKVIEW_TEST_LANG_EXTRA"))
-        combo->addItem(QStringLiteral("Italiano"), QStringLiteral("it_IT"));
 }
 
 } // namespace
@@ -1485,21 +1362,6 @@ QCheckBox *SettingsDialog::addCheck(QWidget *section, const QString &text, const
     return addSwitchRow(section, text, QString(), key, inverted, def);
 }
 
-// 页面拆分用包装：一行转发到匿名空间助手，供 SettingsDialog.Pages.cpp 调用。
-namespace {
-QString themeMode(const QString &setting);
-} // namespace
-
-void SettingsDialog::pageDescToRowTip(QWidget *control, const QString &text)
-{
-    descToRowTip(control, text);
-}
-
-void SettingsDialog::pagePopulateLanguageCombo(QComboBox *combo)
-{
-    populateLanguageCombo(combo);
-}
-
 QString SettingsDialog::pageSetioTr(const char *text)
 {
     return QCoreApplication::translate("SettingsDialog", text);
@@ -1514,19 +1376,6 @@ bool SettingsDialog::pageBGet(const char *key, bool def)
 {
     return bGet(key, def);
 }
-
-QString SettingsDialog::pageThemeMode(const QString &setting)
-{
-    return themeMode(setting);
-}
-
-int SettingsDialog::pageComboH() const { return kComboH; }
-int SettingsDialog::pageGenCtrlH() const { return kGenCtrlH; }
-int SettingsDialog::pageGenFirstGap() const { return kGenFirstGap; }
-int SettingsDialog::pageGenGroupGap() const { return kGenGroupGap; }
-int SettingsDialog::pageGenRowH() const { return kGenRowH; }
-int SettingsDialog::pageGenRowPadX() const { return kGenRowPadX; }
-int SettingsDialog::pageRowPadY() const { return kRowPadY; }
 
 PillToggle *SettingsDialog::addSwitchRow(QWidget *section, const QString &label,
                                          const QString &desc, const char *key,
@@ -1557,13 +1406,6 @@ QLabel *SettingsDialog::makeToggleLabel(const QString &text, const QString &obje
 }
 
 namespace {
-
-// 主题来源值 → 运行态实际配色（"system" 按 Windows 当前深浅解析）。
-QString themeMode(const QString &setting)
-{
-    return Theme::resolveMode(setting) == Theme::Mode::Light ? QStringLiteral("light")
-                                                            : QStringLiteral("dark");
-}
 
 // 整行命中：标题 / 说明 / 行内空白都走同一次开关激活。轨道本身由 PillToggle
 // 自己处理，不装过滤器，避免一次点击激活两次。按下后移出再松开按取消处理；
@@ -1876,425 +1718,6 @@ QComboBox *SettingsDialog::addComboRowUnavailable(QWidget *section, const QStrin
     QComboBox *combo = addComboRow(section, label, desc, key, def, options, minWidth);
     markUnavailable(combo->parentWidget()->parentWidget());   // 整行（行标签 + 下拉）一起灰
     return combo;
-}
-
-QString SettingsDialog::themeFromControls() const
-{
-    if (m_themeCombo) {
-        const QString v = m_themeCombo->currentData().toString();
-        if (v == QLatin1String("system") || v == QLatin1String("light")
-            || v == QLatin1String("dark"))
-            return v;
-    }
-    return QStringLiteral("dark");
-}
-
-void SettingsDialog::syncThemeControls(const QString &theme)
-{
-    if (!m_themeCombo)
-        return;
-    const QString v = (theme == QLatin1String("system") || theme == QLatin1String("light"))
-        ? theme : QStringLiteral("dark");
-    const int idx = m_themeCombo->findData(v);
-    const QSignalBlocker blocker(m_themeCombo);
-    m_themeCombo->setCurrentIndex(idx >= 0 ? idx : 2);
-    m_themeLast = theme;
-    // #110 主题预览卡跟着当前来源走（回填 / 回滚 / 跟随系统都走这一处）。
-    // 卡片类在每个 TU 里各有一份定义，这里只按动态属性驱动，不做跨 TU 转换。
-    for (QWidget *card : findChildren<QWidget *>(QStringLiteral("themeCard"))) {
-        const bool on = card->property("themeKey").toString() == v;
-        if (card->property("appleSelected").toBool() != on) {
-            card->setProperty("appleSelected", on);
-            card->update();
-        }
-    }
-}
-
-void SettingsDialog::updateThemeControlStates()
-{
-    // 单一 pop-up 字段没有互斥禁用项；三个值始终都可选。
-    // 保留该入口供既有调用点（加载配置 / 失败回退）复用。
-}
-
-void SettingsDialog::syncAppliedTheme(const QString &theme)
-{
-    if (m_themeApplying)
-        return;
-    if (m_themeDefer)
-        m_themeDefer->stop();
-    ++m_themeSerial;
-    m_themePendingActive = false;
-    m_themePending.clear();
-    syncThemeControls(theme);
-    m_themeAppliedSetting = theme;
-    m_themeAppliedMode = themeMode(theme);
-    refreshDialogStyle();
-}
-
-void SettingsDialog::refreshDialogStyle()
-{
-    // 设置页构造时把 dialogQss() 编译进了局部表；主题切换后必须按新令牌重装，
-    // 否则设置页（用户正在看的这一面）会停在旧主题。
-    setStyleSheet(SettingsStyle::sheet());
-    // 重装样式会把子控件重新抛光一遍，控件的最小尺寸回到 QSS 口径；这里立刻按
-    // 当前档位再压一次固定尺寸，避免左栏导航行高在换肤后多出 2px。
-    updateContentColumnWidth();
-    if (m_refreshAppMenuStyle) {
-        m_refreshAppMenuStyle();
-    }
-    refreshDockIcons();
-    update();
-}
-
-void SettingsDialog::applyThemePreview()
-{
-    if (!m_themeCombo)
-        return;
-
-    const QString want = themeFromControls();
-    // #110：预览卡选中态立刻跟上（等色分支也要切，否则「深色 ↔ 跟随系统」不换色
-    // 时卡片会停在旧选中项）。
-    for (QWidget *card : findChildren<QWidget *>(QStringLiteral("themeCard"))) {
-        const bool on = card->property("themeKey").toString() == want;
-        if (card->property("appleSelected").toBool() != on) {
-            card->setProperty("appleSelected", on);
-            card->update();
-        }
-    }
-    ThemeProbe::begin("settings-select", want.toUtf8().constData());
-    // 来源状态立即生效：跟随系统的监听条件与禁用态不依赖是否换肤。
-    Theme::currentSetting() = want;
-    updateThemeControlStates();
-
-    if (themeMode(want) == m_themeAppliedMode) {
-        // 等色：手选深色 ↔ 跟随系统(系统当前为深色) 等场景，运行态配色没变。
-        // 只同步来源状态并作废在途请求，不重装全局调色板 / 全局样式。
-        ++m_themeSerial;
-        m_themePendingActive = false;
-        m_themePending.clear();
-        m_themeLast = want;
-        m_themeAppliedSetting = want;
-        // 等色也写盘：来源从「手选深色」变成「跟随系统」，配色虽未变，
-        // 但配置必须保存，否则关窗后来源又跳回去。
-        applyInstantValue(QStringLiteral("theme"), want);
-        ThemeProbe::mark(ThemeProbe::currentSeq(), "settings-same-mode-done",
-                         want.toUtf8().constData());
-        return;
-    }
-
-    // 真正变色：点击回调只排队，重任务压到下一次事件循环执行（不在信号栈内
-    // 同步重抛光）。2026-11-16：原来是等 PillToggle 旧胶囊动画 120ms+30ms，
-    // 但主题字段早已改成下拉框、没有圆点动画，这段固定等待是纯延迟；
-    // 快速连续选择仍由 m_themeSerial 保证只落最后一次。
-    m_themePending = want;
-    m_themePendingActive = true;
-    ++m_themeSerial;
-    ThemeProbe::mark(ThemeProbe::currentSeq(), "settings-defer-start",
-                     want.toUtf8().constData());
-    if (!m_themeDefer) {
-        m_themeDefer = new QTimer(this);
-        m_themeDefer->setSingleShot(true);
-        connect(m_themeDefer, &QTimer::timeout, this, [this]() {
-            ThemeProbe::mark(ThemeProbe::currentSeq(), "settings-defer-fire", "");
-            applyPendingTheme(m_themeSerial);
-        });
-    }
-    m_themeDefer->start(0);   // 仅排到下一事件循环，不再等旧开关动画 150ms
-}
-
-void SettingsDialog::applyPendingTheme(int serial)
-{
-    if (!m_themePendingActive || serial != m_themeSerial)
-        return;   // 已被更新的点击或回滚取代，不能覆盖最终选择
-    const QString want = m_themePending;
-    m_themePendingActive = false;
-    m_themePending.clear();
-    if (!m_themeCombo)
-        return;
-    auto *host = qobject_cast<MainWindow *>(parentWidget());
-    if (!host)
-        return;
-
-    m_themeApplying = true;
-    QString error;
-    const bool ok = host->applyLiveSetting(QStringLiteral("theme"), want, &error);
-    if (ok) {
-        m_themeAppliedSetting = want;
-        m_themeAppliedMode = themeMode(want);
-        m_themeLast = want;
-        ThemeProbe::mark(ThemeProbe::currentSeq(), "dlg-style-start", "");
-        refreshDialogStyle();
-        ThemeProbe::mark(ThemeProbe::currentSeq(), "dlg-style-done", "");
-        // 主题是即时项：切换成功即写盘，关闭窗口（含「不保存」）也保留。
-        applyInstantValue(QStringLiteral("theme"), want);
-        ThemeProbe::mark(ThemeProbe::currentSeq(), "settings-done",
-                         want.toUtf8().constData());
-    } else {
-        // 运行态没变（失败发生在下发入口）；回退到运行态实际值，而不是
-        // 用户最后一次点选值，避免「控件显示浅色、界面还是深色」。
-        Theme::currentSetting() = m_themeAppliedSetting;
-        syncThemeControls(m_themeAppliedSetting);
-        updateThemeControlStates();
-        QMessageBox::warning(this, tr("主题未应用"),
-                             error.isEmpty() ? tr("本次主题切换失败，已恢复原设置。")
-                                             : error);
-    }
-    m_themeApplying = false;
-}
-
-void SettingsDialog::flushPendingTheme()
-{
-    // 保存前把排队中的真实变色同步做完，避免「配置写浅色、运行态还没换」。
-    if (m_themeDefer)
-        m_themeDefer->stop();
-    if (m_themePendingActive)
-        applyPendingTheme(m_themeSerial);
-}
-
-void SettingsDialog::refreshTileUsage(bool clearFailed)
-{
-    if (!m_tileUsageLabel) {
-        return;
-    }
-    const quint64 gen = ++m_tileStatsGeneration;   // 每次请求作废上一次迟到回投
-    m_tileUsageLabel->setText(tr("统计中…"));
-    m_tileUsageLabel->setToolTip(QString());
-    // QFutureWatcher 的 finished 在 GUI 线程发出；窗口析构时 watcher 随 parent 销毁，
-    // 后台任务继续跑完也不会回调已销毁的控件（避免 shutdown 期跨线程 invokeMethod 竞态）。
-    auto *watcher = new QFutureWatcher<qint64>(this);
-    connect(watcher, &QFutureWatcher<qint64>::finished, this,
-            [this, watcher, gen, clearFailed]() {
-        watcher->deleteLater();
-        if (gen != m_tileStatsGeneration || !m_tileUsageLabel) {
-            return;
-        }
-        const qint64 bytes = watcher->result();
-        QString text;
-        if (bytes >= (qint64(1) << 30)) {
-            text = tr("%1 GiB").arg(double(bytes) / double(qint64(1) << 30), 0, 'f', 2);
-        } else if (bytes >= (qint64(1) << 20)) {
-            text = tr("%1 MB").arg(double(bytes) / double(qint64(1) << 20), 0, 'f', 1);
-        } else if (bytes >= 1024) {
-            text = tr("%1 KB").arg(double(bytes) / 1024.0, 0, 'f', 0);
-        } else {
-            text = tr("%1 B").arg(bytes);
-        }
-        if (clearFailed && bytes > 0) {
-            text = tr("%1 · 部分文件未能清除").arg(text);
-        }
-        m_tileUsageLabel->setText(text);
-        m_tileUsageLabel->setToolTip(tr("实际占用 %1 字节").arg(bytes));
-    });
-    watcher->setFuture(DecodeService::instance().submit(
-        DecodeService::Lane::Background, []() { return TileStore::totalBytes(); }));
-}
-
-void SettingsDialog::refreshExtensionsPage()
-{
-    if (!m_extStatus || !m_extAction || !m_extProgress) {
-        return;   // 页面还没建（懒构建）
-    }
-    const PanoExt::Status st = PanoExt::Manager::instance().status();
-    QString stateText;
-    const char *color = UiStyle::fluent::desc();
-    QString actionText = tr("安装");
-    bool actionEnabled = true;
-
-    switch (st.state) {
-    case PanoExt::State::Installing:
-        // 还没收到第一段数据（percent=0）时说的是「连接中」，不是「安装中 0%」——
-        // 后者看着像卡住了。
-        stateText = st.percent > 0 ? tr("安装中 %1%").arg(st.percent)
-                                   : tr("正在连接下载源");
-        actionText = tr("取消");
-        color = UiStyle::fluent::statusWarn();
-        m_extProgress->setVisible(true);
-        m_extProgress->setValue(st.percent);
-        break;
-    case PanoExt::State::Installed:
-        stateText = st.compatible ? tr("已安装 %1").arg(st.version)
-                                  : tr("已安装 %1（版本不兼容）").arg(st.version);
-        actionText = tr("卸载");
-        color = st.compatible ? UiStyle::fluent::statusOk() : UiStyle::fluent::statusWarn();
-        m_extProgress->setVisible(false);
-        break;
-    case PanoExt::State::Failed:
-        stateText = tr("安装失败");
-        actionText = tr("重试");
-        color = UiStyle::Danger;
-        actionEnabled = true;
-        m_extProgress->setVisible(false);
-        break;
-    case PanoExt::State::NotInstalled:
-    default:
-        stateText = tr("未安装");
-        actionText = tr("安装");
-        color = UiStyle::fluent::desc();
-        m_extProgress->setVisible(false);
-        break;
-    }
-
-    if (!m_extProgress->isVisible() && st.state == PanoExt::State::Installing)
-        m_extProgress->setVisible(true);   // 兜底：安装中必须看得到进度
-
-    m_extStatus->setText(QStringLiteral("\u25CF  ") + stateText);
-    m_extStatus->setStyleSheet(
-        QStringLiteral("color:%1;font-size:12px;font-weight:500;")
-            .arg(QLatin1String(color)));
-    m_extStatus->setToolTip(st.state == PanoExt::State::Failed ? st.error : stateText);
-    m_extAction->setText(actionText);
-    m_extAction->setEnabled(actionEnabled);
-    m_extLastStatusText = stateText;
-
-    m_extAction->setProperty("extensionUninstall", st.state == PanoExt::State::Installed);
-    m_extAction->setProperty("extensionInstall", st.state == PanoExt::State::NotInstalled);
-    m_extAction->style()->unpolish(m_extAction);
-    m_extAction->style()->polish(m_extAction);
-    if (st.state == PanoExt::State::Failed)
-        m_extRow->setToolTip(st.error);
-}
-
-// 实况卡片刷新：与全景卡片同一套状态语义（只认文件事实），但文案与操作各自独立。
-void SettingsDialog::refreshLiveExtensionRow()
-{
-    if (!m_liveExtStatus || !m_liveExtAction || !m_liveExtProgress) {
-        return;   // 页面还没建（懒构建）
-    }
-    const LivePhotoExt::Status st = LivePhotoExt::Manager::instance().status();
-    QString stateText;
-    const char *color = UiStyle::fluent::desc();
-    QString actionText = tr("安装");
-
-    switch (st.state) {
-    case LivePhotoExt::State::Installing:
-        stateText = st.percent > 0 ? tr("安装中 %1%").arg(st.percent)
-                                   : tr("正在连接下载源");
-        actionText = tr("取消");
-        color = UiStyle::fluent::statusWarn();
-        m_liveExtProgress->setVisible(true);
-        m_liveExtProgress->setValue(st.percent);
-        break;
-    case LivePhotoExt::State::Installed:
-        stateText = st.compatible ? tr("已安装 %1").arg(st.version)
-                                  : tr("已安装 %1（版本不兼容）").arg(st.version);
-        actionText = tr("卸载");
-        color = st.compatible ? UiStyle::fluent::statusOk() : UiStyle::fluent::statusWarn();
-        m_liveExtProgress->setVisible(false);
-        break;
-    case LivePhotoExt::State::Failed:
-        stateText = tr("安装失败");
-        actionText = tr("重试");
-        color = UiStyle::Danger;
-        m_liveExtProgress->setVisible(false);
-        break;
-    case LivePhotoExt::State::NotInstalled:
-    default:
-        stateText = tr("未安装");
-        actionText = tr("安装");
-        color = UiStyle::fluent::desc();
-        m_liveExtProgress->setVisible(false);
-        break;
-    }
-    if (!m_liveExtProgress->isVisible() && st.state == LivePhotoExt::State::Installing)
-        m_liveExtProgress->setVisible(true);
-
-    m_liveExtStatus->setText(QStringLiteral("\u25CF  ") + stateText);
-    m_liveExtStatus->setStyleSheet(
-        QStringLiteral("color:%1;font-size:12px;font-weight:500;")
-            .arg(QLatin1String(color)));
-    m_liveExtStatus->setToolTip(st.state == LivePhotoExt::State::Failed ? st.error : stateText);
-    m_liveExtAction->setText(actionText);
-    m_liveExtAction->setEnabled(true);
-    m_liveExtLastStatusText = stateText;
-
-    m_liveExtAction->setProperty("extensionUninstall", st.state == LivePhotoExt::State::Installed);
-    m_liveExtAction->setProperty("extensionInstall", st.state == LivePhotoExt::State::NotInstalled);
-    m_liveExtAction->style()->unpolish(m_liveExtAction);
-    m_liveExtAction->style()->polish(m_liveExtAction);
-    if (st.state == LivePhotoExt::State::Failed)
-        m_liveExtRow->setToolTip(st.error);
-}
-
-void SettingsDialog::onLiveExtensionsAction()
-{
-    auto &mgr = LivePhotoExt::Manager::instance();
-    const LivePhotoExt::Status st = mgr.status();
-    switch (st.state) {
-    case LivePhotoExt::State::Installing:
-        mgr.cancelInstall();
-        return;
-    case LivePhotoExt::State::Installed: {
-        QString error;
-        if (!mgr.uninstall(&error))
-            showSettingsToast(error, false);
-        else
-            showSettingsToast(tr("已卸载实况照片扩展"), true);
-        return;
-    }
-    case LivePhotoExt::State::Failed:
-    case LivePhotoExt::State::NotInstalled:
-    default:
-        mgr.startInstall();
-        refreshLiveExtensionRow();
-        return;
-    }
-}
-
-void SettingsDialog::onExtensionsAction()
-{    auto &mgr = PanoExt::Manager::instance();
-    const PanoExt::Status st = mgr.status();
-    switch (st.state) {
-    case PanoExt::State::Installing:
-        mgr.cancelInstall();
-        return;
-    case PanoExt::State::Installed: {
-        QString error;
-        if (!mgr.uninstall(&error))
-            showSettingsToast(error, false);
-        else
-            showSettingsToast(tr("已卸载 360° 全景查看器"), true);
-        return;
-    }
-    case PanoExt::State::Failed:
-    case PanoExt::State::NotInstalled:
-    default:
-        mgr.startInstall();
-        refreshExtensionsPage();
-        return;
-    }
-}
-
-void SettingsDialog::focusExtensionsPage()
-{
-    // 扩展页下标在构造期登记：2026-11-22 起「关于」排在它后面，不能再用末页。
-    const int idx = m_extPageIndex;
-    if (idx < 0 || idx >= m_pages.size())
-        return;
-    selectPage(idx);
-    // 两张卡片：全景在上、实况在下。谁没装就把视口与焦点落在谁那一行，
-    // 否则用户从实况入口跳过来会停在不相干的全景卡片上。
-    const bool panoMissing =
-        PanoExt::Manager::instance().status().state == PanoExt::State::NotInstalled;
-    const bool liveMissing =
-        LivePhotoExt::Manager::instance().status().state == LivePhotoExt::State::NotInstalled;
-    QWidget *focusRow = (panoMissing || !liveMissing) ? m_extRow : m_liveExtRow;
-    QPushButton *focusAction = (panoMissing || !liveMissing) ? m_extAction : m_liveExtAction;
-    if (!focusRow) {
-        focusRow = m_extRow;
-        focusAction = m_extAction;
-    }
-    if (focusRow) {
-        focusRow->setFocusPolicy(Qt::StrongFocus);
-        if (auto *scroll = qobject_cast<QScrollArea *>(m_pages.at(idx)->parentWidget()))
-            scroll->ensureWidgetVisible(focusRow, 0, 24);
-        focusRow->setFocus(Qt::OtherFocusReason);
-    }
-    if (focusAction)
-        focusAction->setFocus(Qt::OtherFocusReason);
-    if (panoMissing)
-        showSettingsToast(tr("360° 全景查看器尚未安装：点右侧「安装」后即可用原图打开"), false);
-    else if (liveMissing)
-        showSettingsToast(tr("实况照片扩展尚未安装：点右侧「安装」后即可播放与逐帧选存"), false);
 }
 
 void SettingsDialog::showSettingsToast(const QString &text, bool ok)

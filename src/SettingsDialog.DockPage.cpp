@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "SettingsMetrics.h"
 
 #include "Config.h"
 #include "DockEditor.h"
@@ -19,7 +20,7 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
     auto *dockCardRows = qobject_cast<QVBoxLayout *>(dockCardHost->layout());
     auto *cardsRow = new QWidget(dockCardHost);
     auto *dockCardLay = new QHBoxLayout(cardsRow);
-    dockCardLay->setContentsMargins(pageGenRowPadX(), pageRowPadY(), pageGenRowPadX(), pageRowPadY());
+    dockCardLay->setContentsMargins(SettingsMetrics::kGenRowPadX, SettingsMetrics::kRowPadY, SettingsMetrics::kGenRowPadX, SettingsMetrics::kRowPadY);
     dockCardLay->setSpacing(10);
     if (dockCardRows)
         dockCardRows->addWidget(cardsRow);

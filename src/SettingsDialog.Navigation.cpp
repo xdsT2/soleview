@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "SettingsMetrics.h"
 #include "Config.h"
 #include "SettingsNavigation.h"
 
@@ -88,7 +89,7 @@ QWidget *SettingsDialog::addPage(const char *id, const QString &title, NavGlyph 
     // 所有页面共用 v2 外壳：卡片 / 行 / 字号 / 控件列都由这枚标记命中。
     page->setProperty("fluent", QStringLiteral("v2"));
     auto *v = new QVBoxLayout(page);
-    v->setContentsMargins(0, 0, 0, 28);
+    v->setContentsMargins(0, 0, 0, SettingsMetrics::kGenPaneBottom);
     v->setSpacing(0);
     // 宽度由 updateContentColumnWidth() 按窗口逐页固定到 colW（标准 660），
     // 多出来的空间均分到两侧；窗口继续拉宽时卡片不变宽，只有两侧留白变大。

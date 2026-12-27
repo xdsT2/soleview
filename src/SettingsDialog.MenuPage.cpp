@@ -1,5 +1,6 @@
 // 查看器右键菜单编辑页。仅在此组装控件并提交配置，排序与拖动规则见 MenuOutlineDrop.h。
 #include "SettingsDialog.h"
+#include "SettingsMetrics.h"
 #include "AppMenuPreview.h"
 #include "Config.h"
 #include "MenuCatalog.h"
@@ -343,7 +344,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
 
     auto *reset = new QPushButton(tr("恢复默认菜单"), m_pageActionHost);
     reset->setObjectName(QStringLiteral("btnResetAppMenu"));
-    reset->setFixedHeight(pageGenCtrlH());
+    reset->setFixedHeight(SettingsMetrics::kGenCtrlH);
     reset->setCursor(Qt::PointingHandCursor);
     // 只在右键菜单页出现（selectPage 按页切换），不跟着动作位漏到其它页。
     reset->setVisible(m_appMenuPageIndex >= 0

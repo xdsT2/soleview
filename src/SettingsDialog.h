@@ -385,20 +385,11 @@ private:
                         const QString &desc = QString());
     QCheckBox *addCheck(QWidget *section, const QString &text, const char *key,
                         bool inverted, bool def);
-    // 页面拆分用：匿名空间助手的一行转发（仅 build*Page 使用）。
+    // 设置页共享文案与配置读取。
     void pageDescToRowTip(QWidget *control, const QString &text);
-    void pagePopulateLanguageCombo(QComboBox *combo);
     QString pageSetioTr(const char *text);
     QString pageSGet(const char *key, const QString &def = QString());
     bool pageBGet(const char *key, bool def);
-    QString pageThemeMode(const QString &setting);
-    int pageComboH() const;
-    int pageGenCtrlH() const;
-    int pageGenFirstGap() const;
-    int pageGenGroupGap() const;
-    int pageGenRowH() const;
-    int pageGenRowPadX() const;
-    int pageRowPadY() const;
     const char *pageLanguagePageUrl() const;
     // v2 pop-up：互斥值字段（当前值 + 下箭头 + 勾选 + 禁用原因）。
     QComboBox *makePopupCombo(QWidget *parent);

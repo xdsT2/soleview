@@ -339,7 +339,15 @@ add_executable(soleview WIN32
     src/SettingsTiming.h
     src/SettingsStyle.h
     src/SettingsStyle.cpp
-    src/SettingsDialog.Pages.cpp
+    src/SettingsMetrics.h
+    src/SettingsDialog.GeneralPage.cpp
+    src/SettingsDialog.ViewPage.cpp
+    src/SettingsDialog.ThemePage.cpp
+    src/SettingsDialog.PicturePage.cpp
+    src/SettingsDialog.ImagePages.cpp
+    src/SettingsDialog.MousePage.cpp
+    src/SettingsDialog.ExtensionsPage.cpp
+    src/SettingsDialog.AboutPage.cpp
     src/SettingsDialog.Navigation.cpp
     src/SettingsDialog.MenuPage.cpp
     src/SettingsDialog.MenuPreview.cpp
