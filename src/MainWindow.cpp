@@ -105,6 +105,7 @@
 #include "HudShell.h"
 #include "CtxMenu.h"
 #include "StyledMenu.h"
+#include "ViewerMenuActions.h"
 #include "MenuIcons.h"
 #include "AppIcon.h"
 
@@ -276,52 +277,6 @@ QIcon menuActionIcon(const char *id, bool active = false)
     // 按图标办结单「可切换/选中态保持 Filled」用实心图标表达状态。
     return AppIcon::icon(QString::fromLatin1(id), ink, 16,
                          active ? AppIcon::Style::Filled : AppIcon::Style::Regular);
-}
-
-StyledMenu *makeHamburgerMenu(QWidget *parent, int minWidth, bool nested = false){
-    auto *menu = new StyledMenu(parent, StyledMenu::Presentation::OriginalActions);
-    menu->setMinWidth(minWidth);
-    // 嵌套子菜单（父 popup 显示中弹出）的圆角处理（2026-11-21 子菜单四角单）：
-    // 走 polishSubmenu 的 rounded 分支——保留 per-pixel alpha、四角真透明。
-    // 旧做法是「不透明 + autoFillBackground 补面板色」，深色下看不出来，
-    // 但浅色主题下补出的方角是纯白（#ffffff）、页面是 #f3f4f6，
-    // 二级菜单四角会露出可见的白色方角（用户反馈图 3）。
-    // 该路径与查看器右键二级菜单同一套（2026-11-17 起已在 Win11 实测无黑块）；
-    // 若某版本 Windows 上嵌套 popup 再丢 per-pixel alpha、出现整窗黑块，
-    // 把这里的 true 改回 false 即回到不透明回退（四角会重新补成方角）。
-    if (nested) {
-        UiStyle::polishSubmenu(menu, /*rounded=*/true);
-    } else {
-        UiStyle::polishMenu(menu);
-    }
-    return menu;
-}
-
-StyledMenu *addHamburgerSubmenu(StyledMenu *parent, const QString &title, const char *icon,
-                                const char *hintId = nullptr)
-{
-    auto *menu = makeHamburgerMenu(parent, 220, /*nested=*/true);
-    menu->setTitle(title);
-    parent->setActionIcon(parent->addMenu(menu), icon, hintId);
-    return menu;
-}
-
-void addHamburgerAction(StyledMenu *menu, QAction *action, const char *icon,
-                        const char *menuId = nullptr)
-{
-    menu->addAction(action);
-    menu->setActionIcon(action, icon);
-    // menuId 非空 = 与右键菜单共有的目录条目；id 仅作结构标记（探针报告展示用），
-    // 汉堡菜单显隐独立于右键自定义；menuId 为空 = 汉堡独有条目。
-    if (menuId) {
-        action->setProperty("appmenu.id", QLatin1String(menuId));
-        // 共用动作的原始标题可能来自菜单栏，保留其键位与绑定，仅覆盖本菜单的文案。
-        const QString id = QString::fromLatin1(menuId);
-        if (id == QLatin1String("open_image") || id == QLatin1String("print")
-            || id == QLatin1String("copy_clipboard") || id == QLatin1String("sort_time")
-            || id == QLatin1String("sort_size") || id == QLatin1String("fx_gamma"))
-            menu->setActionLabel(action, AppMenu::label(id));
-    }
 }
 
 // 双页拼图：两页等高并排，高度取较高的一页，另一页按比例放大，
@@ -1487,53 +1442,6 @@ void MainWindow::syncOverviewPage(int fileIndex)
     m_control->setPage(pageForIndex(fileIndex), m_dir->count());
 }
 
-// 总览内的「分组方式」单选菜单（2026-11-22 派单 §入口和初始值）：
-// 三项单选、当前项打勾；当前分组项右侧标排序方向，再点它即反转。
-// 菜单只从底栏同一格位弹出，不改按钮尺寸与位置。
-void MainWindow::showOverviewGroupMenu()
-{
-    if (!m_overview || !m_overview->isVisible() || !m_control) {
-        return;
-    }
-    auto *menu = new StyledMenu(this);
-    UiStyle::polishMenu(menu);
-    menu->setMinWidth(224);
-    menu->setAttribute(Qt::WA_DeleteOnClose);
-
-    auto *group = new QActionGroup(menu);
-    group->setExclusive(true);
-
-    const OverviewPanel::GroupMode current = m_overview->groupMode();
-    const QString direction = m_overview->groupDirectionText();
-    static const char *const kIcons[] = { "minus", "clock", "size" };
-    const OverviewPanel::GroupMode modes[] = {
-        OverviewPanel::GroupMode::None,
-        OverviewPanel::GroupMode::Date,
-        OverviewPanel::GroupMode::Size,
-    };
-    for (int i = 0; i < 3; ++i) {
-        const OverviewPanel::GroupMode mode = modes[i];
-        QAction *action = menu->addAction(OverviewPanel::groupTitle(mode));
-        action->setCheckable(true);
-        action->setChecked(mode == current);
-        action->setProperty(CtxMenu::kIconProp, QLatin1String(kIcons[i]));
-        // 排序方向只跟在当前分组项后面（不分组没有方向）。
-        if (mode == current && !direction.isEmpty()) {
-            action->setProperty(CtxMenu::kShortcutProp, direction);
-        }
-        group->addAction(action);
-        // 点当前项 = 反转方向；点另一项 = 切过去并用该项初始方向（由 Panel 判定）。
-        connect(action, &QAction::triggered, this, [this, mode]() {
-            m_overview->selectGroupMode(mode);
-        });
-    }
-
-    // 弹在按钮上方：菜单底边留 8px 呼吸，与底岛其它悬浮层一致。
-    const QRect anchor = m_control->groupButtonRect();
-    const QPoint global = m_control->mapToGlobal(anchor.topLeft());
-    menu->popup(QPoint(global.x(), global.y() - menu->sizeHint().height() - 8));
-}
-
 void MainWindow::muteShortcutsForOverview(bool mute)
 {
     if (mute) {
@@ -1694,297 +1602,6 @@ void MainWindow::toggleDockLock()
                                           : tr("底部控制胶囊已解锁"));
     }
 }
-
-void MainWindow::showDockMoreMenu(const QPoint &globalPos)
-{
-    if (!m_control) {
-        return;
-    }
-    if (m_dockMoreMenu) {
-        m_dockMoreMenu->close();
-        m_dockMoreMenu->deleteLater();
-        m_dockMoreMenu = nullptr;
-    }
-    const QVector<int> hidden = m_control->hiddenActionIds();
-    auto *menu = makeHamburgerMenu(this, 232);   // #105：底岛更多菜单同步收窄
-    // 底岛自己的弹层：keepVisible 只认这个标记，不被画布右键/设置页下拉误唤醒。
-    menu->setProperty("dockOwnedPopup", true);
-    m_dockMoreMenu = menu;
-
-    // 命令动作一律取命令注册表里的同一份 QAction：快捷键列、勾选态、禁用态
-    // 与快捷键/菜单/右键完全同源，不复制行为实现。
-    auto addCmd = [&](const char *id, const char *icon) -> QAction * {
-        QAction *a = m_cmdActions.value(QString::fromLatin1(id));
-        if (!a) {
-            return nullptr;
-        }
-        menu->addAction(a);
-        menu->setActionIcon(a, icon);
-        return a;
-    };
-    auto addLocal = [&](const QString &label, const char *icon,
-                        const std::function<void()> &fn, bool checkable = false,
-                        bool checked = false, const QString &shortcutText = QString())
-        -> QAction * {
-        QAction *a = menu->addAction(label);
-        menu->setActionIcon(a, icon);
-        a->setCheckable(checkable);
-        a->setChecked(checked);
-        // 只写显示列，不挂全局键位：这些动作的真实快捷键由命令注册表持有。
-        if (!shortcutText.isEmpty()) {
-            a->setProperty(CtxMenu::kShortcutProp, shortcutText);
-        }
-        connect(a, &QAction::triggered, this, [fn]() {
-            if (fn) {
-                fn();
-            }
-        });
-        return a;
-    };
-    const QString overviewLabel = QCoreApplication::translate("SettingsDialog", "图片总览");
-    const QString thumbnailStripLabel = QCoreApplication::translate("SettingsDialog", "缩略图栏");
-    bool anyBlock = false;
-    auto beginBlock = [&]() {
-        if (anyBlock) {
-            menu->addSeparator();
-        }
-        anyBlock = true;
-    };
-
-    // —— 自定义布局：菜单内容只列当前档位真正收起的项，顺序跟工具栏一致 ——
-    if (m_control->hasCustomLayout()) {
-        const QStringList hiddenKeys = m_control->hiddenKeys();
-        for (const QString &key : hiddenKeys) {
-            if (key == QLatin1String(DockLayout::Key::Separator)) {
-                menu->addSeparator();
-                continue;
-            }
-            if (key == QLatin1String(DockLayout::Key::Lock)) {
-                QAction *a = menu->addAction(tr("保持底部控制栏显示"));
-                menu->setActionIcon(a, m_dockLocked ? "lock-closed" : "lock-open");
-                a->setCheckable(true);
-                a->setChecked(m_dockLocked);
-                connect(a, &QAction::triggered, this, &MainWindow::toggleDockLock);
-                continue;
-            }
-            const QString cmdId = DockLayout::commandId(key);
-            QAction *action = cmdId.isEmpty() ? nullptr : m_cmdActions.value(cmdId);
-            const bool fullscreen = key == QLatin1String(DockLayout::Key::Fullscreen);
-            if (fullscreen || key == QLatin1String(DockLayout::Key::Info)) {
-                QString label;
-                QString shortcut;
-                if (fullscreen) {
-                    const auto *command = CommandCatalog::find(QString::fromLatin1(Cmd::Fullscreen));
-                    label = command ? CommandCatalog::label(*command) : tr("全屏");
-                    if (command)
-                        shortcut = CommandCatalog::factoryKeys(*command).value(0);
-                } else {
-                    label = QCoreApplication::translate("SettingsDialog", "图片信息");
-                    if (action)
-                        shortcut = action->shortcut().toString(QKeySequence::NativeText);
-                }
-                if (!shortcut.isEmpty())
-                    label += QLatin1Char('\t') + shortcut;
-                auto *local = menu->addAction(label);
-                const QByteArray icon = DockLayout::iconId(key).toUtf8();
-                menu->setActionIcon(local, icon.constData());
-                connect(local, &QAction::triggered, this, [this, fullscreen]() {
-                    triggerCommand(QString::fromLatin1(fullscreen ? Cmd::Fullscreen : Cmd::InfoPanel));
-                });
-                continue;
-            }
-            if (action) {
-                menu->addAction(action);
-                const QByteArray icon = DockLayout::iconId(key).toLatin1();
-                if (!icon.isEmpty())
-                    menu->setActionIcon(action, icon.constData());
-                continue;
-            }
-            // 本地动作（总览 / 缩略图 / 倍率 / 无损保存 / 无边框）没有注册表 QAction。
-            QString label = key;
-            if (key == QLatin1String(DockLayout::Key::Overview))
-                label = overviewLabel;
-            else if (key == QLatin1String(DockLayout::Key::List))
-                label = thumbnailStripLabel;
-            else if (key == QLatin1String(DockLayout::Key::ZoomValue))
-                label = tr("当前倍率 %1").arg(m_control->zoomText());
-            else if (key == QLatin1String(DockLayout::Key::SaveLossless))
-                label = tr("无损保存");
-            else if (key == QLatin1String(DockLayout::Key::Borderless))
-                label = tr("无边框查看");
-            QAction *local = menu->addAction(label);
-            QString icon = DockLayout::iconId(key);
-            // 倍率胶囊没有图标 id，菜单里仍用倍率语义，避免出现无图标行。
-            if (icon.isEmpty() && key == QLatin1String(DockLayout::Key::ZoomValue))
-                icon = QStringLiteral("zoom");
-            if (!icon.isEmpty())
-                menu->setActionIcon(local, icon.toLatin1().constData());
-            connect(local, &QAction::triggered, this,
-                    [this, key]() { onDockCommand(key); });
-        }
-        connect(menu, &QMenu::aboutToHide, this, [this, menu]() {
-            menu->deleteLater();
-            if (m_dockMoreMenu == menu)
-                m_dockMoreMenu = nullptr;
-            QTimer::singleShot(0, this, [this]() {
-                if (m_control)
-                    m_control->focusMore();
-            });
-        });
-        QSize hint = menu->sizeHint();
-        QRect avail = (screen() ? screen()->availableGeometry() : QRect(0, 0, 1920, 1080));
-        int x = globalPos.x() - hint.width() / 2;
-        x = qBound(avail.left() + 8, x,
-                   qMax(avail.left() + 8, avail.right() - hint.width() - 8));
-        int y = globalPos.y() - hint.height() - 12;
-        if (y < avail.top() + 8)
-            y = qMin(avail.bottom() - hint.height() - 8, globalPos.y() + 16);
-        y = qMax(avail.top() + 8, y);
-        menu->popup(QPoint(x, y));
-        return;
-    }
-
-    // —— 打开 / 总览 / 缩略图栏（中、窄档收起）——
-    if (hidden.contains(0)) {
-        beginBlock();
-        addCmd(Cmd::FileOpen, "folder-open");
-        addLocal(overviewLabel, "apps", [this]() { toggleOverview(); }, true,
-                 m_overview && m_overview->isVisible());
-        const bool overviewOpen = m_overview && m_overview->isVisible();
-        if (overviewOpen) {
-            addLocal(tr("分组方式…"), "sort", [this]() { showOverviewGroupMenu(); });
-        } else {
-            addLocal(thumbnailStripLabel, "list", [this]() { toggleBrowserPanel(); }, true,
-                     m_browser && m_browser->isExpanded());
-        }
-    }
-
-    // —— 缩放（窄档连加减与倍率一起收起；中档只收加减）——
-    if (hidden.contains(3) || hidden.contains(5)) {
-        beginBlock();
-        if (hidden.contains(4)) {
-            QAction *info = menu->addAction(tr("当前倍率 %1").arg(m_control->zoomText()));
-            info->setEnabled(false);
-            menu->setActionIcon(info, "zoom");
-        }
-        addCmd(Cmd::ZoomOut, "subtract");
-        addCmd(Cmd::ZoomFit, "fit-window");
-        addCmd(Cmd::ZoomActual, "frame");
-        addCmd(Cmd::ZoomIn, "add");
-    }
-
-    // —— 旋转 / 全屏 / 无边框（中、窄档收起）——
-    if (hidden.contains(6)) {
-        beginBlock();
-        addCmd(Cmd::RotateLeft, "rotate");
-        addCmd(Cmd::RotateRight, "rotate-cw");
-        // 全屏不在命令注册表（走 triggerCommand 直槽），这里用本菜单自己的动作，
-        // 键位列按 F11 显示，真实快捷键仍由窗口的 F11 处理持有。
-        addLocal(tr("全屏 / 还原"), "full-screen-maximize",
-                 [this]() { toggleFullscreen(); }, false, false, QStringLiteral("F11"));
-        addLocal(m_pictureBorderless ? tr("退出无边框查看") : tr("无边框查看"),
-                 "square", [this]() { togglePictureBorderless(); }, true,
-                 m_pictureBorderless.has_value());
-    }
-    // #6 无损保存：三档待保存态都直接上岛（宽档旋转钮右侧；中/窄档与「更多」并列），
-    // 不进工具栏排序体系。id 13 现已不再由 hiddenActionIds 上报，本分支仅作防御性兜底。
-    if (hidden.contains(13)) {
-        beginBlock();
-        addLocal(tr("无损保存"), "save", [this]() { trySaveLossless(); });
-    }
-
-    // —— 翻页与跳转（10 张跳跃/文件夹跳跃/首末原本就不在岛上，菜单始终提供）——
-    beginBlock();
-    if (hidden.contains(10)) {
-        const int total = (m_dir && m_dir->isValid()) ? m_dir->count() : 0;
-        QAction *info = menu->addAction(total > 0
-                                            ? tr("第 %1 / %2 张").arg(m_control->page()).arg(total)
-                                            : tr("当前未打开图片"));
-        info->setEnabled(false);
-        menu->setActionIcon(info, "images");
-    }
-    addCmd(Cmd::PagePrev, "chevron-left");
-    addCmd(Cmd::PageNext, "chevron-right");
-    StyledMenu *jump = addHamburgerSubmenu(menu, tr("跳转…"), "shuffle");
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::PagePrev10))) {
-        addHamburgerAction(jump, a, "chevron-left");
-    }
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::PageNext10))) {
-        addHamburgerAction(jump, a, "chevron-right");
-    }
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::PageFirst))) {
-        addHamburgerAction(jump, a, "first");
-    }
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::PageLast))) {
-        addHamburgerAction(jump, a, "last");
-    }
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::FolderPrev))) {
-        addHamburgerAction(jump, a, "folder-prev");
-    }
-    if (QAction *a = m_cmdActions.value(QString::fromLatin1(Cmd::FolderNext))) {
-        addHamburgerAction(jump, a, "folder-next");
-    }
-
-    // —— 动图（窄档播放栏让位，播放/暂停与逐帧进菜单）——
-    if (m_playBar && playBarEligible() && !m_playBar->isVisible()) {
-        beginBlock();
-        addLocal(m_animPlaying ? tr("暂停") : tr("播放"), m_animPlaying ? "stop" : "play",
-                 [this]() { onPlayPause(); });
-        addCmd(Cmd::FramePrev, "chevron-left");
-        addCmd(Cmd::FrameNext, "chevron-right");
-    }
-
-    // —— 底栏锁定（窄档收起）——
-    if (hidden.contains(12)) {
-        beginBlock();
-        addLocal(tr("保持底部控制栏显示"), m_dockLocked ? "lock" : "lock-open",
-                 [this]() { toggleDockLock(); }, true, m_dockLocked);
-    }
-
-    // 关闭后把键盘焦点交回「更多」：Esc 与点击外部同一条路径。
-    connect(menu, &QMenu::aboutToHide, this, [this, menu]() {
-        menu->deleteLater();
-        if (m_dockMoreMenu == menu) {
-            m_dockMoreMenu = nullptr;
-        }
-        // QMenu 隐藏后会把焦点还给弹前的控件；延到下一轮事件循环再接管，
-        // 否则 Esc 关菜单时「更多」的焦点会被画布抢回去。
-        QTimer::singleShot(0, this, [this]() {
-            if (m_control) {
-                m_control->focusMore();
-            }
-        });
-    });
-
-    // 菜单完整落在屏幕可用区域内：优先贴在「更多」按钮上缘，上方放不下就翻到下方。
-    QSize hint = menu->sizeHint();
-    QRect avail = (screen() ? screen()->availableGeometry() : QRect(0, 0, 1920, 1080));
-    int x = globalPos.x() - hint.width() / 2;
-    x = qBound(avail.left() + 8,
-               x,
-               qMax(avail.left() + 8, avail.right() - hint.width() - 8));
-    int y = globalPos.y() - hint.height() - 12;
-    if (y < avail.top() + 8) {
-        y = qMin(avail.bottom() - hint.height() - 8, globalPos.y() + 16);
-    }
-    y = qMax(avail.top() + 8, y);
-    menu->popup(QPoint(x, y));
-}
-
-void MainWindow::onDockCommand(const QString &key)
-{
-    using namespace DockLayout;
-    // 本地动作：沿用底栏既有入口的实现，不复制行为。
-    if (key == QLatin1String(Key::Overview)) { toggleOverview(); return; }
-    if (key == QLatin1String(Key::List)) { toggleBrowserPanel(); return; }
-    if (key == QLatin1String(Key::ZoomValue)) { onZoomCapsuleToggle(); return; }
-    if (key == QLatin1String(Key::Borderless)) { togglePictureBorderless(); return; }
-    if (key == QLatin1String(Key::SaveLossless)) { trySaveLossless(); return; }
-    const QString cmdId = commandId(key);
-    if (!cmdId.isEmpty())
-        triggerCommand(cmdId);
-}
-
 
 void MainWindow::updateChromeProximity()
 {
@@ -3347,7 +2964,7 @@ QMenu *MainWindow::buildBrowseMenu()
 // 幻灯片放映：停止放映 + 1~9 秒（Ctrl+1~9）+ 10/15/20/25/30/60/90 秒 + 循环 + 随机（19 项）
 QMenu *MainWindow::buildSlideshowMenu(StyledMenu *parentMenu)
 {
-    StyledMenu *styled = parentMenu ? makeHamburgerMenu(parentMenu, 220, /*nested=*/true) : nullptr;
+    StyledMenu *styled = parentMenu ? ViewerMenu::makeHamburgerMenu(parentMenu, 220, /*nested=*/true) : nullptr;
     QMenu *menu = styled ? static_cast<QMenu *>(styled) : new QMenu(this);
     auto style = [menu, styled](QAction *a, const char *icon) {
         if (styled)
@@ -3497,7 +3114,7 @@ bool MainWindow::transferCurrentToFolder(const QString &cfgKey, bool moveFile, Q
 
 QMenu *MainWindow::buildCopytoMenu(StyledMenu *parentMenu)
 {
-    StyledMenu *styled = parentMenu ? makeHamburgerMenu(parentMenu, 220, /*nested=*/true) : nullptr;
+    StyledMenu *styled = parentMenu ? ViewerMenu::makeHamburgerMenu(parentMenu, 220, /*nested=*/true) : nullptr;
     QMenu *menu = styled ? static_cast<QMenu *>(styled) : new QMenu(this);
     auto style = [styled](QAction *a, const char *icon) {
         if (styled)
@@ -3552,7 +3169,7 @@ QMenu *MainWindow::buildCopytoMenu(StyledMenu *parentMenu)
     if (Config::instance().contextCopy()) {
         menu->addSeparator();
         if (styled) {
-            addHamburgerAction(styled, actCopyToClipboard, "copy", "copy_clipboard");
+            ViewerMenu::addHamburgerAction(styled, actCopyToClipboard, "copy", "copy_clipboard");
         } else {
             menu->addAction(actCopyToClipboard);
             style(actCopyToClipboard, "copy");
@@ -3633,20 +3250,20 @@ void MainWindow::openCompareWindow()
 QMenu *MainWindow::buildHamburgerMenu()
 {
     // #115：汉堡主菜单 236px 基线（统一从 UiStyle::apple::main 取宽度）。
-    auto *menu = makeHamburgerMenu(this, StyledMenu::kHamburgerMinWidth);
+    auto *menu = ViewerMenu::makeHamburgerMenu(this, StyledMenu::kHamburgerMinWidth);
 
     // —— 文件 ——
     // 打印固定在汉堡菜单**根级**的文件段：三横菜单的显隐不读 config/appmenu/*
     // （与右键菜单独立），所以这里天然不受 group_file 等开关影响；此前它挂在
     // 二级「编辑与转换」里，用户逐行扫顶层菜单完全看不到，视为入口缺失。
     // 与 Ctrl+P 共用同一个 QAction，菜单点击与快捷键行为一致。
-    addHamburgerAction(menu, actOpen, "image", "open_image");
-    addHamburgerAction(menu, actSaveAs, "save-edit");
+    ViewerMenu::addHamburgerAction(menu, actOpen, "image", "open_image");
+    ViewerMenu::addHamburgerAction(menu, actSaveAs, "save-edit");
     menu->setHintId(actSaveAs, "save_as");
-    addHamburgerAction(menu, actRename, "pencil");
+    ViewerMenu::addHamburgerAction(menu, actRename, "pencil");
     menu->setHintId(actRename, "rename_file");
-    addHamburgerAction(menu, actPrint, "printer", "print");
-    addHamburgerAction(menu, actPrintPreview, "printer", "print_preview");
+    ViewerMenu::addHamburgerAction(menu, actPrint, "printer", "print");
+    ViewerMenu::addHamburgerAction(menu, actPrintPreview, "printer", "print_preview");
     menu->addSeparator();
 
     // —— 幻灯片播放 › ——
@@ -3655,7 +3272,7 @@ QMenu *MainWindow::buildHamburgerMenu()
     menu->setActionIcon(menu->addMenu(slideshow), "play", "slideshow");
 
     // —— 书签 › ——
-    auto *bookmark = addHamburgerSubmenu(menu, tr("书签"), "bookmark", "bookmarks");
+    auto *bookmark = ViewerMenu::addHamburgerSubmenu(menu, tr("书签"), "bookmark", "bookmarks");
     const bool fav = !m_currentPath.isEmpty()
                      && Config::instance().favorites().contains(m_currentPath);
     bookmark->setActionIcon(addCheckableItem(bookmark, fav ? tr("取消当前书签") : tr("添加当前书签"),
@@ -3674,21 +3291,21 @@ QMenu *MainWindow::buildHamburgerMenu()
                                        [this]() { onSettings(); }), "sliders", "preferences");
 
     // —— 编辑与转换 › ——
-    auto *edit = addHamburgerSubmenu(menu, tr("编辑与转换"), "pencil", "edit");
-    addHamburgerAction(edit, actResize, "resize");
+    auto *edit = ViewerMenu::addHamburgerSubmenu(menu, tr("编辑与转换"), "pencil", "edit");
+    ViewerMenu::addHamburgerAction(edit, actResize, "resize");
     edit->setHintId(actResize, "resize");
     edit->addSeparator();
     actNegative->setChecked(m_negative);
-    addHamburgerAction(edit, actNegative, "invert", "fx_negative");
-    addHamburgerAction(edit, actGamma, "eq", "fx_gamma");
-    addHamburgerAction(edit, actFlipV, "flip-v", "fx_flipv");
-    addHamburgerAction(edit, actFlipH, "flip-h", "fx_fliph");
+    ViewerMenu::addHamburgerAction(edit, actNegative, "invert", "fx_negative");
+    ViewerMenu::addHamburgerAction(edit, actGamma, "eq", "fx_gamma");
+    ViewerMenu::addHamburgerAction(edit, actFlipV, "flip-v", "fx_flipv");
+    ViewerMenu::addHamburgerAction(edit, actFlipH, "flip-h", "fx_fliph");
     edit->addSeparator();
     edit->setActionIcon(addMenuItem(edit, tr("批量转换…"), QStringLiteral("Ctrl+T"),
                                    [this]() { onBatchConvert(); }), "imageproc", "batch_convert");
-    addHamburgerAction(edit, actWallpaper, "monitor", "wallpaper");
+    ViewerMenu::addHamburgerAction(edit, actWallpaper, "monitor", "wallpaper");
     // 打印已提升到汉堡菜单根级文件段（见 buildHamburgerMenu），此处不再重复挂。
-    addHamburgerAction(edit, actOpenWithEditor, "image-edit", "open_editor");
+    ViewerMenu::addHamburgerAction(edit, actOpenWithEditor, "image-edit", "open_editor");
 
     // —— 复制到 › ——
     QMenu *copyto = buildCopytoMenu(menu);
@@ -3697,7 +3314,7 @@ QMenu *MainWindow::buildHamburgerMenu()
     menu->addSeparator();
 
     // —— 浏览与显示 › ——
-    auto *view = addHamburgerSubmenu(menu, tr("浏览与显示"), "browse", "browse");
+    auto *view = ViewerMenu::addHamburgerSubmenu(menu, tr("浏览与显示"), "browse", "browse");
     auto *filmstrip = addCheckableItem(view, tr("缩略图胶片栏"), QString(),
                      m_browser && m_browser->isExpanded(), [this]() { toggleBrowserPanel(); });
     view->setHintId(filmstrip, "filmstrip");
@@ -3725,8 +3342,8 @@ QMenu *MainWindow::buildHamburgerMenu()
     layers->setEnabled(m_psdDoc.valid());
     view->setActionIcon(layers, "layers", "layers");
     view->addSeparator();
-    addHamburgerAction(view, actPrev, "chev-left", "nav_prev");
-    addHamburgerAction(view, actNext, "chev-right", "nav_next");
+    ViewerMenu::addHamburgerAction(view, actPrev, "chev-left", "nav_prev");
+    ViewerMenu::addHamburgerAction(view, actNext, "chev-right", "nav_next");
     {
         auto *aFirst = addMenuItem(view, AppMenu::label(QStringLiteral("nav_first")), QStringLiteral("Home"), [this]() { onFirst(); });
         aFirst->setProperty("appmenu.id", QLatin1String("nav_first"));
@@ -3752,9 +3369,9 @@ QMenu *MainWindow::buildHamburgerMenu()
         aPrevFolder->setProperty("appmenu.id", QLatin1String("nav_folder_prev"));
     }
     view->addSeparator();
-    addHamburgerAction(view, actPrevFrame, "chev-left");
+    ViewerMenu::addHamburgerAction(view, actPrevFrame, "chev-left");
     view->setHintId(actPrevFrame, "prev_frame");
-    addHamburgerAction(view, actNextFrame, "chev-right");
+    ViewerMenu::addHamburgerAction(view, actNextFrame, "chev-right");
     view->setHintId(actNextFrame, "next_frame");
     // #16 首版：当前图 + 另选一张，开并排对比窗口（同步缩放/平移）。
     QAction *compare = addMenuItem(view, tr("双图对比…"), QString(),
@@ -3778,20 +3395,20 @@ QMenu *MainWindow::buildHamburgerMenu()
                         "lock", "window_lock");
 
     // —— 浏览与显示的参数 › ——
-    auto *params = addHamburgerSubmenu(menu, tr("显示与排序"), "sliders", "display");
+    auto *params = ViewerMenu::addHamburgerSubmenu(menu, tr("显示与排序"), "sliders", "display");
 
-    auto *show = addHamburgerSubmenu(params, tr("浏览方式"), "view", "parent_view");
+    auto *show = ViewerMenu::addHamburgerSubmenu(params, tr("浏览方式"), "view", "parent_view");
     syncViewModeActions();
-    addHamburgerAction(show, actActualSize, "frame", "view_actual");
-    addHamburgerAction(show, actFit, "fit-window", "view_fit");
-    addHamburgerAction(show, actFitWidth, "fit-width", "view_fitwidth");
-    addHamburgerAction(show, actTwoL2R, "book", "view_two_l2r");
-    addHamburgerAction(show, actTwoR2L, "book", "view_two_r2l");
+    ViewerMenu::addHamburgerAction(show, actActualSize, "frame", "view_actual");
+    ViewerMenu::addHamburgerAction(show, actFit, "fit-window", "view_fit");
+    ViewerMenu::addHamburgerAction(show, actFitWidth, "fit-width", "view_fitwidth");
+    ViewerMenu::addHamburgerAction(show, actTwoL2R, "book", "view_two_l2r");
+    ViewerMenu::addHamburgerAction(show, actTwoR2L, "book", "view_two_r2l");
     actStretchSmall->setChecked(Config::instance().stretchSmall());
-    addHamburgerAction(show, actStretchSmall, "size");
+    ViewerMenu::addHamburgerAction(show, actStretchSmall, "size");
     show->setHintId(actStretchSmall, "stretch");
 
-    auto *zoom = addHamburgerSubmenu(params, tr("缩放"), "zoom", "parent_zoom");
+    auto *zoom = ViewerMenu::addHamburgerSubmenu(params, tr("缩放"), "zoom", "parent_zoom");
     {
         const auto shortcuts = appMenuShortcutOverrides();
         auto *zIn = addMenuItem(zoom, tr("放大"), shortcuts.value(QStringLiteral("zoom_in")),
@@ -3818,48 +3435,48 @@ QMenu *MainWindow::buildHamburgerMenu()
         zOut1->setProperty("appmenu.id", QLatin1String("zoom_out1"));
     }
     actZoomLock->setChecked(m_zoomLocked);
-    addHamburgerAction(zoom, actZoomLock, "lock", "zoom_lock");
+    ViewerMenu::addHamburgerAction(zoom, actZoomLock, "lock", "zoom_lock");
 
-    auto *rot = addHamburgerSubmenu(params, tr("旋转"), "rotate", "parent_rotate");
+    auto *rot = ViewerMenu::addHamburgerSubmenu(params, tr("旋转"), "rotate", "parent_rotate");
     {
         auto *rNone = addCheckableItem(rot, AppMenu::label(QStringLiteral("rot_none")), QStringLiteral("Alt+Up"),
                          m_netRotation == 0 && !m_flipH && !m_flipV, [this]() { resetGeometry(); });
         rNone->setProperty("appmenu.id", QLatin1String("rot_none"));
     }
-    addHamburgerAction(rot, actRotateLeft, "rotate", "rot_left");
-    addHamburgerAction(rot, actRotateRight, "rotate-cw", "rot_right");
+    ViewerMenu::addHamburgerAction(rot, actRotateLeft, "rotate", "rot_left");
+    ViewerMenu::addHamburgerAction(rot, actRotateRight, "rotate-cw", "rot_right");
     {
         auto *r180 = addMenuItem(rot, tr("旋转 180°"), QStringLiteral("Alt+Down"),
                                 [this]() { rotateImage(180); });
         r180->setProperty("appmenu.id", QLatin1String("rot_180"));
     }
 
-    auto *sort = addHamburgerSubmenu(params, tr("排序方式"), "sort", "parent_sort");
+    auto *sort = ViewerMenu::addHamburgerSubmenu(params, tr("排序方式"), "sort", "parent_sort");
     const int sortMode = Config::instance().sortMode();
     actSortName->setChecked(sortMode == 0);
     actSortTime->setChecked(sortMode == 1);
     actSortSize->setChecked(sortMode == 2);
     actSortType->setChecked(sortMode == 3);
     actSortDesc->setChecked(Config::instance().sortDescending());
-    addHamburgerAction(sort, actSortName, "text", "sort_name");
-    addHamburgerAction(sort, actSortTime, "clock", "sort_time");
-    addHamburgerAction(sort, actSortSize, "size", "sort_size");
-    addHamburgerAction(sort, actSortType, "tag", "sort_type");
+    ViewerMenu::addHamburgerAction(sort, actSortName, "text", "sort_name");
+    ViewerMenu::addHamburgerAction(sort, actSortTime, "clock", "sort_time");
+    ViewerMenu::addHamburgerAction(sort, actSortSize, "size", "sort_size");
+    ViewerMenu::addHamburgerAction(sort, actSortType, "tag", "sort_type");
     sort->addSeparator();
-    addHamburgerAction(sort, actSortDesc, "sort-desc", "sort_desc");
+    ViewerMenu::addHamburgerAction(sort, actSortDesc, "sort-desc", "sort_desc");
 
-    auto *fx = addHamburgerSubmenu(params, tr("显示效果"), "transition", "parent_transition");
-    addHamburgerAction(fx, actEffectNone, "minus", "fx_none");
-    addHamburgerAction(fx, actEffectSoften, "transition", "fx_soften");
-    addHamburgerAction(fx, actEffectSharpen, "sparkle", "fx_sharpen");
+    auto *fx = ViewerMenu::addHamburgerSubmenu(params, tr("显示效果"), "transition", "parent_transition");
+    ViewerMenu::addHamburgerAction(fx, actEffectNone, "minus", "fx_none");
+    ViewerMenu::addHamburgerAction(fx, actEffectSoften, "transition", "fx_soften");
+    ViewerMenu::addHamburgerAction(fx, actEffectSharpen, "sparkle", "fx_sharpen");
 
-    auto *interp = addHamburgerSubmenu(params, tr("插值算法"), "interp", "parent_interp");
+    auto *interp = ViewerMenu::addHamburgerSubmenu(params, tr("插值算法"), "interp", "parent_interp");
     actInterpFast->setChecked(m_interpMode == 0);
     actInterpSmooth->setChecked(m_interpMode == 1);
     actInterpLanczos->setChecked(m_interpMode == 2);
-    addHamburgerAction(interp, actInterpFast, "interp", "interp_bilinear");
-    addHamburgerAction(interp, actInterpSmooth, "interp", "interp_bicubic");
-    addHamburgerAction(interp, actInterpLanczos, "interp", "interp_lanczos");
+    ViewerMenu::addHamburgerAction(interp, actInterpFast, "interp", "interp_bilinear");
+    ViewerMenu::addHamburgerAction(interp, actInterpSmooth, "interp", "interp_bicubic");
+    ViewerMenu::addHamburgerAction(interp, actInterpLanczos, "interp", "interp_lanczos");
 
     // HDR 色调映射入口已移除（批次 1）：开关只对部分高位深图生效却提示
     // 「HDR 已开启」，与实际不符；Config::hdrTonemap() 恒 false，旧配置不激活。
@@ -3867,7 +3484,7 @@ QMenu *MainWindow::buildHamburgerMenu()
 
     // —— 窗口与应用 ——
     syncThemeActions();
-    addHamburgerAction(menu, actDark, "moon");
+    ViewerMenu::addHamburgerAction(menu, actDark, "moon");
     menu->setHintId(actDark, "dark");
     // 锁定态与解锁态用两个语义 id（lock / lock-open）：菜单每开一次重建，读到的
     // 就是当下的状态，避免两行都画成闭合锁、分不出哪个已经锁着。
@@ -3878,7 +3495,7 @@ QMenu *MainWindow::buildHamburgerMenu()
                                        [this]() { toggleDockLock(); }),
                         m_dockLocked ? "lock" : "lock-open", "bottom_lock");
     actAlwaysOnTop->setChecked(actualTopmost());
-    addHamburgerAction(menu, actAlwaysOnTop, "pin", "always_on_top");
+    ViewerMenu::addHamburgerAction(menu, actAlwaysOnTop, "pin", "always_on_top");
     menu->addSeparator();
     {
         // #115：外观与系统段使用「偏好设置…」文案（行为仍走既有 onSettings 槽）。
@@ -3887,7 +3504,7 @@ QMenu *MainWindow::buildHamburgerMenu()
         prefs->setProperty("appmenu.id", QLatin1String("settings"));
         menu->setActionIcon(prefs, "sliders");
     }
-    addHamburgerAction(menu, actAbout, "info", "about");
+    ViewerMenu::addHamburgerAction(menu, actAbout, "info", "about");
     menu->addSeparator();
 
     // 退出(Q)：汉堡菜单底部唯一的应用级收尾项；删除文件不在汉堡菜单暴露，
@@ -8401,11 +8018,6 @@ void MainWindow::updateShowModeIcon()
 
 
 // 冒烟探针包装：把匿名命名空间里的菜单辅助函数转出给 MainWindow.Smoke.cpp。
-StyledMenu *MainWindow::smokeMakeHamburgerMenu(QWidget *parent, int minWidth, bool nested)
-{
-    return makeHamburgerMenu(parent, minWidth, nested);
-}
-
 void MainWindow::smokeMarkTopBarMenu(QMenu *menu)
 {
     markTopBarMenu(menu);
@@ -8954,14 +8566,15 @@ void MainWindow::layoutPlayBar()
         m_playBar->hide();
         return;
     }
-    // 窄档：底岛只剩上一张/下一张/更多，播放栏整体让位——播放、暂停与逐帧
-    // 走「更多」菜单，避免两条浮动控件在 240px 级窗口里互相压住。
-    if (m_control && m_control->tierLevel() == 2) {
+    // 自定义长布局在宽窗也可能收起部分按钮。仍放得下播放栏时保留它。
+    // 当没有「更多」可承接播放操作时，不能直接把播放入口藏掉。
+    const int pw = m_playBar->preferredWidth();
+    if (m_control && m_control->tierLevel() == 2 && !m_control->moreButtonRect().isEmpty()
+        && (!m_control->hasCustomLayout() || width() < pw + 16)) {
         m_playBar->hide();
         return;
     }
     m_playBar->setVisible(!m_pictureBorderless || m_dockVisible);
-    const int pw = m_playBar->preferredWidth();
     const int ph = m_playBar->height();
     // 用目标态 m_dockVisible 判定：setDockVisible 内先排播放栏、相位随后才置位，
     // 读相位会拿到上一轮的旧状态（锁定/热区切换瞬间播放栏落错锚点）。

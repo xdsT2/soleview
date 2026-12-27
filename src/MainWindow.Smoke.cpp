@@ -278,8 +278,14 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                << " borderless=" << (m_pictureBorderless.has_value() ? 1 : 0)
                << " " << (m_control ? m_control->layoutDump() : QStringLiteral("control=0"))
                << " playbar=" << (m_playBar && m_playBar->isVisible() ? 1 : 0)
-               << " moremenu=" << (m_dockMoreMenu && m_dockMoreMenu->isVisible() ? 1 : 0)
-               << "\n";
+               << " moremenu=" << (m_dockMoreMenu && m_dockMoreMenu->isVisible() ? 1 : 0);
+            if (auto *menu = qobject_cast<StyledMenu *>(m_dockMoreMenu.data())) {
+                for (const auto *action : menu->actions()) {
+                    if (!action->isSeparator())
+                        ts << " |" << menu->displayLabel(action) << " " << menu->displayShortcut(action);
+                }
+            }
+            ts << "\n";
         }
     }
     // dockmore —— 从「更多」按钮真实弹菜单（菜单可达性与截图取证）。
@@ -2589,7 +2595,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     // hamgroupmenu|<outbase> —— 三横线菜单二级（嵌套）子菜单四角取证
     // （2026-11-21 子菜单修整单）。与 groupmenu 的区别：根菜单是顶栏三横线，
-    // 二级菜单走 smokeMakeHamburgerMenu(nested=true) 的 rounded 分支；采样四角，
+    // 二级菜单走 ViewerMenu::makeHamburgerMenu(nested=true) 的 rounded 分支；采样四角，
     // 四角颜色应与页面背景一致（真透明），而不是 #ffffff 方角或纯黑块。
     else if (c.startsWith(QLatin1String("hamgroupmenu|"))) {
         // 可选第三段：hamgroupmenu|<outbase>|keys —— 子菜单弹出后按键盘走两格再截屏

@@ -387,6 +387,8 @@ add_executable(soleview WIN32
     src/PrintPreviewDialog.h
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
+    src/MainWindow.DockMenu.cpp
+    src/ViewerMenuActions.h
     src/MainWindow.Smoke.cpp
     src/MainWindow.Probe.cpp
     src/MainWindow.h
@@ -1218,7 +1220,12 @@ if(BUILD_TESTING)
             -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
             -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_reset.cmake)
-    set_tests_properties(dock-editor.settings PROPERTIES TIMEOUT 75)
+    add_test(NAME dock-more.popup
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_more.cmake)
+    set_tests_properties(dock-editor.settings dock-more.popup PROPERTIES TIMEOUT 75)
 
     # #9 底栏自定义布局：出厂序 / 规范化 / 序列化往返 / 应用落点 / 三外壳 / 窄档折叠（离屏控件实测）。
     add_executable(soleview-dock-layout-test

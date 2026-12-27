@@ -184,7 +184,9 @@ QString StyledMenu::displayLabel(const QAction *action) const
     // 复用菜单栏动作时去掉自绘菜单不会解析的助记符，保留真实文件名中的 &。
     if (action->parent() != this && !action->menu()) {
         const qsizetype marker = label.lastIndexOf(QLatin1String("(&"));
-        if (marker >= 0 && marker + 3 < label.size() && label.at(marker + 2).isLetterOrNumber()
+        if (marker >= 0 && marker + 3 < label.size()
+            && (label.at(marker + 2).isLetterOrNumber() || label.at(marker + 2) == u'+'
+                || label.at(marker + 2) == u'-')
             && label.at(marker + 3) == u')') {
             label.remove(marker, 4);
             label = label.trimmed();
