@@ -1,6 +1,5 @@
 #include "DockLayout.h"
 
-#include <QHash>
 #include <QSet>
 
 #include "CommandCatalog.h"
@@ -82,19 +81,9 @@ QString commandId(const QString &key)
     return e ? QString::fromLatin1(e->cmd) : QString();
 }
 
-bool isAction(const QString &key)
-{
-    return kindOf(key) == Kind::Action;
-}
-
 bool isSeparator(const QString &key)
 {
     return kindOf(key) == Kind::Separator;
-}
-
-bool isLockedTail(const QString &key)
-{
-    return kindOf(key) == Kind::Lock;
 }
 
 QStringList defaultOrder()
@@ -186,10 +175,7 @@ QStringList sanitize(const QStringList &order)
 
 QStringList sanitize(const QString &joined)
 {
-    QStringList in;
-    for (const QString &part : joined.split(QLatin1Char(','), Qt::SkipEmptyParts))
-        in << part;
-    return sanitize(in);
+    return sanitize(joined.split(QLatin1Char(','), Qt::SkipEmptyParts));
 }
 
 QString serialize(const QStringList &order)
@@ -314,6 +300,14 @@ int separatorSlot(const QStringList &order, int preferred)
     return -1;
 }
 
+QStringList customOrder(const QStringList &order)
+{
+    if (order.isEmpty())
+        return {};
+    const QStringList clean = sanitize(order);
+    return !hasAnyAction(clean) || clean == defaultOrder() ? QStringList() : clean;
+}
+
 bool isDefault(const QStringList &order)
 {
     return sanitize(order) == defaultOrder();
@@ -322,7 +316,8 @@ bool isDefault(const QStringList &order)
 bool hasAnyAction(const QStringList &order)
 {
     for (const QString &key : order) {
-        if (kindOf(key) == Kind::Action)
+        const Entry *entry = find(key);
+        if (entry && entry->kind == Kind::Action)
             return true;
     }
     return false;

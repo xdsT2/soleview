@@ -382,16 +382,11 @@ QString Config::dockStyle() const
 
 QStringList Config::dockButtons() const
 {
-    // 空 = 出厂布局（渲染走现行分支）；与出厂序相同的串也按未自定义处理。
-    const QString raw = m_settings.value(QStringLiteral("config/dock/buttons")).toString();
-    if (raw.trimmed().isEmpty())
-        return QStringList();
-    const QStringList clean = DockLayout::sanitize(raw);
-    // 只剩「翻页组 + 锁」的骨架按未自定义处理：这是旧版把空表直接 sanitize 后
-    // 落盘的坏值，若原样返回，启动时底栏会被抹成只有翻页和锁（#4 验收问题）。
-    if (!DockLayout::hasAnyAction(clean))
-        return QStringList();
-    return DockLayout::isDefault(clean) ? QStringList() : clean;
+    const QVariant value = m_settings.value(QStringLiteral("config/dock/buttons"));
+    // QSettings 将手写的未加引号逗号串解析成 QStringList。
+    return DockLayout::customOrder(value.metaType().id() == QMetaType::QStringList
+                                       ? value.toStringList()
+                                       : value.toString().split(QLatin1Char(','), Qt::SkipEmptyParts));
 }
 
 bool Config::dockLocked() const

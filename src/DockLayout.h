@@ -72,6 +72,10 @@ QStringList sanitize(const QStringList &order);
 QStringList sanitize(const QString &joined);
 QString serialize(const QStringList &order);
 
+// 有效的自定义顺序。空表、出厂序、旧版留下的「只有翻页和锁」统一返回空表。
+// 启动、即时预览和设置回填均从这里判断，保持重启前后一致。
+QStringList customOrder(const QStringList &order);
+
 // 拖放变换（#80）：只做顺序表增删，不动已有条目；结果由调用方再 sanitize
 // 后落盘，这样设置页与单测共用同一份语义。
 // insertAt —— 把 key 放到 index。
@@ -106,9 +110,7 @@ bool isDefault(const QStringList &order);
 // 顺序表里是否含至少一个普通动作。只剩「翻页组 + 锁」的骨架不是有效自定义布局：
 // 它只可能是「空表被 sanitize」的产物，启动时应按未自定义处理。
 bool hasAnyAction(const QStringList &order);
-bool isAction(const QString &key);
 bool isSeparator(const QString &key);
-bool isLockedTail(const QString &key);
 Kind kindOf(const QString &key);
 QString iconId(const QString &key);
 QString commandId(const QString &key);

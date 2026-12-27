@@ -5,6 +5,8 @@
 // 窄档放不下的项进「更多」且底栏不越界。
 // 离屏 QApplication，不依赖真实光标与桌面。
 #include "Chrome.h"
+#include "Config.h"
+#include <QTemporaryDir>
 #include "DockLayout.h"
 
 #include <QApplication>
@@ -106,6 +108,29 @@ int main(int argc, char **argv)
     CHECK(!DockLayout::hasAnyAction(DockLayout::sanitize(QStringList())));
     CHECK(!DockLayout::hasAnyAction({ k(DockLayout::Key::Pager), k(DockLayout::Key::Lock) }));
     CHECK(DockLayout::hasAnyAction({ k(DockLayout::Key::Rotate) }));
+
+    CHECK(!DockLayout::hasAnyAction({ k("unknown") }));
+    CHECK(DockLayout::customOrder({ k("pager"), k("lock") }).isEmpty());
+    CHECK(DockLayout::customOrder(expectedDefault()).isEmpty());
+    CHECK(DockLayout::customOrder({ k("list"), k("unknown") })
+          == QStringList({ k("list"), k("pager"), k("lock") }));
+
+    {
+        QTemporaryDir dir;
+        if (!dir.isValid())
+            return 1;
+        const QString path = dir.filePath(QStringLiteral("dock.ini"));
+        const QString key = QStringLiteral("config/dock/buttons");
+        const QStringList custom{ k("copy"), k("pager"), k("lock") };
+        const auto readBack = [&](const QVariant &raw) {
+            QSettings(path, QSettings::IniFormat).setValue(key, raw);
+            return Config(path).dockButtons();
+        };
+        CHECK(readBack(custom) == custom);
+        CHECK(readBack(DockLayout::serialize(custom)) == custom);
+        CHECK(readBack(QStringLiteral("pager,lock")).isEmpty());
+        CHECK(readBack(QString()).isEmpty());
+    }
 
     // —— 2. 规范化：未知键丢弃、动作去重、分隔线清理、翻页组补齐、锁固定末尾 ——
     {
@@ -213,6 +238,15 @@ int main(int argc, char **argv)
         CHECK(back.hasCustomLayout());
         back.setButtonLayout(QStringList());
         CHECK(!back.hasCustomLayout());
+    }
+
+    {
+        Chrome::ControlBar bar;
+        bar.setButtonLayout({ k("open") });
+        CHECK(bar.hasCustomLayout());
+        bar.setButtonLayout({ k("pager"), k("lock") });
+        CHECK(!bar.hasCustomLayout());
+        CHECK(bar.buttonLayout() == expectedDefault());
     }
 
     // —— 6. 应用自定义顺序：可见顺序与落点都跟着走 ——

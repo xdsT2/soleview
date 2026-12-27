@@ -11378,10 +11378,7 @@ bool MainWindow::applyLiveSetting(const QString &key, const QVariant &value, QSt
     if (key == QLatin1String("dock/buttons")) {
         // #9：自定义顺序即时预览。空串 = 出厂布局（走现行分支）。
         if (m_control) {
-            const QString raw = value.toString().trimmed();
-            // 空串必须传空表：sanitize("") 只剩「翻页组 + 锁」，会把四钮抹掉。
-            m_control->setButtonLayout(raw.isEmpty() ? QStringList()
-                                                     : DockLayout::sanitize(raw));
+            m_control->setButtonLayout(value.toString().split(QLatin1Char(','), Qt::SkipEmptyParts));
             applyChromeLayout();
             layoutPlayBar();
         }
@@ -11645,7 +11642,8 @@ void MainWindow::refreshThemeSurfaces()
 }
 
 QVariant MainWindow::liveSettingValue(const QString &key) const
-{    if (key == QLatin1String("dock/buttons")) {
+{
+    if (key == QLatin1String("dock/buttons")) {
         if (!m_control)
             return QString();
         // 未自定义 = 空串（不把出厂序当成"已保存"）。
