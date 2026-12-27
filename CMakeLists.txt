@@ -180,6 +180,16 @@ function(soleview_enable_rar target)
     endif()
 endfunction()
 
+# 设置页的底栏编辑器与窗口事件测试链接同一份实现，修改交互无需重编所有设置页。
+add_library(soleview-dock-editor OBJECT
+    src/DockEdit.cpp
+    src/DockEditor.cpp
+    src/DockDragController.cpp
+    src/DockPalette.cpp
+    src/DockPreviewBar.cpp)
+target_include_directories(soleview-dock-editor PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-dock-editor PRIVATE Qt6::Widgets Qt6::Svg)
+
 add_executable(soleview WIN32
     src/main.cpp
     src/Config.cpp
@@ -187,7 +197,6 @@ add_executable(soleview WIN32
     src/AsyncTrash.cpp
     src/AsyncTrash.h
     src/DockLayout.cpp
-    src/DockEdit.cpp
     src/Config.h
     src/ImageCanvas.cpp
     src/ImageCanvas.h
@@ -434,6 +443,7 @@ if(LIBPNG_FOUND)
 endif()
 
 target_link_libraries(soleview PRIVATE
+    soleview-dock-editor
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::PrintSupport
@@ -1189,6 +1199,20 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-dock-edit-test PRIVATE Qt6::Core)
     add_test(NAME dock-edit.pure COMMAND soleview-dock-edit-test)
     soleview_reset_integrity_label(soleview-dock-edit-test)
+
+    add_executable(soleview-dock-editor-test tests/unit/dock_editor_test.cpp resources/ui.qrc
+        src/AppIcon.cpp src/Config.cpp src/DockLayout.cpp)
+    target_include_directories(soleview-dock-editor-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+    target_link_libraries(soleview-dock-editor-test PRIVATE soleview-dock-editor Qt6::Widgets Qt6::Svg)
+    add_test(NAME dock-editor.widgets COMMAND soleview-dock-editor-test)
+    set_tests_properties(dock-editor.widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    soleview_reset_integrity_label(soleview-dock-editor-test)
+    add_test(NAME dock-editor.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_reset.cmake)
+    set_tests_properties(dock-editor.settings PROPERTIES TIMEOUT 75)
 
     # #9 底栏自定义布局：出厂序 / 规范化 / 序列化往返 / 应用落点 / 三外壳 / 窄档折叠（离屏控件实测）。
     add_executable(soleview-dock-layout-test

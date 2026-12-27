@@ -2,10 +2,13 @@
 #include "MenuOutlineWidgets.h"
 #include "MenuQuickStrip.h"
 
-#include <QEventLoop>
+#include "WidgetTestEvents.h"
+
 #include <QVBoxLayout>
 
 #include <cstdio>
+
+using namespace WidgetTest;
 
 namespace {
 int failures = 0;
@@ -16,28 +19,6 @@ void check(bool ok, const char *message)
         std::fprintf(stderr, "FAIL: %s\n", message);
         ++failures;
     }
-}
-
-void mouse(QWidget *source, QEvent::Type type, QPoint global)
-{
-    QMouseEvent e(type, source->mapFromGlobal(global), global,
-                  type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
-                  type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton,
-                  Qt::NoModifier);
-    QApplication::sendEvent(source, &e);
-}
-
-void key(QWidget *source, Qt::Key key)
-{
-    QKeyEvent e(QEvent::KeyPress, key, Qt::NoModifier);
-    QApplication::sendEvent(source, &e);
-}
-
-void waitForEvents(int ms)
-{
-    QEventLoop loop;
-    QTimer::singleShot(ms, &loop, &QEventLoop::quit);
-    loop.exec();
 }
 } // namespace
 

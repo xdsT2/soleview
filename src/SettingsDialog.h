@@ -28,6 +28,8 @@ class QResizeEvent;
 class QScrollArea;
 class QSpacerItem;
 class QSpinBox;
+class DockEditor;
+class DockStyleCard;
 class InputModeWatcher;
 class PillToggle;
 class QStackedWidget;
@@ -552,7 +554,6 @@ private:
     QLabel *m_browseLiveNote = nullptr;          // 「画面信息」页状态行（原外观页那条）
     QLabel *m_viewLiveNote = nullptr;            // 浏览页「翻页」组内的状态行（批次21 #81）
     QLabel *m_imageProcLiveNote = nullptr;       // 「渲染与画质」页状态行（批次21 #82/#83）
-    QLabel *m_dockLiveNote = nullptr;            // 「底栏与工具栏」页状态行（dock/style 即时项）
     QLabel *m_cacheLiveNote = nullptr;           // 「缓存与载入」页状态行（预读 / 瓦片 / RAW）
     QList<QLabel *> m_liveNotes;                 // 全部页内状态行（按控件归属定位用）
 
@@ -696,20 +697,15 @@ private:
     // 界面主题：单一 pop-up 字段，值 system / light / dark（2026-11-11 修订）。
     QComboBox *m_themeCombo = nullptr;
     PillToggle *m_blurMaterial = nullptr;  // 「磨砂材质」ui/blur_material（④ 接线生效）
-    // DOCK-2 底栏样式三选卡：隐藏 QComboBox 作为数据孪生，复用既有 LiveCombo
-    // 即时预览 / 关闭保留链路；三张卡片只负责可视化选中态与点击。
+    // 底栏页的布局、样式和运行态桥接均在 SettingsDialog.DockPage.cpp。
     QComboBox *m_dockStyleCombo = nullptr;
-    QList<QWidget *> m_dockCards;
+    QList<DockStyleCard *> m_dockCards;
+    DockEditor *m_dockEditor = nullptr;
     void refreshDockStyleCards();
-
-    // #9 底栏自定义：预览条 + 可用按钮区（类定义在 .cpp）。
-    QWidget *m_dockPreview = nullptr;
-    QStringList m_dockKeys;
-    std::function<void()> m_rebuildDockPalette;   // #69：布局变化后重建「可用按钮」区
-    std::function<void()> m_refreshDockSelBar;    // #110：预览条选中栏（名称 + 移出底栏）
-    void applyDockLayout(const QStringList &keys, bool persist);
-    void resetDockLayout();
-
+    void refreshDockIcons();
+    bool applyDockLayout(const QStringList &keys);
+    void loadDockEditor();
+    void resetDockRuntime();
 
     // —— 主题即时应用 ——
     // 主题是复合控件（跟随 + 浅色两个开关映射同一 config/theme），不走

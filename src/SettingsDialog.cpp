@@ -6,7 +6,6 @@
 #include "Chrome.h"
 #include "CommandCatalog.h"
 #include "DecodeService.h"
-#include "DockLayout.h"
 #include "DirectoryLoader.h"
 #include "LanguageRuntime.h"
 #include "PanoExtension.h"
@@ -2667,9 +2666,7 @@ void SettingsDialog::refreshDialogStyle()
     if (m_refreshAppMenuStyle) {
         m_refreshAppMenuStyle();
     }
-    if (m_rebuildDockPalette) {
-        m_rebuildDockPalette();
-    }
+    refreshDockIcons();
     update();
 }
 
@@ -3587,6 +3584,7 @@ bool SettingsDialog::importSettingsPath(const QString &path)
     }
     // 界面回填成导入后的值，并把待保存基线重置——避免关闭设置时把旧值又写回去。
     loadFromConfig();
+    loadDockEditor();
     captureImgProcBaseline();
     capturePendingBaseline(0);
     updatePendingNote();
@@ -3874,7 +3872,11 @@ bool SettingsDialog::writeValues(const QList<QPair<QString, QVariant>> &values, 
         if (s.contains(full))
             previousPresent.insert(full);
         previous.insert(full, s.value(full));
-        s.setValue(full, kv.second);
+        // 无效值代表重置该键，删除也必须覆盖上一次未成功的写入。
+        if (kv.second.isValid())
+            s.setValue(full, kv.second);
+        else
+            s.remove(full);
         if (retryable)
             m_pendingWrites.insert(kv.first, kv.second);
     }
@@ -4678,74 +4680,6 @@ void SettingsDialog::applyLiveCombo(int index, const QString &data)
     refreshDockStyleCards();
 }
 
-// DOCK-2：按隐藏孪生下拉的当前值刷新三张预览卡的高亮 / 勾选态。
-void SettingsDialog::applyDockLayout(const QStringList &keys, bool persist)
-{
-    if (!m_dockPreview)
-        return;
-    QStringList clean = keys.isEmpty() ? DockLayout::defaultOrder()
-                                       : DockLayout::sanitize(keys);
-    const QString joined = DockLayout::serialize(clean);
-    MainWindow *host = qobject_cast<MainWindow *>(parentWidget());
-    QString error;
-    if (host && !host->applyLiveSetting(QStringLiteral("dock/buttons"), joined, &error)) {
-        // 运行态没接受：列表退回当前生效顺序，不留半套状态。
-        const QString rawBase = Config::instance().settings()
-                                    .value(QStringLiteral("config/dock/buttons"), QString())
-                                    .toString();
-        clean = rawBase.trimmed().isEmpty() ? DockLayout::defaultOrder()
-                                            : DockLayout::sanitize(rawBase);
-        if (DockLayout::isDefault(clean))
-            clean = DockLayout::defaultOrder();
-        m_dockKeys = clean;
-        static_cast<DockPreviewBar *>(m_dockPreview)->setKeys(clean);
-        if (m_rebuildDockPalette)
-            m_rebuildDockPalette();
-        if (m_refreshDockSelBar)
-            m_refreshDockSelBar();
-        QMessageBox::warning(this, tr("设置"),
-                             tr("底栏按钮布局未能即时生效：%1（已恢复原值）").arg(error));
-        return;
-    }
-    m_dockKeys = clean;
-    static_cast<DockPreviewBar *>(m_dockPreview)->setKeys(clean);
-    if (m_rebuildDockPalette)
-        m_rebuildDockPalette();
-    if (m_refreshDockSelBar)
-        m_refreshDockSelBar();
-    if (!persist)
-        return;
-    if (DockLayout::isDefault(clean)) {
-        // 出厂序 = 未自定义：删键，未编辑过不产生配置。
-        QSettings &s = Config::instance().settings();
-        s.remove(QStringLiteral("config/dock/buttons"));
-        s.sync();
-    } else {
-        applyInstantValue(QStringLiteral("dock/buttons"), joined);
-    }
-}
-
-void SettingsDialog::resetDockLayout()
-{
-    applyDockLayout(DockLayout::defaultOrder(), true);
-}
-
-void SettingsDialog::refreshDockStyleCards()
-{
-    const QString cur = m_dockStyleCombo
-                            ? m_dockStyleCombo->currentData().toString()
-                            : QStringLiteral("floating");
-    for (QWidget *w : m_dockCards) {
-        // 列表项全部为本文件内 DockStyleCard，直转即可（该类无 Q_OBJECT，不能 qobject_cast）。
-        auto *card = static_cast<DockStyleCard *>(w);
-        if (card)
-            card->setSelected(card->key == cur);
-    }
-    // #110：预览条跟着样式联动（胶囊全圆角 / 贴底只留下方圆角）。
-    if (auto *bar = static_cast<DockPreviewBar *>(m_dockPreview))
-        bar->setStyleKey(cur);
-}
-
 QLabel *SettingsDialog::addLiveNote(QWidget *page)
 {
     if (!page || !page->layout())
@@ -5327,6 +5261,7 @@ void SettingsDialog::onReset()
     s.endGroup();
     m_forceSync = true;   // 直接改内存的批量变更，由关闭/后续写盘统一 sync
     loadFromConfig();
+    resetDockRuntime();
     captureImgProcBaseline();
     capturePendingBaseline(0);
 
@@ -5399,7 +5334,8 @@ void SettingsDialog::resetPageToDefaults(int index)
 
     if (m_folderDebounce)
         m_folderDebounce->stop();
-    m_pendingWrites.clear();
+    for (const QString &key : keys)
+        m_pendingWrites.remove(key);
     QSettings &s = Config::instance().settings();
     // 只删本页登记的键：缺键即出厂默认，默认值由 Config 的读取口提供。
     // 迁移标记（*_migrated）不在任何页的键表里，因此不会被页级重置清掉。
@@ -5407,6 +5343,8 @@ void SettingsDialog::resetPageToDefaults(int index)
         s.remove(QStringLiteral("config/") + k);
     m_forceSync = true;   // 批量内存变更，下面统一 sync
     loadFromConfig();
+    if (keys.contains(QStringLiteral("dock/buttons")))
+        resetDockRuntime();
     captureImgProcBaseline();
     capturePendingBaseline(0);
 
