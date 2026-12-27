@@ -180,6 +180,17 @@ function(soleview_enable_rar target)
     endif()
 endfunction()
 
+# 主程序与三组底栏测试共用这组对象，避免重复编译主窗口控件和绘制代码。
+add_library(soleview-chrome OBJECT
+    src/Chrome.cpp src/Chrome.h
+    src/ChromePaint.cpp
+    src/ControlBar.cpp src/ControlBar.h
+    src/ControlBar.Layout.cpp
+    src/ControlBar.Paint.cpp
+    src/HudShell.cpp src/HudShell.h)
+target_include_directories(soleview-chrome PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-chrome PRIVATE Qt6::Widgets Qt6::Svg)
+
 # 设置页的底栏编辑器与窗口事件测试链接同一份实现，修改交互无需重编所有设置页。
 add_library(soleview-dock-editor OBJECT
     src/DockEdit.cpp
@@ -300,8 +311,6 @@ add_executable(soleview WIN32
     src/DirWatchPolicy.h
     src/UncDirectoryWatcher.cpp
     src/UncDirectoryWatcher.h
-    src/HudShell.cpp
-    src/HudShell.h
     src/ExifParser.h
     src/RotateLossless.cpp
     src/RotateLossless.h
@@ -333,8 +342,6 @@ add_executable(soleview WIN32
     src/SettingsWindowGeometry.h
     src/PillToggle.cpp
     src/PillToggle.h
-    src/Chrome.cpp
-    src/Chrome.h
     src/CtxMenu.cpp
     src/StyledMenu.cpp
     src/CtxMenu.h
@@ -443,6 +450,7 @@ if(LIBPNG_FOUND)
 endif()
 
 target_link_libraries(soleview PRIVATE
+    soleview-chrome
     soleview-dock-editor
     Qt6::Widgets
     Qt6::Concurrent
@@ -1182,13 +1190,11 @@ if(BUILD_TESTING)
     # DOCK-2 底栏三档样式：映射回落 + 宽/窄档几何与轨道档位（离屏控件实测）。
     add_executable(soleview-dockstyle-test
         tests/unit/dock_style_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dockstyle-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dockstyle-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dockstyle-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME dockstyle.pure COMMAND soleview-dockstyle-test)
     soleview_reset_integrity_label(soleview-dockstyle-test)
 
@@ -1217,13 +1223,11 @@ if(BUILD_TESTING)
     # #9 底栏自定义布局：出厂序 / 规范化 / 序列化往返 / 应用落点 / 三外壳 / 窄档折叠（离屏控件实测）。
     add_executable(soleview-dock-layout-test
         tests/unit/dock_layout_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dock-layout-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dock-layout-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dock-layout-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME docklayout.pure COMMAND soleview-dock-layout-test)
     soleview_reset_integrity_label(soleview-dock-layout-test)
 
@@ -1242,13 +1246,11 @@ if(BUILD_TESTING)
     # #6 无损保存独立按钮：pending 态三样式 × 三档可见性 / 落位 / 命中区回归（离屏控件实测）。
     add_executable(soleview-dock-savepending-test
         tests/unit/dock_savepending_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dock-savepending-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dock-savepending-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dock-savepending-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME dock-savepending.pure COMMAND soleview-dock-savepending-test)
     soleview_reset_integrity_label(soleview-dock-savepending-test)
 
