@@ -9,6 +9,7 @@
 #include "DisplayFrame.h"
 #include "ExtraImageLoader.h"
 #include "LoadError.h"
+#include "ImageSourceStamp.h"
 #include "PsdLoader.h"
 #include "RawImageLoader.h"
 #include "SvgLoader.h"
@@ -33,8 +34,7 @@ struct Slot
 {
     QString path;
     QString matchKey;  // 分隔符/大小写归一后的比较键（Windows 大小写不敏感）
-    qint64 mtimeMs = 0;
-    qint64 sizeBytes = 0;
+    ImageSourceStamp source;
     Options opt;
     QImage image;
     bool started = false;   // 本槽已认领一个目标（即使还没解完）
@@ -195,8 +195,7 @@ bool consume(Slot slot, const Options &expected, QImage *out)
 {
     if (slot.image.isNull() || !sameOptions(slot.opt, expected))
         return false;
-    const QFileInfo info(slot.path);
-    if (info.size() != slot.sizeBytes || info.lastModified().toMSecsSinceEpoch() != slot.mtimeMs)
+    if (!slot.source.matches(ImageSourceStamp::read(QFileInfo(slot.path))))
         return false;
     if (out)
         *out = std::move(slot.image);
@@ -247,8 +246,7 @@ void start(const QString &path)
     Slot slot;
     slot.path = canonical;
     slot.matchKey = bootMatchKey(canonical);
-    slot.mtimeMs = fi.lastModified().toMSecsSinceEpoch();
-    slot.sizeBytes = fi.size();
+    slot.source = ImageSourceStamp::read(fi);
     slot.opt = optionsFromConfig();
     slot.started = true;
 

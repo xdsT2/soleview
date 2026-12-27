@@ -2,6 +2,7 @@
 
 #include <QCache>
 #include <QHash>
+#include <QImage>
 #include <QList>
 #include <QObject>
 #include <QSet>
@@ -14,8 +15,8 @@
 #include "DecodeQueue.h"
 #include "DecodeService.h"
 #include "LoadError.h"
+#include "ImageSourceStamp.h"
 
-class QImage;
 class QTimer;
 
 // 异步解码 + 二级缓存（缩略图 / 原图）。
@@ -180,15 +181,15 @@ private:
     // Temp/imageproc-live-probe.txt；未置位时是空函数，不影响正常路径。
     void probeLog(const QString &line) const;
 
-    QCache<QString, QImage> m_fullCache;
-    // P0-d：就绪帧条目新鲜度元数据，与 m_fullCache 同键平行存放。
-    struct FrameMeta {
-        qint64 mtimeSec = 0;       // 图源最后修改时间（秒）；包内条目为 0（不参与比对）
-        qint64 sizeBytes = 0;      // 图源字节数；包内条目为 0
-        bool imageIcc = true;      // 生成该帧时的「图片内嵌 ICC」开关快照
-        bool hdrTonemap = false;   // 生成该帧时的 HDR tone map 开关快照
+    // 让像素和来源信息随同一个 QCache 条目一起淘汰。缩小预算、自动 LRU
+    // 和超大帧拒收时，不再遗留脱离图像的元数据。
+    struct CachedFrame {
+        QImage image;
+        ImageSourceStamp source;
+        bool imageIcc;
+        bool hdrTonemap;
     };
-    QHash<QString, FrameMeta> m_fullMeta;
+    QCache<QString, CachedFrame> m_fullCache;
     int m_limitMb = 300;        // 当前原图缓存上限（MB，运行态口径）
     int m_hits = 0;             // requestFull 时原图缓存命中次数
     int m_misses = 0;           // requestFull 时未命中次数

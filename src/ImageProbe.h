@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ImageFacts.h"
+#include "ImageSourceStamp.h"
 
 #include <QCache>
 #include <QFutureWatcher>
@@ -43,8 +44,7 @@ signals:
 private:
     struct Entry {
         ImageProbeResult result;
-        qint64 mtimeMs = 0;
-        qint64 size = -1;
+        ImageSourceStamp source;
     };
 
     static Entry readEntry(const QString &path, const Entry &cached);

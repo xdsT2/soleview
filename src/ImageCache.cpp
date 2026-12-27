@@ -9,7 +9,6 @@
 #include <QCoreApplication>
 
 #include <QFutureWatcher>
-#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -100,243 +99,6 @@ LoadErrorCategory classifyByMagic(const QString &path)
                        || ani || pcx || sgi || pamPfm || ras || ff || dpx || jp2
                        || kraOra || xwd || wmfEmf || tgaBySuffix || svg;
     return known ? LoadErrorCategory::Corrupt : LoadErrorCategory::Unsupported;
-}
-
-// ---- 无压缩 classic TIFF 的 stride 快帧 ----
-// Qt 的 tiff 插件谎报支持 ScaledSize，comp=1 的大 TIFF 实际会整图解码：top100 里
-// 6200²、18281×10283 这类样本翻页时先卡住再清。这里只读 IFD0 的 StripOffsets，
-// 按目标预览尺寸做行抽样（只读被采样的行，O(预览行数 × 行宽) 磁盘量），
-// 不解整图、不引入新解码器。只处理 classic / compression=1 / planar=1 /
-// 8 或 16bit / 大小端；其余（LZW、分平面、浮点、压缩）返回空交回 QImageReader。
-namespace TiffFast {
-
-quint16 rd16(const QByteArray &b, int p, bool le)
-{
-    if (p < 0 || p + 2 > b.size()) return 0;
-    return le ? (quint16(uchar(b.at(p))) | (quint16(uchar(b.at(p + 1))) << 8))
-              : (quint16(uchar(b.at(p))) << 8 | quint16(uchar(b.at(p + 1))));
-}
-
-quint32 rd32(const QByteArray &b, int p, bool le)
-{
-    if (p < 0 || p + 4 > b.size()) return 0;
-    return le ? (quint32(uchar(b.at(p))) | (quint32(uchar(b.at(p + 1))) << 8)
-                 | (quint32(uchar(b.at(p + 2))) << 16) | (quint32(uchar(b.at(p + 3))) << 24))
-              : (quint32(uchar(b.at(p))) << 24 | (quint32(uchar(b.at(p + 1))) << 16)
-                 | (quint32(uchar(b.at(p + 2))) << 8) | quint32(uchar(b.at(p + 3))));
-}
-
-struct Layout
-{
-    quint32 width = 0;
-    quint32 height = 0;
-    quint16 compression = 0;
-    quint16 photometric = 0;
-    quint16 planar = 0;
-    quint16 spp = 0;
-    quint16 bits = 0;
-    quint32 rowsPerStrip = 0;
-    QVector<quint64> stripOffsets;
-    QVector<quint64> stripCounts;
-};
-
-// 取 IFD 条目的数值数组：<=4 字节内联，否则按偏移去文件里读。
-bool tagValues(QFile &f, const QByteArray &entry, bool le, QVector<quint32> &vals)
-{
-    const quint16 type = rd16(entry, 2, le);
-    const quint32 count = rd32(entry, 4, le);
-    const int unit = (type == 1 || type == 2) ? 1 : (type == 3 ? 2 : (type == 4 ? 4 : 0));
-    if (unit == 0 || count == 0 || count > 1000000u)
-        return false;
-    const qint64 bytes = qint64(unit) * qint64(count);
-    QByteArray raw;
-    if (bytes <= 4) {
-        raw = entry.mid(8, int(bytes));
-    } else {
-        const quint32 off = rd32(entry, 8, le);
-        if (off == 0 || !f.seek(off)) return false;
-        raw = f.read(bytes);
-        if (raw.size() != bytes) return false;
-    }
-    vals.clear();
-    vals.reserve(int(count));
-    for (quint32 i = 0; i < count; ++i) {
-        if (type == 1 || type == 2) vals.append(uchar(raw.at(int(i))));
-        else if (type == 3) vals.append(rd16(raw, int(i * 2), le));
-        else vals.append(rd32(raw, int(i * 4), le));
-    }
-    return true;
-}
-
-bool parse(const QString &path, Layout &L)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return false;
-    const QByteArray head = f.read(8);
-    if (head.size() != 8) return false;
-    const bool le = head.startsWith("II");
-    if (!le && !head.startsWith("MM")) return false;
-    if (rd16(head, 2, le) != 42) return false;
-    const quint32 ifdOff = rd32(head, 4, le);
-    if (ifdOff < 8 || !f.seek(ifdOff)) return false;
-
-    const QByteArray cntRaw = f.read(2);
-    if (cntRaw.size() != 2) return false;
-    const quint16 n = rd16(cntRaw, 0, le);
-    if (n == 0 || n > 4096) return false;
-    const QByteArray entries = f.read(qint64(n) * 12);
-    if (entries.size() != qint64(n) * 12) return false;
-
-    QVector<quint32> bits;
-    for (quint16 i = 0; i < n; ++i) {
-        const QByteArray e = entries.mid(int(i) * 12, 12);
-        const quint16 tag = rd16(e, 0, le);
-        if (tag != 256 && tag != 257 && tag != 258 && tag != 259 && tag != 262
-            && tag != 273 && tag != 277 && tag != 278 && tag != 279 && tag != 284)
-            continue;
-        QVector<quint32> v;
-        if (!tagValues(f, e, le, v)) continue;
-        if (v.isEmpty()) continue;
-        switch (tag) {
-        case 256: L.width = v.first(); break;
-        case 257: L.height = v.first(); break;
-        case 258: bits = v; break;
-        case 259: L.compression = quint16(v.first()); break;
-        case 262: L.photometric = quint16(v.first()); break;
-        case 273: for (quint32 x : v) L.stripOffsets.append(x); break;
-        case 277: L.spp = quint16(v.first()); break;
-        case 278: L.rowsPerStrip = v.first(); break;
-        case 279: for (quint32 x : v) L.stripCounts.append(x); break;
-        case 284: L.planar = quint16(v.first()); break;
-        default: break;
-        }
-        // tagValues 可能移动了文件游标，下一次条目值读取都按自己的偏移 seek。
-    }
-    if (L.compression != 1 || L.planar != 1) return false;   // 只接无压缩、分块（chunky）
-    if (L.width == 0 || L.height == 0 || L.spp < 1 || L.spp > 8) return false;
-    if (L.photometric != 1 && L.photometric != 2) return false;  // 灰度 / RGB
-    // RGB 至少要 3 个样本/像素：畸形文件 photo=2+spp=1 会让 sample() 的
-    // sampleAt(0/1/2) 越过单样本缓冲读出垃圾像素（QByteArray::at 有界不崩）。
-    if (L.photometric == 2 && L.spp < 3) return false;
-    if (L.rowsPerStrip == 0) return false;
-    if (bits.isEmpty()) return false;
-    if (bits.size() == 1) bits.fill(bits.first(), L.spp);
-    if (bits.size() < L.spp) return false;
-    L.bits = quint16(bits.first());
-    if (L.bits != 8 && L.bits != 16) return false;
-    for (quint32 b : bits) if (quint16(b) != L.bits) return false;
-    const quint64 strips = (quint64(L.height) + L.rowsPerStrip - 1) / L.rowsPerStrip;
-    if (L.stripOffsets.size() < int(strips) || L.stripCounts.size() < int(strips))
-        return false;
-    return true;
-}
-
-QImage sample(const QString &path, const Layout &L, const QSize &scaled)
-{
-    if (scaled.width() <= 0 || scaled.height() <= 0) return {};
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    const qint64 fileSize = f.size();
-    const bool le = f.read(2) == QByteArray("II");
-    const int bytesPerSample = L.bits / 8;
-    const qint64 rowBytes = qint64(L.width) * L.spp * bytesPerSample;
-    if (rowBytes <= 0 || rowBytes > 16 * 1024 * 1024) return {};
-
-    QImage img(scaled, QImage::Format_RGB32);
-    if (img.isNull()) return {};
-    QByteArray rowBuf;
-    QVector<quint32> srcX(scaled.width());
-    for (int i = 0; i < scaled.width(); ++i)
-        srcX[i] = quint32((quint64(i) * L.width) / quint64(scaled.width()));
-
-    for (int j = 0; j < scaled.height(); ++j) {
-        const quint64 srcY = (quint64(j) * L.height) / quint64(scaled.height());
-        const quint64 strip = srcY / L.rowsPerStrip;
-        const quint64 inStrip = srcY % L.rowsPerStrip;
-        if (strip >= quint64(L.stripOffsets.size())) return {};
-        const qint64 off = qint64(L.stripOffsets[int(strip)]) + qint64(inStrip) * rowBytes;
-        const qint64 avail = qint64(L.stripCounts[int(strip)]) - qint64(inStrip) * rowBytes;
-        if (off < 0 || avail < rowBytes || off + rowBytes > fileSize) return {};
-        if (!f.seek(off)) return {};
-        rowBuf.resize(int(rowBytes));
-        if (f.read(rowBuf.data(), rowBytes) != rowBytes) return {};
-
-        QRgb *line = reinterpret_cast<QRgb *>(img.scanLine(j));
-        for (int i = 0; i < scaled.width(); ++i) {
-            const qint64 p = qint64(srcX[i]) * L.spp * bytesPerSample;
-            if (p < 0 || p + qint64(L.spp) * bytesPerSample > rowBytes) return {};
-            auto sampleAt = [&](quint16 c) -> uchar {
-                const qint64 q = p + qint64(c) * bytesPerSample;
-                if (bytesPerSample == 1) return uchar(rowBuf.at(int(q)));
-                const quint16 v = le ? (quint16(uchar(rowBuf.at(int(q))))
-                                        | (quint16(uchar(rowBuf.at(int(q + 1)))) << 8))
-                                     : (quint16(uchar(rowBuf.at(int(q)))) << 8
-                                        | quint16(uchar(rowBuf.at(int(q + 1)))));
-                return uchar(v >> 8);   // 16bit 取高 8 位，与 makeImage 的降采样口径一致
-            };
-            if (L.photometric == 1) {
-                const uchar g = sampleAt(0);
-                line[i] = qRgb(g, g, g);
-            } else {
-                line[i] = qRgb(sampleAt(0), sampleAt(1), sampleAt(2));
-            }
-        }
-    }
-    return img;
-}
-
-} // namespace TiffFast
-
-// D2-1 快帧：按视口尺寸降采样读一帧；后端不支持 / 读回尺寸不符就返回空图，
-// 调用方静默退回全量。RAW/PSD/SVG 不走这里（各自 loader 没有廉价降采样路径）。
-QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
-{
-    if (!previewSize.isValid()) {
-        return QImage();
-    }
-    QImageReader fast(path);
-    fast.setAutoTransform(true);
-    QSize src = fast.size();
-    if (!src.isValid() || src.width() <= 0 || src.height() <= 0) {
-        return QImage();
-    }
-    // EXIF 旋转 90/270 时 size() 是转之前的，先转置再按视口适配
-    const QImageIOHandler::Transformations t = fast.transformation();
-    const bool swapsAxes = t.testFlag(QImageIOHandler::TransformationRotate90);
-    if (swapsAxes)
-        src.transpose();
-    // 快帧只负责降采样。小图直接走全量，是否拉伸由画布的缩放策略决定。
-    if (src.width() <= previewSize.width() && src.height() <= previewSize.height())
-        return {};
-    const QSize scaled = src.scaled(previewSize, Qt::KeepAspectRatio);
-    if (scaled.isEmpty()) {
-        return QImage();
-    }
-
-    // 无压缩 classic TIFF 走自己的 stride 抽样：Qt 的 tiff 插件对这类文件
-    // supportsOption(ScaledSize) 直接返回 false（实测 top100 的 comp=1 样本），
-    // 所以这条路径必须放在插件能力检查之前。布局尺寸与 QImageReader 看到的
-    // 不一致时（内嵌缩略图 / SubIFD）不接管，交回原路径。
-    const QByteArray format = fast.format().toLower();
-    const bool mayBeTiff = format.isEmpty() || format == "tif" || format == "tiff";
-    TiffFast::Layout layout;
-    if (mayBeTiff && t == QImageIOHandler::TransformationNone && TiffFast::parse(path, layout)
-        && QSize(int(layout.width), int(layout.height)) == src) {
-        const QImage stride = TiffFast::sample(path, layout, scaled);
-        if (!stride.isNull())
-            return stride;
-    }
-
-    // 门限外的图不走进插件预览车道：个别插件（TIFF/BMP）会忽略 ScaledSize
-    // 直接整图解码，22000² 1-bit 就能抬到 ~920 MB 峰值（BUG-20261127-02）。
-    if (!fast.supportsOption(QImageIOHandler::ScaledSize) || DecodeLimits::exceeds(src)) {
-        return QImage();
-    }
-    // 插件先按文件原始轴缩放，再由 autoTransform 旋转。
-    fast.setScaledSize(swapsAxes ? scaled.transposed() : scaled);
-    const QImage prev = fast.read();
-    // 个别插件谎报支持 ScaledSize：读回尺寸不符就当没有快帧
-    return (prev.isNull() || prev.size() != scaled) ? QImage() : prev;
 }
 
 // D2-3 L2：转成上屏最省事的格式（无 alpha 用 RGB32、有 alpha 用
@@ -475,92 +237,6 @@ ImageCache::~ImageCache()
     }
 }
 
-void ImageCache::setFullCacheLimit(int mb)
-{
-    // 与 Config::cacheSizeMb() 同一夹取口径（64..4096）：设置页数值框、命令行
-    // 与验收探针都走这里，越界值按边界生效，运行态不会出现第三套范围（批次04 #22）。
-    m_limitMb = qBound(64, mb, 4096);
-    m_fullCache.setMaxCost(qint64(m_limitMb) * 1024 * 1024);
-    // #78：setMaxCost 会在内部静默淘汰条目（缩小上限时尤其明显），必须回填，
-    // 否则账本停在旧高位、下一次 reserve 误判预算不足。
-    syncLedgerCacheBytes();
-    probeLog(QStringLiteral("cache_limit mb=%1 used=%2 limit_bytes=%3")
-                 .arg(m_limitMb)
-                 .arg(m_fullCache.totalCost())
-                 .arg(qint64(m_limitMb) * 1024 * 1024));
-}
-
-void ImageCache::probeLog(const QString &line) const
-{
-    if (!qEnvironmentVariableIsSet("SOLEVIEW_IMAGEPROC_PROBE")
-        && !qEnvironmentVariableIsSet("QUIKVIEW_IMAGEPROC_PROBE")) {
-        return;
-    }
-    QFile f(QStringLiteral("Temp/imageproc-live-probe.txt"));
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
-        return;
-    }
-    f.write(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz"))
-                .toUtf8());
-    f.write(" ");
-    f.write(line.toUtf8());
-    f.write("\n");
-}
-
-QImage ImageCache::cachedFull(const QString &path) const
-{
-    return cacheFresh(path) ? *m_fullCache.object(path) : QImage();
-}
-
-void ImageCache::removeFullEntry(const QString &path)
-{
-    m_fullCache.remove(path);
-    m_fullMeta.remove(path);
-    syncLedgerCacheBytes();   // #78：单条淘汰也要降水位
-}
-
-// #78：主帧缓存字节的唯一回填点。集中到一处，避免「清空但忘了回填」再次发生
-// （clear()/clearFull() 曾长期漏回填，账本停在旧高位，见 #78）。
-void ImageCache::syncLedgerCacheBytes()
-{
-    DecodeService::instance().ledger().setMainCacheBytes(m_fullCache.totalCost());
-}
-
-bool ImageCache::cacheFresh(const QString &path) const
-{
-    if (!m_fullCache.contains(path)) {
-        return false;
-    }
-    const auto it = m_fullMeta.constFind(path);
-    if (it == m_fullMeta.constEnd()) {
-        // 无元数据的旧条目：不作沿用，交出去重做（const 方法内不就地删，调用方按需 remove）。
-        return false;
-    }
-    const FrameMeta &meta = it.value();
-    // 选项维度：帧是按某档 ICC / tone map 准备的，开关变了旧帧不得复用。
-    if (meta.imageIcc != Config::instance().imageIcc()
-        || meta.hdrTonemap != Config::instance().hdrTonemap()) {
-        return false;
-    }
-    // 图源内容维度：包内条目不是独立磁盘文件，mtime/size 不参与比对（归档整体新鲜度
-    // 由 forgetPath / evictArchive 管）。普通文件比对最后修改时间与字节数，同路径被
-    // 外部覆盖后旧帧立即作废。
-    if (!ArchiveStore::isEntryPath(path)) {
-        // #53：网络路径的 exists/lastModified/size 在 GUI 线程要跑三个 SMB 往返，
-        // 掉线时每个都可能卡几十秒；而翻页/删除后前进每次都命中缓存，等于每张都卡。
-        // 这里只信缓存里的元数据，文件被删/被换由 forgetPath / evictDirectory 兜底。
-        if (PathNormalize::isUncPath(path)) {
-            return true;
-        }
-        const QFileInfo fi(path);
-        if (!fi.exists() || fi.lastModified().toSecsSinceEpoch() != meta.mtimeSec
-            || fi.size() != meta.sizeBytes) {
-            return false;
-        }
-    }
-    return true;
-}
-
 void ImageCache::bumpGeneration()
 {
     // 先取消旧令牌：在飞任务在下一个检查点直接放弃剩余重活；再换新令牌给
@@ -587,15 +263,12 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
     m_lastRequestedPath = path;
     m_previewSeq->fetch_add(1, std::memory_order_acq_rel);
     markForeground();
-    // #40：启动预解码结果只在「图源 + 选项」全一致时才收；收下后直接进缓存，
-    // 下面的命中路径照常走，不会出现第二次全量解码，也不改变上屏时序。
-    if (!cacheFresh(path)) {
-        QImage preloaded;
-        if (BootPreloader::take(path, &preloaded) && !preloaded.isNull()) {
-            insertFull(path, preloaded);
-        }
-    }
-    const bool fresh = !m_forceFull.contains(path) && cacheFresh(path);
+    // 只检查一次文件快照。即使就绪帧大于缓存容量，当前请求仍可直接消费，
+    // 不必因 QCache 拒绝收留而重新从磁盘解码。
+    QImage ready = cachedFull(path);
+    if (ready.isNull() && BootPreloader::take(path, &ready) && !ready.isNull())
+        insertFull(path, ready);
+    const bool fresh = !m_forceFull.contains(path) && !ready.isNull();
     // #67 性能页：只记录真实命中/未命中，供 HUD「缓存状态」行使用。
     PerfProbe::mark(PerfProbe::currentSeq(), fresh ? "cache-hit" : "cache-miss", "");
     if (fresh)
@@ -687,9 +360,8 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
         // 空闲时缓存命中直接上屏；忙时也必须排队，否则会插队破坏
         // 「emit 顺序 == requestFull 调用顺序」
         m_fullEmitted.insert(path);
-        const QImage cached = *m_fullCache.object(path);
-        emit fullReady(path, cached, false);
-        scheduleUpgradeIfOverview(path, cached);
+        emit fullReady(path, ready, false);
+        scheduleUpgradeIfOverview(path, ready);
         unmarkIfIdle();   // 同步命中：无后台解码，立即解除前台冻结
         return;
     }
@@ -720,36 +392,6 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
     if (!hasCurrentGenWork()) {
         startNext();
     }
-}
-
-void ImageCache::insertFull(const QString &path, const QImage &img)
-{
-    // 缓存成本按字节计，QCache 才会真的按容量 LRU 淘汰
-    // （此前 insert 不传成本=每条记 1，512MB 上限形同虚设）
-    m_fullCache.insert(path, new QImage(img),
-                       static_cast<int>(qMin<qint64>(img.sizeInBytes(), qint64(INT_MAX))));
-    // P0-d：记录该就绪帧生成时的图源新鲜度与选项快照，供命中时校验防错帧。
-    FrameMeta meta;
-    meta.imageIcc = Config::instance().imageIcc();
-    meta.hdrTonemap = Config::instance().hdrTonemap();
-    if (!ArchiveStore::isEntryPath(path)) {
-        // #53：UNC 路径的 lastModified/size 是两次 SMB 往返，掉线时会把 GUI 线程
-        // 按在超时里。UNC 帧不记录图源新鲜度（cacheFresh 对 UNC 同样不比对），
-        // 文件被删/被换由 forgetPath / evictDirectory 兜底。
-        if (!PathNormalize::isUncPath(path)) {
-            const QFileInfo fi(path);
-            meta.mtimeSec = fi.lastModified().toSecsSinceEpoch();
-            meta.sizeBytes = fi.size();
-        }
-    }
-    m_fullMeta.insert(path, meta);
-    // S2.5 内存账本：主帧缓存实际占用回填账本（供 overBudget / 淘汰决策）。
-    syncLedgerCacheBytes();
-    probeLog(QStringLiteral("cache_insert file=%1 bytes=%2 used=%3 limit_mb=%4")
-                 .arg(QFileInfo(path).fileName())
-                 .arg(img.sizeInBytes())
-                 .arg(m_fullCache.totalCost())
-                 .arg(m_limitMb));;
 }
 
 void ImageCache::preload(const QString &path)
@@ -798,10 +440,11 @@ void ImageCache::startNextPreload()
     probeLog(QStringLiteral("preload_start file=%1 starts=%2")
                  .arg(QFileInfo(path).fileName())
                  .arg(m_preloadStarts));
-    const float hdrEv = m_hdrEv;
     const quint64 exposureGeneration = m_hdrExposureGeneration;
     auto slot = std::make_shared<LaneSlot>(DecodeService::Lane::Background);
-    QtConcurrent::run(DecodeService::instance().pool(), [this, guard = QPointer<ImageCache>(this), path, exposureGeneration, slot]() {
+    // 结果由队列回调送回缓存，后台名额由 slot 随任务释放。
+    (void)QtConcurrent::run(DecodeService::instance().pool(),
+                            [this, guard = QPointer<ImageCache>(this), path, exposureGeneration, slot]() {
         QImage img;
         // #77：预读必须先在账本里占额度，否则解码期间的像素缓冲对账本完全不可见
         // （inFlightBytes 不抬、overBudget 判不出、inFlightHeadroom 虚高）。
@@ -902,10 +545,10 @@ void ImageCache::requestDragPreview(const QString &path, const QSize &size)
     m_dragMuted = false;   // 又回到拖动：重新允许上屏
     m_dragSize = size;
     // 全图缓存优先（拖动方向已经走过的那张站住就用它，0ms），其次拖动预览缓存
-    if (cacheFresh(path)) {
+    if (const QImage cached = cachedFull(path); !cached.isNull()) {
         m_dragPending.clear();
         unmarkIfIdle();   // 同步命中：无后台解码，别把 Background 车道冻住
-        emit dragPreviewReady(path, *m_fullCache.object(path));
+        emit dragPreviewReady(path, cached);
         return;
     }
     if (m_dragCache.contains(path)) {
@@ -1006,10 +649,11 @@ void ImageCache::startNext()
 {
     while (!m_queue.isEmpty() && !hasCurrentGenWork()) {
         const QString path = m_queue.takeNext();
-        if (!m_forceFull.contains(path) && cacheFresh(path)) {
+        const QImage cached = m_forceFull.contains(path) ? QImage{} : cachedFull(path);
+        if (!cached.isNull()) {
             // 排队期间被缓存命中（如先前的解码完成入缓存）：按序直接上屏
             m_fullEmitted.insert(path);
-            emit fullReady(path, *m_fullCache.object(path), false);
+            emit fullReady(path, cached, false);
             continue;
         }
         PerfProbe::mark(PerfProbe::currentSeq(), "decode-start", "");
@@ -1060,156 +704,6 @@ void ImageCache::unmarkIfIdle()
         m_foregroundActive = false;
         DecodeService::instance().endInteractive();
     }
-}
-
-// S2.5 内存账本淘汰器：按 QCache 的插入序（近似 LRU，QCache 内部就是按最近使用
-// 排序）淘汰「非当前显示帧」的全图条目，腾出 needBytes。只允许 GUI 线程调用。
-qint64 ImageCache::evictForBudget(qint64 needBytes)
-{
-    if (needBytes <= 0) {
-        return 0;
-    }
-    qint64 freed = 0;
-    const QList<QString> keys = m_fullCache.keys();
-    for (const QString &key : keys) {
-        if (freed >= needBytes) {
-            break;
-        }
-        // 绝不淘汰当前显示帧：它是用户正在看的这张。
-        if (!m_lastRequestedPath.isEmpty() && key == m_lastRequestedPath) {
-            continue;
-        }
-        const QImage *img = m_fullCache.object(key);
-        const qint64 bytes = img ? img->sizeInBytes() : 0;
-        removeFullEntry(key);
-        freed += bytes;
-    }
-    if (freed > 0) {
-        syncLedgerCacheBytes();
-        probeLog(QStringLiteral("budget_evict freed=%1 used=%2")
-                     .arg(freed).arg(m_fullCache.totalCost()));
-    }
-    return freed;
-}
-
-bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSize,
-                                    quint64 generation,
-                                    const std::shared_ptr<std::atomic<bool>> &cancel)
-{
-    if (path.isEmpty() || !previewSize.isValid() || !cancel) {
-        return false;
-    }
-    // 提交时在 GUI 线程读一次配置（跨线程读 QSettings 不安全），与全量车道同口径。
-    const bool previewLive = m_previewLiveKnown.load();
-    const bool previewOn = previewLive ? m_previewLiveOn.load()
-                                       : Config::instance().previewMode();
-    if (!previewOn) {
-        return false;
-    }
-    // #73：能走全览降采样的大图，全量车道已经是一次低成本读取（3.3 s / 十几 MB），
-    // 预览车道再解一遍只会互相抢 CPU（实测同一张 152 MB PNG 并行解，两条路各慢到
-    // 6.2 s）。这里直接放弃预览，把这张图完全交给全量车道。
-    if (RegionProvider::supportsOverview(path)) {
-        // #53：UNC 上这次头探测是 GUI 线程的 SMB 读（QImageReader::size 会 open）。
-        // 网络 PNG 直接放弃预览车道：大图预览会再读一遍网络，双读比省下的首帧更亏。
-        if (PathNormalize::isUncPath(path)) {
-            return false;
-        }
-        const QSize size = RegionProvider::probeSize(path);
-        if (size.isEmpty() || RegionProvider::wantsOverview(size, previewSize)) {
-            return false;
-        }
-    }
-    const bool noRaw = Config::instance().noRawLoad();
-    const bool rawThumb = Config::instance().rawThumbnail();
-    if (isRawFilePath(path) && (noRaw || !rawThumb)) {
-        return false;
-    }
-    // 同一代次内去重；旧代次的在飞条目允许被新代次覆盖（A→B→A 快速回跳）。
-    // 初始代次就是 0，缺键时不能用 value(path, 0) 伪造一次命中。
-    const auto pending = m_previewInFlight.constFind(path);
-    if (pending != m_previewInFlight.cend() && pending.value() == generation) {
-        return true;   // 同代次已有预览在飞：调用方可以安全地只等它
-    }
-    m_previewInFlight.insert(path, generation);
-    const quint64 previewSeq = m_previewSeq->load(std::memory_order_acquire);
-
-    // 预览快车道走 InteractiveFast 车道（轻活、专接普通图与快帧，不被大图堵死）。
-    const auto previewSeqPtr = m_previewSeq;   // shared_ptr 副本，worker 跨线程读不碰 this
-    DecodeService::instance().submit(DecodeService::Lane::InteractiveFast,
-                      [this, guard = QPointer<ImageCache>(this), path, previewSize, generation,
-                       previewSeq, cancel, rawThumb, previewSeqPtr]() {
-        // 取消/换代检测：cancel 在换代时被置真，previewSeq 落后表示又有新 requestFull。
-        // 不读 this 的 m_generation/m_previewSeq——那些是 owner 成员，退出时 worker
-        // 若还在跑会悬空。
-        const auto stale = [previewSeq, cancel, previewSeqPtr]() {
-            return cancel->load()
-                || previewSeq != previewSeqPtr->load(std::memory_order_acquire);
-        };
-        QImage img;
-        if (ArchiveStore::isEntryPath(path)) {
-            if (!stale()) {
-                QString ignored;
-                img = ArchiveStore::decode(path, previewSize, &ignored);
-            }
-        } else if (PsdLoader::isPsdPath(path) || SvgLoader::isSvgPath(path)) {
-            // PSD/SVG 没有「按比例读一帧」的廉价路径：全量车道本身就是一次
-            // 合成/栅格化，再解一遍预览只会翻倍耗时。
-        } else if (ExtraImageLoader::isExtraPath(path)) {
-            if (!stale()) {
-                img = scaledReaderPreview(path, previewSize);
-            }
-        } else if (isRawFilePath(path)) {
-            // RAW 内嵌缩略图通常几十毫秒：先顶住首屏，全尺寸在重车道继续解。
-            if (!stale() && rawThumb) {
-                img = loadRawThumbnail(path);
-            }
-        } else if (!stale()) {
-            img = scaledReaderPreview(path, previewSize);
-        }
-        // 取消后也回主线程清在飞标记；img 为空时 finishPreview 只做清理。
-        // 回主线程用 guard 判活（owner 销毁后不投递），functor 捕获 this（执行时存活）。
-        QMetaObject::invokeMethod(guard, [this, path, img, generation]() {
-            finishPreview(path, img, generation);
-        }, Qt::QueuedConnection);
-    });
-    return true;
-}
-
-void ImageCache::finishPreview(const QString &path, const QImage &img, quint64 generation)
-{
-    const auto pending = m_previewInFlight.find(path);
-    if (pending == m_previewInFlight.end() || pending.value() != generation) {
-        unmarkIfIdle();
-        return;
-    }
-    m_previewInFlight.erase(pending);
-    const bool current = generation == m_generation.load();
-    if (current && img.isNull() && m_deferredFull.remove(path) > 0
-        && path == m_lastRequestedPath) {
-        // 预览不可用（含原图更小）时续上同一请求。重新 requestFull 会再试一次
-        // 已失败的预览，还会把回退误计为高频翻页，改变队列的代次。
-        m_queue.push(path, false, ++m_queueOrder);
-        startNext();
-    }
-    unmarkIfIdle();
-    if (!current || img.isNull())
-        return;
-    // 顺序翻页不换代次：只允许「最新目标」的预览落屏，旧页预览晚到不能盖回去。
-    if (path != m_lastRequestedPath) {
-        return;
-    }
-    if (m_fullEmitted.contains(path) || cacheFresh(path)) {
-        return;
-    }
-    emit previewReady(path, img);
-}
-
-void ImageCache::setPreviewModeLive(bool known, bool on)
-{
-    // 主线程写入、解码线程读取：只改两个原子量，不碰队列与缓存。
-    m_previewLiveKnown.store(known);
-    m_previewLiveOn.store(on);
 }
 
 void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
@@ -2192,7 +1686,6 @@ void ImageCache::startThumbJobs()
 void ImageCache::clear()
 {
     m_fullCache.clear();
-    m_fullMeta.clear();
     m_thumbCache.clear();
     m_thumbDisplay.clear();
     m_thumbQueue.clear();
@@ -2210,7 +1703,6 @@ void ImageCache::clearFull()
     m_fullInFlight.clear();
     bumpGeneration();   // 已清掉的任务即使回来也不再被认作当前结果
     m_fullCache.clear();
-    m_fullMeta.clear();
     m_queue.clear();
     m_preloadQueue.clear();
     m_preloadPath.clear();
@@ -2252,7 +1744,7 @@ void ImageCache::invalidateDirectory(const QString &dirPath)
     const QList<QString> keys = m_fullCache.keys();
     for (const QString &key : keys) {
         if (key.startsWith(prefix, Qt::CaseInsensitive)) {
-            removeFullEntry(key);   // 一并清 m_fullMeta
+            removeFullEntry(key);
         }
     }
 }

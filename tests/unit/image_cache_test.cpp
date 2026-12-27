@@ -385,6 +385,15 @@ int checkOpenPipeline(const QTemporaryDir &tmp)
         CHECK(!BootPreloader::takeBlocking(first, &frame, 3000, expected));
     BootPreloader::reset();
 
+    {
+        ImageCache cache;
+        cache.requestFull(first, {}, true);
+        CHECK(waitUntil(cache, [&]() { return cache.cacheFresh(first); }));
+        const auto c = stamp(1700000000700LL);
+        if (c != b)
+            CHECK(cache.cachedFull(first).isNull());
+    }
+
     // A 仍在解码，另一个消费者在等 A，此时 B 取代 A。旧消费者及迟到的
     // A 完成信号都不能清掉 B。刻意加一段可控的解码延迟覆盖交错顺序。
     qputenv("SOLEVIEW_BOOT_PRELOAD_DELAY_MS", "400");
@@ -445,6 +454,22 @@ int checkOpenPipeline(const QTemporaryDir &tmp)
     cache.requestFull(portrait, QSize(160, 120), true, true);
     CHECK(waitUntil(cache, [&]() { return preview.isValid() || !collector.fullSizes.isEmpty(); }));
     CHECK(preview == QSize(80, 120));
+
+    // 就绪帧略大于最小缓存上限。缓存可以拒收，但当前目标不应重解。
+    {
+        const QSize dimensions(4128, 4096);
+        const auto uncached = writePng(tmp, "large-frame.png", dimensions, Qt::cyan);
+        ImageCache smallCache;
+        smallCache.setFullCacheLimit(64);
+        Collector one;
+        one.attach(smallCache);
+        BootPreloader::start(uncached);
+        CHECK(DecodeService::instance().pool()->waitForDone(8000));
+        smallCache.requestFull(uncached, {}, true);
+        CHECK(one.fullSizes.size() == 1 && one.fullSizes.first() == dimensions);
+        CHECK(smallCache.fullCacheBytes() == 0 && !smallCache.cacheFresh(uncached));
+        CHECK(smallCache.isIdle());
+    }
     return g_failures ? 1 : 0;
 }
 

@@ -1,7 +1,6 @@
 #include "ImageProbe.h"
 
 #include <QByteArray>
-#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -223,14 +222,6 @@ QString formatFamily(const QString &format)
     return f;
 }
 
-// mtime 毫秒：文件不存在 / 时间无效统一当 0，让「取不到时间」这件事本身稳定，
-// 不会因为每次 stat 都返回不同的无效值而反复重探。
-qint64 mtimeMsOf(const QFileInfo &info)
-{
-    const QDateTime modified = info.lastModified();
-    return modified.isValid() ? modified.toMSecsSinceEpoch() : 0;
-}
-
 } // namespace
 
 // 工作线程里的全部工作：只读文件头，不碰 QObject，失败也给一个空结果。
@@ -300,11 +291,10 @@ ImageProbe::Entry ImageProbe::readEntry(const QString &path, const Entry &cached
     // 虚拟条目没有独立时间戳，探测时不解压整图。
     if (ArchiveStore::isEntryPath(path))
         return entry;
-    if (!info.isFile())
+    entry.source = ImageSourceStamp::read(info);
+    if (entry.source.bytes < 0)
         return entry;
-    entry.mtimeMs = mtimeMsOf(info);
-    entry.size = info.size();
-    if (cached.size == entry.size && cached.mtimeMs == entry.mtimeMs)
+    if (entry.source.matches(cached.source))
         return cached;
     entry.result = probeFile(path);
     return entry;
@@ -367,7 +357,7 @@ void ImageProbe::pump()
                 return;
             }
             const Entry entry = future.result();
-            if (entry.size >= 0 && entry.result.hasSize())
+            if (entry.source.bytes >= 0 && entry.result.hasSize())
                 m_cache.insert(path, new Entry(entry));
             else
                 m_cache.remove(path);
