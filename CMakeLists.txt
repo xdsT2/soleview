@@ -197,7 +197,8 @@ add_library(soleview-image-cache OBJECT
     src/ImageSourceStamp.h
     src/ImageCache.cpp src/ImageCache.h
     src/ImageCache.Frames.cpp
-    src/ImageCache.Preview.cpp)
+    src/ImageCache.Preview.cpp
+    src/TiffFullFrame.cpp src/TiffFullFrame.h)
 target_include_directories(soleview-image-cache PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
 target_link_libraries(soleview-image-cache PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
 
@@ -560,6 +561,7 @@ endif()
 
 if(LIBTIFF_FOUND)
     target_link_libraries(soleview PRIVATE PkgConfig::LIBTIFF)
+    target_link_libraries(soleview-image-cache PRIVATE PkgConfig::LIBTIFF)
     target_compile_definitions(soleview PRIVATE HAS_LIBTIFF=1)
 else()
     message(FATAL_ERROR "S3a requires libtiff-4 via pkg-config (MSYS2 mingw-w64-libtiff)")
@@ -1023,6 +1025,7 @@ if(BUILD_TESTING)
     # MT 与单线程解码逐字节等价。TIFF 夹具写在 QTemporaryDir，测完即删。
     add_executable(soleview-tiled-parallel-test
         tests/unit/tiled_parallel_test.cpp
+        src/TiffFullFrame.cpp src/TiffFullFrame.h
         src/ITileSource.h
         src/PyramidEngine.cpp
         src/PyramidEngine.h

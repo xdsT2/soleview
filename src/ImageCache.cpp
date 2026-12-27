@@ -3,6 +3,8 @@
 #include <QPointer>
 
 #include "BootPreloader.h"
+#include "ITileSource.h"
+#include "TiffFullFrame.h"
 #include "PathNormalize.h"
 #include "PerfProbe.h"
 #include "RegionProvider.h"
@@ -1084,6 +1086,7 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         QString readerError;
         LoadErrorCategory loadCategory = LoadErrorCategory::None;
         bool viaHeif = false;   // 扩展名被改坏的 HEIF：已由 libheif 解出，勿二次 tone map
+        bool viaTiledTiff = false;
         bool viaOverview = false;   // #73：大图走全览降采样，不是全量解码
         if (!rawFile) {
             // 实际分派和内存预留共用已通过门限检查的 IHDR 结果。
@@ -1136,7 +1139,23 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
                             memGuard = std::make_shared<MemoryReserve>(fullEst);
                         }
                     }
-                    rawImg = reader.read();
+                    // 原生瓦片不接带 ICC 的 TIFF。大图通过整图尺寸与预留检查后，
+                    // 可并行填充同一张 RGB32 帧，沿用后续的色彩处理、复制和另存逻辑。
+                    const bool tiledCandidate = srcSize == probeSize && srcSize.isValid()
+                        && quint64(srcSize.width()) * quint64(srcSize.height()) >= PyramidMath::kMinPixels
+                        && !PathNormalize::isUncPath(path)
+                        && (path.endsWith(QLatin1String(".tif"), Qt::CaseInsensitive)
+                            || path.endsWith(QLatin1String(".tiff"), Qt::CaseInsensitive));
+                    if (tiledCandidate) {
+                        rawImg = TiffFullFrame::read(path, srcSize, *cancel);
+                        if (!stillCurrent()) {
+                            abandon();
+                            return;
+                        }
+                        viaTiledTiff = !rawImg.isNull();
+                    }
+                    if (rawImg.isNull())
+                        rawImg = reader.read();
                     if (rawImg.isNull() && sniffHeifHeader(path)) {
                         // 后缀被改坏（.bin / 无后缀）的 HEIC/AVIF：标准解码失败后按
                         // ftyp 头认一次，认得出再交给 libheif。
@@ -1189,9 +1208,9 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         }
         // 全图解码完成：后台一次性做完 ICC→sRGB / tone map，就绪帧再回主线程。
         // libheif 已在解码层做过 tone map / 抖动，只补 ICC。
-        PerfProbe::mark(seq, "read-decode-done",
-                        viaOverview ? "overview"
-                                    : (rawFile ? "raw" : (viaHeif ? "heif-sniff" : "qimagereader")));
+        const char *decoder = viaOverview ? "overview" : viaTiledTiff ? "tiff-full-tiles"
+                              : rawFile ? "raw" : viaHeif ? "heif-sniff" : "qimagereader";
+        PerfProbe::mark(seq, "read-decode-done", decoder);
         const QImage img = viaHeif ? DisplayFrame::prepare(path, rawImg, {imageIcc, false}, seq)
                                    : prepareFrame(rawImg);
         QMetaObject::invokeMethod(guard, [this, path, img, readerError, loadCategory, generation, seq]() {
