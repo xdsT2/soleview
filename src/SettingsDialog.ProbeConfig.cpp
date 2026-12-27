@@ -322,8 +322,35 @@ void SettingsDialog::probeResetDefaults()
     accept();
 }
 
+// 页面别名只映射到登记时的稳定名称。数字索引保留给旧的截图脚本。
+int SettingsDialog::probePageIndex(const QString &key) const
+{
+    const QString name = key.trimmed().toLower();
+    bool numeric = false;
+    const int index = name.toInt(&numeric);
+    if (numeric)
+        return (index >= 0 && index < m_tabs.size()) ? index : -1;
+    static const QHash<QString, QString> aliases = {
+        { QStringLiteral("assoc"), QStringLiteral("windows") },
+        { QStringLiteral("context"), QStringLiteral("windows") },
+        { QStringLiteral("bookmark"), QStringLiteral("browse") },
+        { QStringLiteral("misc"), QStringLiteral("general") },
+        { QStringLiteral("language"), QStringLiteral("general") },
+        { QStringLiteral("image"), QStringLiteral("render") },
+        { QStringLiteral("theme"), QStringLiteral("appearance") }
+    };
+    const QString id = aliases.value(name, name);
+    for (int i = 0; i < m_tabs.size(); ++i) {
+        if (m_tabs.at(i)->property("settingsPageId").toString() == id)
+            return i;
+    }
+    return -1;
+}
+
 void SettingsDialog::probeResetPage(int page)
 {
+    if (page < 0 || page >= m_tabs.size())
+        return;
     selectPage(page);
     QTimer::singleShot(400, this, [this]() {
         if (auto *mb = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
@@ -340,6 +367,8 @@ void SettingsDialog::probeResetPage(int page)
 void SettingsDialog::probePageAtSize(int page, int w, int h, bool toBottom,
                                      bool expandFormats)
 {
+    if (page < 0 || page >= m_tabs.size())
+        return;
     if (w > 0 && h > 0)
         resize(w, h);
     QTimer::singleShot(300, this, [this, page, toBottom, expandFormats]() {
@@ -360,6 +389,8 @@ void SettingsDialog::probePageAtSize(int page, int w, int h, bool toBottom,
 // —— 验收探针（--smoke settingscombo，见 MainWindow::runSmokeCommand）——
 void SettingsDialog::probeOpenCombo(int page, int index)
 {
+    if (page < 0 || page >= m_tabs.size())
+        return;
     selectPage(page);
     QTimer::singleShot(500, this, [this, index]() {
         QList<QComboBox *> combos;

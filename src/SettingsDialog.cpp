@@ -235,7 +235,6 @@ constexpr int kDlgMinH = 660;
 // 46px 是品牌区（.ap-win-chrome）。无边框窗的拖动 / 双击区域就是这两条。
 constexpr int kTopBarH = 50;       // 原型 .ap-topbar height 50
 constexpr int kBrandH = 46;        // 原型 .ap-win-chrome height 46
-constexpr int kNavW = 232;         // 调整窗口大小、切页与折叠菜单时保持导航栏宽度不变
 constexpr int kFooterH = 46;       // 原型 .ap-footer height 46
 // #110：页内控件高统一 28（原型 .ap-btn / .ap-pop-btn / .ap-input 都是 28）。
 // QSS 里按内容盒写 26（+1px 上下边框 = 28 总高）。
@@ -260,24 +259,18 @@ constexpr int kGenContentMaxW = 660;   // 原型 .ap-col max-width 660
 constexpr int kGenColumnPadX = 26;     // 原型 .ap-scroll padding 18px 26px 28px
 constexpr int kGenCompactPadX = 24;
 constexpr int kGenPaneTop = 0;         // 页头已独立成 50px 顶栏，正文不再留上距
-constexpr int kGenPaneBottom = 28;     // 原型 .ap-scroll padding-bottom 28
 constexpr int kGenFirstGap = 18;       // 原型 .ap-scroll padding-top 18
 constexpr int kGenGroupGap = 18;       // 原型 .ap-col gap 18
 constexpr int kGenRowH = 44;   // #110 原型 .ap-row min-height 44（说明行由内容撑高）
 constexpr int kGenRowPadX = 14;
 constexpr int kGenTextGap = 16;
-constexpr int kGenNavRowH = 32;
 constexpr int kGenCtrlH = 28;  // #110 原型按钮 / 输入框 / 下拉统一 28 高
-constexpr int kGenNavSpacing = 1;      // 原型 .ap-nav-list gap 1px
 // 紧凑档（窗口宽 < 920 时启用）
 constexpr int kGenCompactGroupGap = 12;
 constexpr int kGenCompactRowH = 38;
 constexpr int kGenCompactFirstGap = 12;
 constexpr int kGenCompactPaneTop = 0;
 constexpr int kGenCompactThreshold = 920;   // 小于默认宽度才进紧凑档
-// 侧栏 5 组之间的留白高度（原型 .ap-nav-gap = 10px，正中一条 1px 发丝线；紧凑档
-// 也保持 10px，压到 6px 会把 1px 线挤没，5 组就变成一片留白）
-constexpr int kGenNavGroupGap = 10;
 
 // ---------------------------------------------------------------------------
 // QSettings 便捷读写（统一 config/ 前缀）
@@ -293,23 +286,6 @@ bool bGet(const char *key, bool def)
 int iGet(const char *key, int def)
 {
     return Config::instance().settings().value(QStringLiteral("config/") + key, def).toInt();
-}
-
-// 13 个页签的图标（顺序必须与 addPage 调用顺序一致；漏项会让其后全部错一格）
-// 通用 / 浏览 / 主题与材质 / 底栏与工具栏 / 画面信息 / 渲染与画质 / 缓存与载入 /
-// 键盘 / 鼠标与滚轮 / 查看器右键菜单 / Windows 集成 / 扩展 / 关于。
-NavGlyph navGlyphFor(int index)
-{
-    static const NavGlyph glyphs[] = { NavGlyph::Gear,        NavGlyph::Eye,
-                                       NavGlyph::Image,       NavGlyph::Dock,
-                                       NavGlyph::Picture,     NavGlyph::Doc,
-                                       NavGlyph::Cache,       NavGlyph::Keyboard,
-                                       NavGlyph::Mouse,       NavGlyph::ContextMenu,
-                                       NavGlyph::Link,        NavGlyph::More,
-                                       NavGlyph::Info };
-    return (index >= 0 && index < int(sizeof(glyphs) / sizeof(glyphs[0])))
-               ? glyphs[index]
-               : NavGlyph::Menu;
 }
 
 // ---------------------------------------------------------------------------
@@ -488,11 +464,11 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     auto *nav = new QFrame(body);
     nav->setObjectName(QStringLiteral("navRail"));
-    nav->setFixedWidth(kNavW);
+    nav->setFixedWidth(NavItemButton::RailWidth);
     m_navRail = nav;
     m_navLayout = new QVBoxLayout(nav);
     m_navLayout->setContentsMargins(10, 0, 10, 16);
-    m_navLayout->setSpacing(kGenNavSpacing);   // 原型 .ap-nav-list gap 1px
+    m_navLayout->setSpacing(NavItemButton::RowSpacing);   // 原型 .ap-nav-list gap 1px
 
     // 侧栏顶品牌区（原型 .ap-win-chrome 46px）：S 标 + SoleView，没有红绿灯（win-chrome）。
     auto *brand = new QWidget(nav);
@@ -598,51 +574,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     root->addWidget(body, 1);
 
-    // —— 页面（每页一个 QScrollArea，内容 widget 存 m_pages）——
-    // 十三页（2026-12-10 左侧分类拆分）：通用 / 浏览 / 主题与材质 / 底栏与工具栏 /
-    // 画面信息 / 渲染与画质 / 缓存与载入 / 键盘 / 鼠标与滚轮 / 查看器右键菜单 /
-    // Windows 集成 / 扩展 / 关于。配置键一律不变，只改页归属。
-    // 首屏只建「通用」页：其余页登记构建器，首次进入（或首次搜索）时才构建。
-    {
-        QWidget *generalPage = addPage(tr("通用"), QString());
-        const int chkFrom = m_chkBinds.size();
-        const int comboFrom = m_comboBinds.size();
-        const int keyFrom = m_keyRows.size();
-        const int mouseFrom = m_mouseRows.size();
-        m_buildPage = generalPage;   // 页专属键的 registerPageKey 归宿
-        buildGeneralPage(generalPage);
-        m_buildPage = nullptr;
-        collectPageKeys(0, chkFrom, comboFrom, keyFrom, mouseFrom);
-        m_pageBuilt[0] = true;
-    }
-    addLazyPage(tr("浏览"), QString(), &SettingsDialog::buildViewPage);
-    // 原「外观与显示」拆三页：主题与材质 / 底栏与工具栏 / 画面信息。
-    m_themePageIndex = m_pages.size();
-    addLazyPage(tr("主题与材质"), QString(), &SettingsDialog::buildThemeMaterialPage);
-    addLazyPage(tr("底栏与工具栏"), QString(), &SettingsDialog::buildDockToolbarPage);
-    addLazyPage(tr("画面信息"), QString(), &SettingsDialog::buildPictureInfoPage);
-    // 原「图像处理」拆两页：渲染与画质 / 缓存与载入。
-    addLazyPage(tr("渲染与画质"), QString(), &SettingsDialog::buildRenderQualityPage);
-    addLazyPage(tr("缓存与载入"), QString(), &SettingsDialog::buildCacheLoadPage);
-    // 键盘页不显示 pageDesc：页首说明由 m_keyHint 承担（默认/录入两态切换），
-    // 避免标题下出现两条近似文案（设计图 04/05 只有一行）。
-    m_keyboardPageIndex = m_pages.size();
-    addLazyPage(tr("键盘"), QString(), &SettingsDialog::buildKeyboardPage);
-    addLazyPage(tr("鼠标与滚轮"), QString(), &SettingsDialog::buildMousePage);
-    // 查看器右键菜单：SoleView 内的右键菜单，独立一页，与 Windows 侧集成分开。
-    m_appMenuPage = addLazyPage(tr("查看器右键菜单"), QString(),
-                                &SettingsDialog::buildAppMenuSections);
-    // 索引在构造期就定位：列宽/页头动作位等判断不依赖该页是否已构建。
-    m_appMenuPageIndex = m_pages.indexOf(m_appMenuPage);
-    m_tabs.at(m_appMenuPageIndex)->setProperty("quickSlotCount", Config::instance().appMenuQuickMax());
-    // Windows 集成页要查资源管理器注册状态（四次注册表探测），放首屏最不划算。
-    addLazyPage(tr("Windows 集成"), QString(), &SettingsDialog::buildWindowsPage);
-    addLazyPage(tr("扩展"), QString(), &SettingsDialog::buildExtensionsPage);
-    m_extPageIndex = m_pages.size() - 1;
-    // 关于（2026-11-22 派单）：原侧栏底部的「关于 SoleView」弹窗入口改为普通
-    // 设置页，排在「扩展」下一行，选中态 / 行高 / 键盘焦点与其他页完全同一套。
-    addLazyPage(tr("关于"), QString(), &SettingsDialog::buildAboutPage);
-    m_aboutPageIndex = m_pages.size() - 1;
+    registerPages();
 
     // 页面内容不足一屏时，多余空间落在末尾弹簧上（否则各 section 会被均匀拉开）。
     // 弹簧必须在页面内容构建之后加（延后构建的页在 ensurePageBuilt 里补），
@@ -771,87 +703,6 @@ void SettingsDialog::refreshFocusVisibility()
 // 页面骨架
 // ===========================================================================
 
-QWidget *SettingsDialog::addPage(const QString &title, const QString &desc)
-{
-    const int index = m_pages.size();
-
-    auto *scroll = new QScrollArea(m_stack);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    // 稳定滚动条占位：竖向滚动条常驻（不需要时 handle 透明），长页与短页切换
-    // 时内容列可用宽度一致，等效 CSS scrollbar-gutter: stable，不产生横向跳动。
-    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    auto *verticalBar = scroll->verticalScrollBar();
-    const auto updateScrollBar = [verticalBar](int minimum, int maximum) {
-        const bool hasRange = maximum > minimum;
-        verticalBar->setEnabled(hasRange);
-        verticalBar->setStyleSheet(hasRange ? QString() : QStringLiteral(
-            "QScrollBar, QScrollBar::handle { background: transparent; border: none; }"));
-    };
-    connect(verticalBar, &QScrollBar::rangeChanged, scroll, updateScrollBar);
-    updateScrollBar(verticalBar->minimum(), verticalBar->maximum());
-
-    // #110 原型：滚动区铺满正文（滚动条贴正文右缘，等效 scrollbar-gutter: stable），
-    // 内容列是滚动区里的一个居中限宽 widget——构建器拿到的是内容列，不是宿主。
-    auto *host = new QWidget;
-    auto *hostLay = new QHBoxLayout(host);
-    hostLay->setContentsMargins(0, 0, 0, 0);
-    hostLay->setSpacing(0);
-    scroll->setWidget(host);
-
-    auto *page = new QWidget(host);
-    page->setObjectName(QStringLiteral("contentColumn"));
-    // 所有页面共用 v2 外壳：卡片 / 行 / 字号 / 控件列都由这枚标记命中。
-    page->setProperty("fluent", QStringLiteral("v2"));
-    auto *v = new QVBoxLayout(page);
-    v->setContentsMargins(0, 0, 0, kGenPaneBottom);
-    v->setSpacing(0);
-    // 宽度由 updateContentColumnWidth() 按窗口逐页固定到 colW（标准 660），
-    // 多出来的空间均分到两侧；窗口继续拉宽时卡片不变宽，只有两侧留白变大。
-    hostLay->addWidget(page, 0, Qt::AlignHCenter);
-    m_stack->addWidget(scroll);
-
-    m_pages.append(page);
-    m_pageColumns.append(page);
-    m_pageTitles.append(title);
-    m_pageDescs.append(desc);
-    m_pageBuilders.append(std::function<void()>());
-    m_pageBuilt.append(false);
-    m_pageKeys.append(QStringList());
-
-    // 侧栏 5 组：组首之前插一枚可隐藏的 10px 留白，留白正中画 1px 发丝线
-    // （基础 / 外观 / 图像与性能 / 交互 / 系统与关于），不写组标题（#110 定稿）。
-    if (index == 2 || index == 5 || index == 7 || index == 10) {
-        auto *gap = new QFrame(m_navLayout->parentWidget());
-        gap->setObjectName(QStringLiteral("navGroupGap"));
-        gap->setFixedHeight(kGenNavGroupGap);
-        m_navLayout->addWidget(gap);
-        m_navGroupGaps.insert(index, gap);
-    }
-    auto *btn = new NavItemButton(title, navGlyphFor(index), m_navLayout->parentWidget(),
-                                  false, index);
-    btn->setObjectName(QStringLiteral("navItem"));
-    btn->setCheckable(true);
-    btn->setCursor(Qt::PointingHandCursor);
-    btn->ensurePolished();
-    btn->setFixedHeight(kGenNavRowH);
-    connect(btn, &QPushButton::clicked, this, [this, index]() { selectPage(index); });
-    m_navLayout->addWidget(btn);
-    m_tabs.append(btn);
-
-    return page;
-}
-
-QWidget *SettingsDialog::addLazyPage(const QString &title, const QString &desc,
-                                    void (SettingsDialog::*builder)(QWidget *))
-{
-    QWidget *page = addPage(title, desc);
-    const int index = m_pages.size() - 1;
-    m_pageBuilders[index] = [this, builder, page]() { (this->*builder)(page); };
-    return page;
-}
-
 void SettingsDialog::finishPageLayout(int index)
 {
     if (index < 0 || index >= m_pages.size())
@@ -888,8 +739,8 @@ void SettingsDialog::ensurePageBuilt(int index)
     QElapsedTimer pageTimer;
     pageTimer.start();
     m_buildPage = m_pages.at(index);
-    if (m_pageBuilders.at(index))
-        m_pageBuilders.at(index)();
+    if (PageBuilder build = m_pageBuilders.at(index))
+        (this->*build)(m_pages.at(index));
     m_buildPage = nullptr;
 
     // 归集本页配置键（页级「恢复本页默认」用）：绑定表在本函数里按新增段
@@ -972,7 +823,7 @@ void SettingsDialog::selectPage(int index)
         if (ctxPage)
             pageScroll->verticalScrollBar()->setValue(0);
     }
-    m_pageTitle->setText(m_pageTitles.at(index));
+    m_pageTitle->setText(m_tabs.at(index)->text());
     for (int i = 0; i < m_tabs.size(); ++i)
         m_tabs.at(i)->setChecked(i == index);
 
@@ -1007,7 +858,7 @@ void SettingsDialog::selectPage(int index)
 void SettingsDialog::updateGeneralHeaderSpacing()
 {
     // #110：页标题已移到独立的 50px 页头，正文列里不再有标题与分隔线。
-    for (QWidget *column : m_pageColumns) {
+    for (QWidget *column : m_pages) {
         if (column && column->layout())
             column->layout()->invalidate();
     }
@@ -1016,7 +867,7 @@ void SettingsDialog::updateGeneralHeaderSpacing()
 QRect SettingsDialog::currentColumnRect() const
 {
     const int index = m_stack ? m_stack->currentIndex() : -1;
-    QWidget *column = m_pageColumns.value(index, nullptr);
+    QWidget *column = m_pages.value(index, nullptr);
     if (!column || !m_contentPane)
         return {};
     return QRect(column->mapTo(m_contentPane, QPoint(0, 0)), column->size());
@@ -1036,8 +887,8 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
     // 仅在约束被样式改写时恢复，不按窗口高度或宽度改变导航尺寸。
     const int navW = m_navRail->width();
     for (auto *button : m_tabs) {
-        if (button->minimumHeight() != kGenNavRowH || button->maximumHeight() != kGenNavRowH)
-            button->setFixedHeight(kGenNavRowH);
+        if (button->minimumHeight() != NavItemButton::RowHeight || button->maximumHeight() != NavItemButton::RowHeight)
+            button->setFixedHeight(NavItemButton::RowHeight);
     }
     const int padX = m_compact ? kGenCompactPadX : kGenColumnPadX;
     int colW = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
@@ -1068,8 +919,8 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
             m_layoutAppMenuOutline(qMax(240, colW - kColumnPadding - previewW));
     }
     const int regularWidth = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
-    for (int i = 0; i < m_pageColumns.size(); ++i) {
-        if (QWidget *column = m_pageColumns.at(i)) {
+    for (int i = 0; i < m_pages.size(); ++i) {
+        if (QWidget *column = m_pages.at(i)) {
             if (i == m_appMenuPageIndex) {
                 if (outline)
                     column->setFixedWidth(colW);
@@ -2749,7 +2600,7 @@ void SettingsDialog::probeWheelMargins(const QString &outDir)
         const QRect paneRect = m_contentPane->rect();
         note(QStringLiteral("window=%1x%2 page=%3 %4")
                  .arg(width()).arg(height()).arg(pageIndex)
-                 .arg(m_pageTitles.value(pageIndex)));
+                 .arg(pageIndex >= 0 ? m_tabs.at(pageIndex)->text() : QString()));
         note(QStringLiteral("pane=%1,%2 %3x%4 column=%5,%6 %7x%8 scrollValue=%9 max=%10")
                  .arg(paneRect.x()).arg(paneRect.y()).arg(paneRect.width()).arg(paneRect.height())
                  .arg(colRect.x()).arg(colRect.y()).arg(colRect.width()).arg(colRect.height())
@@ -3937,120 +3788,6 @@ void SettingsDialog::updatePendingNote()
 }
 
 // ---------------------------------------------------------------------------
-// 侧栏搜索：按设置名 / 分组名 / 选项文字匹配，命中页签保留并跳转
-// ---------------------------------------------------------------------------
-
-void SettingsDialog::buildSearchIndex()
-{
-    m_pageSearchIndex.clear();
-    m_pageSearchIndex.resize(m_pages.size());
-    for (int i = 0; i < m_pages.size(); ++i)
-        rebuildPageSearchIndex(i);
-}
-
-void SettingsDialog::rebuildPageSearchIndex(int index)
-{
-    if (index < 0 || index >= m_pages.size())
-        return;
-    if (m_pageSearchIndex.size() < m_pages.size())
-        m_pageSearchIndex.resize(m_pages.size());
-    {
-        QWidget *page = m_pages.at(index);
-        QStringList parts;
-        for (QLabel *lab : page->findChildren<QLabel *>()) {
-            const QString name = lab->objectName();
-            if (name == QLatin1String("rowLabel")
-                || name == QLatin1String("rowDesc")
-                || name == QLatin1String("sectionTitle")
-                || name == QLatin1String("pageTitle")
-                || name == QLatin1String("pageDesc")
-                || name == QLatin1String("pageHint")) {
-                parts << lab->text();
-            }
-        }
-        for (QComboBox *combo : page->findChildren<QComboBox *>()) {
-            for (int i = 0; i < combo->count(); ++i)
-                parts << combo->itemText(i);
-        }
-        for (QPushButton *btn : page->findChildren<QPushButton *>())
-            parts << btn->text();
-        // 2026-11-17 注释精简：说明搬进 tooltip 后关键词仍要被搜到，所以把设置行
-        // 及其子控件的 tooltip 一并入索引（页脚 setNote 本就不在索引内）。
-        for (QWidget *row : page->findChildren<QWidget *>(QStringLiteral("settingRow"))) {
-            parts << row->toolTip();
-            for (QWidget *w : row->findChildren<QWidget *>())
-                parts << w->toolTip();
-        }
-        m_pageSearchIndex[index] = parts.join(QStringLiteral(" ")).toLower();
-    }
-}
-
-void SettingsDialog::selectFirstVisiblePage()
-{
-    for (int i = 0; i < m_tabs.size(); ++i) {
-        if (!m_tabs[i]->isHidden()) {
-            selectPage(i);
-            return;
-        }
-    }
-}
-
-void SettingsDialog::filterNavigation(const QString &text)
-{
-    const QString term = text.trimmed().toLower();
-    bool any = false;
-    for (int i = 0; i < m_tabs.size(); ++i) {
-        const bool hit = term.isEmpty() || m_pageSearchIndex.value(i).contains(term);
-        m_tabs[i]->setVisible(hit);
-        any = any || hit;
-    }
-    if (m_searchEmpty)
-        m_searchEmpty->setVisible(!term.isEmpty() && !any);
-    // 5 组留白跟着组一起隐藏：整组都被过滤掉时不再留一段空白。
-    static const struct { int first; int last; } kGroups[] = {
-        { 0, 1 }, { 2, 4 }, { 5, 6 }, { 7, 9 }, { 10, 12 }
-    };
-    for (const auto &g : kGroups) {
-        const auto it = m_navGroupGaps.find(g.first);
-        if (it == m_navGroupGaps.end())
-            continue;
-        bool groupVisible = false;
-        for (int i = g.first; i <= g.last && i < m_tabs.size(); ++i)
-            groupVisible = groupVisible || !m_tabs.at(i)->isHidden();
-        it.value()->setVisible(groupVisible);
-    }
-    // 当前页被过滤掉时跳到第一个命中页，避免右侧停在「无匹配」的旧页。
-    if (!term.isEmpty() && any) {
-        const int cur = m_stack ? m_stack->currentIndex() : 0;
-        if (cur >= 0 && cur < m_tabs.size() && m_tabs[cur]->isHidden())
-            selectFirstVisiblePage();
-    }
-    // #110：跨 13 页高亮命中行（原型 .ap-row.search-hit）。按行标题 / 说明匹配，
-    // 清空搜索即移除全部高亮；页面未构建时 ensureAllPagesBuilt 已先行补齐。
-    for (QWidget *page : std::as_const(m_pages)) {
-        if (!page)
-            continue;
-        for (QWidget *row : page->findChildren<QWidget *>(QStringLiteral("settingRow"))) {
-            QString title;
-            QString desc;
-            if (auto *lab = row->findChild<QLabel *>(QStringLiteral("rowLabel")))
-                title = lab->text();
-            if (auto *d = row->findChild<QLabel *>(QStringLiteral("rowDesc")))
-                desc = d->text();
-            const bool hit = !term.isEmpty()
-                             && (title.toLower().contains(term)
-                                 || desc.toLower().contains(term));
-            if (row->property("searchHit").toBool() == hit)
-                continue;
-            row->setProperty("searchHit", hit);
-            row->style()->unpolish(row);
-            row->style()->polish(row);
-            row->update();
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // SET-02 即时预览会话
 // ---------------------------------------------------------------------------
 
@@ -4799,7 +4536,7 @@ void SettingsDialog::resetPageToDefaults(int index)
     if (index < 0 || index >= m_pages.size())
         return;
     ensurePageBuilt(index);   // 懒加载页先建，保证 keys 已归集、控件可回填
-    const QString title = m_pageTitles.value(index);
+    const QString title = m_tabs.at(index)->text();
     QStringList keys = m_pageKeys.value(index);
     keys.removeDuplicates();
     if (keys.isEmpty()) {

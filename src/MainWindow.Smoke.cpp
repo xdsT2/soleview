@@ -2729,49 +2729,16 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         // 弹层会因父窗口非激活被 Qt 立即收起，探针读到 popup=0。
         dlg->raise();
         dlg->activateWindow();
-        dlg->probeOpenCombo(a.value(0).toInt(), a.value(1).toInt());
+        dlg->probeOpenCombo(dlg->probePageIndex(a.value(0)), a.value(1).toInt());
     }
-    // 视觉回归探针：打开设置并切到指定页（settingspage:<序号>，0=通用）。
-    // 语言无关定位（P1-4）：页面导航项都是 checkable 的 #navItem，「关于 SoleView」
-    // 按钮不 checkable，据此排除，与文案/语言无关；页用数字索引定位，ASCII 别名
-    // 映射到固定索引，不再按中文子串（非简中下会失效）匹配。
-    // 九页重组（2026-11-21）：旧的 assoc/context/bookmark/misc/language 别名保留，
-    // 统一指到内容现在所在的页，避免既有脚本点错页。
+    // settingspage:<id|index> 与 settingsgeo / settingscombo 使用同一份页面登记表。
     else if (c.startsWith(QLatin1String("settingspage:"))) {
-        const QString key = c.mid(13).trimmed();
         auto *dlg = new SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
-        // 探针要能被 --screenshot-ui 截到：该模式在没有弹窗/模态框时按 activeWindow
-        // 取图，而主窗口此刻已激活，非模态对话框不会自动抢焦点，会截成主窗口。
         dlg->raise();
         dlg->activateWindow();
-        QTimer::singleShot(400, dlg, [dlg, key]() {
-            QList<QPushButton *> navs;
-            const auto btns = dlg->findChildren<QPushButton *>(QStringLiteral("navItem"));
-            for (QPushButton *b : btns) {
-                if (b->isCheckable()) {
-                    navs.append(b);
-                }
-            }
-            static const QHash<QString, int> kAliases = {
-                { QStringLiteral("general"), 0 },    { QStringLiteral("browse"), 1 },
-                { QStringLiteral("appearance"), 2 }, { QStringLiteral("image"), 3 },
-                { QStringLiteral("keyboard"), 4 },   { QStringLiteral("mouse"), 5 },
-                { QStringLiteral("rightclick"), 6 }, { QStringLiteral("windows"), 7 },
-                { QStringLiteral("extensions"), 8 },
-                // 旧别名 → 内容现在所在的页
-                { QStringLiteral("assoc"), 7 },      { QStringLiteral("context"), 7 },
-                { QStringLiteral("bookmark"), 1 },   { QStringLiteral("misc"), 0 },
-                { QStringLiteral("language"), 0 },
-            };
-            bool numeric = false;
-            const int n = key.toInt(&numeric);
-            const int index = numeric ? n : kAliases.value(key, -1);
-            if (index >= 0 && index < navs.size()) {
-                navs.at(index)->click();
-            }
-        });
+        dlg->probePageAtSize(dlg->probePageIndex(c.mid(13)), 0, 0);
     }
     // switchprobe:<outdir>[:<W>x<H>] —— 开关统一规格验收（2026-11-22）：逐页几何落盘、
     // 点开关 / 整行点击 / 空格 / 父关子灰自检、焦点环与两页整窗截图。
@@ -2800,7 +2767,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->raise();
         dlg->activateWindow();
         const QStringList sz = a.value(1).split(u'x');
-        const int page = a.value(0).toInt();
+        const int page = dlg->probePageIndex(a.value(0));
         dlg->probePageAtSize(page, sz.value(0).toInt(), sz.value(1).toInt(),
                              a.value(2) == QLatin1String("bottom"),
                              a.value(3) == QLatin1String("fold"));
@@ -3025,7 +2992,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         auto *dlg = new SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
-        const int page = c.mid(10).trimmed().toInt();
+        const int page = dlg->probePageIndex(c.mid(10));
         QTimer::singleShot(400, dlg, [dlg, page]() { dlg->probeResetPage(page); });
     }
     else if (c == QLatin1String("convert")) {

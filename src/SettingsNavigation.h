@@ -45,14 +45,17 @@ inline void paintNavGlyph(QPainter &p, NavGlyph glyph, const QRect &box, const Q
     AppIcon::paint(p, QLatin1String(navGlyphId(glyph)), QRectF(box), color, style);
 }
 
-// navItem：QSS 负责背景/边框，图标与文字自绘（图标 16px + 间距 9px + 左内边距 11px）
+// 导航栏尺寸只在此定义，紧凑模式和普通模式共用。
 class NavItemButton : public QPushButton
 {
 public:
-    NavItemButton(const QString &text, NavGlyph glyph, QWidget *parent = nullptr,
-                  bool muted = false, int categoryIndex = -1)
-        : QPushButton(text, parent), m_glyph(glyph), m_muted(muted),
-          m_category(categoryIndex)
+    static constexpr int RailWidth = 232;
+    static constexpr int RowHeight = 32;
+    static constexpr int RowSpacing = 1;
+    static constexpr int GroupSpacing = 10;
+
+    NavItemButton(const QString &text, NavGlyph glyph, QWidget *parent)
+        : QPushButton(text, parent), m_glyph(glyph)
     {
     }
 
@@ -130,6 +133,4 @@ protected:
 
 private:
     NavGlyph m_glyph;
-    bool m_muted = false;
-    int m_category = -1;
 };

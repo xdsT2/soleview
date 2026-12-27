@@ -242,7 +242,7 @@ QLineEdit#navSearch[kbFocus="true"]:focus { border: 2px solid @GenAccent@; paddi
 
 /* 13 项导航：定稿「苹果极简线标」——单色细线图标 + 柔和圆角胶囊选中态，
    选中项图标高亮为主题蓝，不画彩色方块底板、不画 Win11 左侧竖条。 */
-/* 行高由 setFixedHeight(kGenNavRowH) 独占：这里不能再写
+/* 行高由 setFixedHeight(NavItemButton::RowHeight) 独占：这里不能再写
    min-height，否则主题重装样式（refreshDialogStyle）时 QSS 的最小高会在
    1px 边框之外再撑 2px，导航行 36→38、整套左栏跟着变高（浅/深色切换可见）。 */
 QPushButton#navItem { background: transparent; border: 1px solid transparent;

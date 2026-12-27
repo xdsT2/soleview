@@ -337,6 +337,7 @@ add_executable(soleview WIN32
     src/SettingsStyle.h
     src/SettingsStyle.cpp
     src/SettingsDialog.Pages.cpp
+    src/SettingsDialog.Navigation.cpp
     src/SettingsDialog.MenuPage.cpp
     src/SettingsDialog.MenuPreview.cpp
     src/SettingsDialog.WindowsPage.cpp

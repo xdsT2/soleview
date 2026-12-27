@@ -95,15 +95,7 @@ void SettingsDialog::probeImageProcLive(const QString &spec, int closeMode, bool
         // 四项分居「渲染与画质」（#20）与「缓存与载入」（#21/#22）、「浏览」（#23）：
         // 先补齐全部页再切到「缓存与载入」，保证 status line 截图与所有控件都已在位。
         ensureAllPagesBuilt();
-        int pageIdx = -1;
-        for (int i = 0; i < m_pageTitles.size(); ++i) {
-            if (m_pageTitles.at(i).contains(tr("缓存与载入"))) {
-                pageIdx = i;
-                break;
-            }
-        }
-        if (pageIdx >= 0)
-            selectPage(pageIdx);
+        selectPage(probePageIndex(QStringLiteral("cache")));
         QTimer::singleShot(500, this, [this, spec, closeMode, thenSave, dump, autoOk]() {
             QFile::remove(QStringLiteral("Temp/ip-live-probe.txt"));
             dump(QStringLiteral("before"));
@@ -247,15 +239,7 @@ void SettingsDialog::probePerfBudget(const QString &spec)
 
     QTimer::singleShot(400, this, [this, spec]() {
         ensureAllPagesBuilt();
-        int pageIdx = -1;
-        for (int i = 0; i < m_pageTitles.size(); ++i) {
-            if (m_pageTitles.at(i).contains(tr("缓存与载入"))) {
-                pageIdx = i;
-                break;
-            }
-        }
-        if (pageIdx >= 0)
-            selectPage(pageIdx);
+        selectPage(probePageIndex(QStringLiteral("cache")));
         QTimer::singleShot(500, this, [this, spec]() {
             QString outPath = qEnvironmentVariable("SOLEVIEW_PROBE_OUT");
             if (outPath.isEmpty())

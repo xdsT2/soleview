@@ -31,6 +31,7 @@ class QSpinBox;
 class DockEditor;
 class DockStyleCard;
 class InputModeWatcher;
+enum class NavGlyph;
 class PillToggle;
 class QStackedWidget;
 class QTimer;
@@ -41,12 +42,9 @@ namespace Chrome {
 class Toast;
 }
 
-// 设置对话框：SoleView 深色三栏布局（视觉真源 Temp/soleview-secondary-prototype.html）。
-// 顶部 43px 标题栏 + 左侧 204px 导航（搜索 + 11 个 navItem）+ 1px 竖分隔 + 内容区 + 62px footer。
-// 11 页：一般 / 浏览 / 外观 / 图像处理 / 格式关联 / 键盘 / 鼠标 / 书签 / 上下文菜单 / 杂项 / 语言。
-//
-// 2026-11-07 设置页排版统一首批：
-//   · 统一普通设置行（左文案 + 右控件列，组卡片 + 整行悬停），复用到 11 页；
+// 设置窗口。页面、图标、分组与搜索见 SettingsDialog.Navigation.cpp。
+// 导航尺寸与绘制见 SettingsNavigation.h。首次进入或搜索时才创建通用页以外的控件。
+//   · 统一普通设置行（左文案 + 右控件列，组卡片 + 整行悬停）；
 //   · 普通开关 / 下拉 / 数值 / 路径输入改为即时写盘（关闭窗口不保存也保留），
 //     运行态由 MainWindow 在对话框关闭后按配置重放；
 //   · 只有热键改绑与界面语言仍待保存：关闭时若有改动，弹「保存更改？」。
@@ -147,6 +145,7 @@ public:
     // 「设置里的下拉展开时主顶栏是否被误唤出」的截图验收；同时把各下拉的
     // 序号/当前值写到 Temp/settings-combos.txt，避免靠猜索引取错控件。
     void probeOpenCombo(int page, int index);
+    int probePageIndex(const QString &key) const;
     // probePageAtSize：切到第 page 页并把设置窗摆到指定尺寸（最小窗口 900×660
     // 的滚动/末组可达验收用；--smoke settingsgeo:<page>:<W>x<H>[:bottom][:fold]）。
     void probePageAtSize(int page, int w, int h, bool toBottom = false,
@@ -281,12 +280,10 @@ private:
     };
 
     // —— 页面骨架 ——
-    QWidget *addPage(const QString &title, const QString &desc);
-    // 延后构建：只建页壳 + 导航项，页面内容登记构建器，首次进入（或首次搜索）
-    // 时才真正创建。2026-11-16 实测旧 12 页同步构建约占设置窗开窗 169ms 中的
-    // 160ms；延后后首屏回到个位数毫秒，代价是首次进入该页要付一次构建耗时。
-    QWidget *addLazyPage(const QString &title, const QString &desc,
-                         void (SettingsDialog::*builder)(QWidget *));
+    using PageBuilder = void (SettingsDialog::*)(QWidget *);
+    void registerPages();
+    QWidget *addPage(const char *id, const QString &title, NavGlyph icon,
+                     PageBuilder builder = nullptr, bool startGroup = false);
     void ensurePageBuilt(int index);
     void ensureAllPagesBuilt();
     // 页内容建完后补尾部弹簧（键盘页与查看器右键菜单页例外，见实现）。
@@ -598,21 +595,17 @@ private:
     QList<QStringList> m_pageKeys;           // 与 m_pages 同下标：本页涉及的 config 键
     QPushButton *m_btnResetPage = nullptr;   // 页头「恢复本页默认」
 
-    QList<QWidget *> m_pages;              // 各页内容 widget（QScrollArea 的 widget）
+    QList<QWidget *> m_pages;              // 各页的居中内容列（位于 QScrollArea 内）
     QList<QAbstractButton *> m_tabs;       // 左侧 navItem
     // #110 侧栏 5 组（基础 / 外观 / 图像与性能 / 交互 / 系统与关于）：组间用一枚
     // 可隐藏的留白控件区隔。key = 该组的首个页下标，过滤搜索时整组隐藏连同留白一起隐藏。
     QHash<int, QWidget *> m_navGroupGaps;
-    QStringList m_pageTitles;
-    QStringList m_pageDescs;
     // 延后构建状态：与 m_pages 同下标。只建了壳、未建内容的页为 false。
-    QList<std::function<void()>> m_pageBuilders;
+    QList<PageBuilder> m_pageBuilders;
     QList<bool> m_pageBuilt;
     bool m_allPagesBuilt = false;
     QStackedWidget *m_stack = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
-    // #110：每页一个内容列（与 m_pages 同下标），在铺满正文的滚动区里居中限宽。
-    QList<QWidget *> m_pageColumns;
     QRect currentColumnRect() const;      // 当前页内容列在正文外壳坐标系里的矩形
     QVBoxLayout *m_contentLay = nullptr;
     // —— 正文外侧留白滚轮（派单 2026-11-22）——
