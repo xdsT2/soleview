@@ -3,6 +3,7 @@
 #include "SettingsDialogWidgets.h"
 #include "SettingsNavigation.h"
 #include "SettingsStyle.h"
+#include "SettingsTiming.h"
 #include "SettingsWindowGeometry.h"
 
 #include "AppMenuPreview.h"
@@ -312,37 +313,6 @@ void populateLanguageCombo(QComboBox *combo)
 
 namespace {
 
-// 设置窗构建分段计时（验收探针）：SOLEVIEW_SETTINGS_PROBE=<path>（兼容 QUIKVIEW_SETTINGS_PROBE）时
-// 每次构建追加一行 "stage,ms"。未设置环境变量时每个打点只做一次静态判断，零开销。
-inline QElapsedTimer &probeClock()
-{
-    static QElapsedTimer t;
-    static bool started = false;
-    if (!started) {
-        t.start();
-        started = true;
-    }
-    return t;
-}
-
-void probeMark(const char *stage, qint64 us)
-{
-    static const QByteArray probePath = []() {
-        QByteArray p = qgetenv("SOLEVIEW_SETTINGS_PROBE");
-        return p.isEmpty() ? qgetenv("QUIKVIEW_SETTINGS_PROBE") : p;
-    }();
-    if (probePath.isEmpty())
-        return;
-    if (FILE *f = std::fopen(probePath.constData(), "a")) {
-        std::fprintf(f, "%s,%.1f\n", stage, us / 1000.0);
-        std::fclose(f);
-    }
-}
-
-} // namespace
-
-namespace {
-
 // 侧栏顶品牌标（原型 .ap-app-squircle）：19px、圆角 5、145° 渐变
 // #38BDF8 → #0A84FF(55%) → #5856D6，中间一枚白色 700 的 S。
 class BrandMark : public QWidget
@@ -421,7 +391,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     : QDialog(parent)
 {
     const auto mark = [](const char *stage) {
-        probeMark(stage, probeClock().nsecsElapsed() / 1000);
+        SettingsTiming::mark(stage, SettingsTiming::clock().nsecsElapsed() / 1000);
     };
     mark("ctor-start");
     setWindowTitle(tr("设置"));
@@ -762,7 +732,7 @@ void SettingsDialog::ensurePageBuilt(int index)
         applyCompactMetricsToPage(page);   // 窄窗后建的页也要落到紧凑档
     updatePendingNote();
     updateContentColumnWidth();
-    probeMark((QByteArrayLiteral("page") + QByteArray::number(index)).constData(),
+    SettingsTiming::mark((QByteArrayLiteral("page") + QByteArray::number(index)).constData(),
               pageTimer.nsecsElapsed() / 1000);
 }
 
@@ -1517,7 +1487,6 @@ QCheckBox *SettingsDialog::addCheck(QWidget *section, const QString &text, const
 
 // 页面拆分用包装：一行转发到匿名空间助手，供 SettingsDialog.Pages.cpp 调用。
 namespace {
-QString setioTr(const char *text);
 QString themeMode(const QString &setting);
 } // namespace
 
@@ -1533,7 +1502,7 @@ void SettingsDialog::pagePopulateLanguageCombo(QComboBox *combo)
 
 QString SettingsDialog::pageSetioTr(const char *text)
 {
-    return setioTr(text);
+    return QCoreApplication::translate("SettingsDialog", text);
 }
 
 QString SettingsDialog::pageSGet(const char *key, const QString &def)
@@ -1859,13 +1828,6 @@ QString unavailableTip()
     return QObject::tr("该选项暂未实现，将在后续版本提供。");
 }
 
-// 设置导出/导入的新文案：显式写 context，和 SettingsDialog 的裸 tr() 同一个
-// context（"SettingsDialog"），但按派单硬约束一律走 QCoreApplication::translate。
-QString setioTr(const char *text)
-{
-    return QCoreApplication::translate("SettingsDialog", text);
-}
-
 // 批次23 #88：语言页「下载更多语言」的发布页地址（改前硬编码在按钮 lambda 里，
 // 现在状态行也要给出同一个地址，提到一处常量避免两处走样）。
 constexpr const char *kLanguagePageUrl = "https://github.com/xdsT2/soleview";
@@ -1915,23 +1877,6 @@ QComboBox *SettingsDialog::addComboRowUnavailable(QWidget *section, const QStrin
     markUnavailable(combo->parentWidget()->parentWidget());   // 整行（行标签 + 下拉）一起灰
     return combo;
 }
-
-// ===========================================================================
-// 1. 一般
-// ===========================================================================
-
-
-// ===========================================================================
-// 2. 浏览
-// ===========================================================================
-
-
-// ===========================================================================
-// 2.5 外观（第 18 期：主题三档 + 磨砂材质）
-// ===========================================================================
-
-
-
 
 QString SettingsDialog::themeFromControls() const
 {
@@ -2106,35 +2051,6 @@ void SettingsDialog::flushPendingTheme()
         applyPendingTheme(m_themeSerial);
 }
 
-// ===========================================================================
-// 3. 图像处理
-// ===========================================================================
-
-
-
-// ===========================================================================
-// 4. 格式关联：说明 + 两个系统按钮 + 四组格式勾选网格
-
-// ===========================================================================
-// 5. 键盘：勾选 | 热键 | 操作 表格（13 行）
-// ===========================================================================
-
-
-// ===========================================================================
-// 6. 鼠标：两条设定 + 两列「按键 → 动作」
-// ===========================================================================
-
-
-// ===========================================================================
-// 7. 书签
-
-// ===========================================================================
-// 8. 上下文菜单
-// ===========================================================================
-
-// 验收探针（--smoke settingsctx:<leaf>）：切到上下文菜单页并点击指定开关。
-// 点击走 PillToggle::toggled → writeValues 真实写盘链路，等价鼠标点击。
-// 导航/点击都延迟到事件循环稳定后（与 settingspage: 探针同节奏）。
 void SettingsDialog::refreshTileUsage(bool clearFailed)
 {
     if (!m_tileUsageLabel) {
@@ -2172,117 +2088,6 @@ void SettingsDialog::refreshTileUsage(bool clearFailed)
     watcher->setFuture(DecodeService::instance().submit(
         DecodeService::Lane::Background, []() { return TileStore::totalBytes(); }));
 }
-
-void SettingsDialog::probeTileStoreClear(const QString &out)
-{
-    QTimer::singleShot(400, this, [this, out]() {
-        ensureAllPagesBuilt();
-        auto *btn = findChild<QPushButton *>(QStringLiteral("tileStoreClear"));
-        if (btn && btn->isEnabled()) {
-            btn->click();   // 生产槽：Background 车道 wipeAll + queued 回填
-        }
-        QTimer::singleShot(2200, this, [this, out]() {
-            QFile f(out);
-            if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-                f.write((m_tileUsageLabel ? m_tileUsageLabel->text() : tr("<no-label>"))
-                            .toUtf8());
-            }
-        });
-    });
-}
-
-void SettingsDialog::probeTileStoreToggle(bool on)
-{
-    QTimer::singleShot(400, this, [this, on]() {
-        ensureAllPagesBuilt();
-        const auto toggles = findChildren<PillToggle *>();
-        for (PillToggle *t : toggles) {
-            // cfgKey 由 addSwitchRow 写入，是生产拨动链路绑定的同一份键。
-            if (t->property("cfgKey").toString() == QLatin1String("imageproc/tile_store")) {
-                if (t->isChecked() != on) {
-                    t->setChecked(on);   // 触发 PillToggle::toggled → applyLiveCheck
-                }
-                return;
-            }
-        }
-    });
-}
-
-void SettingsDialog::probeCtxToggle(const QString &leaf)
-{
-    QTimer::singleShot(400, this, [this, leaf]() {
-        const auto navs = findChildren<QPushButton *>(QStringLiteral("navItem"));
-        for (QPushButton *b : navs) {
-            if (b->text().contains(tr("Windows 集成"))) {
-                b->click();
-                break;
-            }
-        }
-        QTimer::singleShot(400, this, [this, leaf]() {
-            const QString want = QStringLiteral("ctxmenu.") + leaf;
-            const auto toggles = findChildren<PillToggle *>();
-            for (PillToggle *t : toggles) {
-                if (t->accessibleName() == want) {
-                    t->click();
-                    return;
-                }
-            }
-        });
-    });
-}
-
-// 本任务验收探针（--smoke appmenu:<id>[,<id>…]）：切到上下文菜单页后依次点击
-// 应用内右键菜单可见性开关（appMenuId），驱动「父关子灰 /
-// 组关整树灰 / 父开全量」等状态；--smoke appmenureset 点「恢复默认菜单」。
-// 同样走真实 PillToggle::toggled / clicked → 写盘链路。
-void SettingsDialog::probeAppMenuToggle(const QString &ids)
-{
-    QTimer::singleShot(400, this, [this, ids]() {
-        selectPage(m_appMenuPageIndex);
-        QTimer::singleShot(400, this, [this, ids]() {
-            const QStringList list = ids.split(u',');
-            for (const QString &raw : list) {
-                const QString want = raw.trimmed();
-                for (PillToggle *t : findChildren<PillToggle *>()) {
-                    if (t->property("appMenuId").toString() == want) {
-                        t->click();
-                        break;
-                    }
-                }
-            }
-        });
-    });
-}
-
-void SettingsDialog::probeAppMenuReset()
-{
-    QTimer::singleShot(400, this, [this]() {
-        selectPage(m_appMenuPageIndex);
-        QTimer::singleShot(400, this, [this]() {
-            if (auto *btn = findChild<QPushButton *>(QStringLiteral("btnResetAppMenu"))) {
-                btn->click();
-            }
-        });
-    });
-}
-
-// probeAppMenuPageGrab（--smoke ctxsettings:<out>）：切到上下文菜单页后把
-// 整页内容 grab 落盘（长图，不受滚动视口裁剪）。页面按本任务的
-// btnResetAppMenu 标记定位，不依赖页序号。
-void SettingsDialog::probeAppMenuPageGrab(const QString &out)
-{
-    QTimer::singleShot(400, this, [this, out]() {
-        selectPage(m_appMenuPageIndex);
-        QTimer::singleShot(400, this, [this, out]() {
-            auto *scroll = qobject_cast<QScrollArea *>(m_appMenuOutline);
-            if (scroll && scroll->widget()) {
-                scroll->widget()->grab().save(out);
-            }
-            QCoreApplication::quit();
-        });
-    });
-}
-
 
 void SettingsDialog::refreshExtensionsPage()
 {
@@ -2492,270 +2297,6 @@ void SettingsDialog::focusExtensionsPage()
         showSettingsToast(tr("实况照片扩展尚未安装：点右侧「安装」后即可播放与逐帧选存"), false);
 }
 
-void SettingsDialog::probeVisitAllPages()
-{
-    // 延后构建的验收探针：按导航顺序逐页切一次，日志里每页一条
-    // "visit<下标>,<毫秒>"（含构建 + 回填 + 布局），供外部脚本算首次打开耗时。
-    QString shotDir = qEnvironmentVariable("SOLEVIEW_SETTINGS_PAGES_DIR");
-    if (shotDir.isEmpty())
-        shotDir = qEnvironmentVariable("QUIKVIEW_SETTINGS_PAGES_DIR");
-    for (int i = 0; i < m_pages.size(); ++i) {
-        QElapsedTimer t;
-        t.start();
-        selectPage(i);
-        probeMark((QByteArrayLiteral("visit") + QByteArray::number(i)).constData(),
-                  t.nsecsElapsed() / 1000);
-        if (!shotDir.isEmpty()) {
-            // 自渲染取证（QWidget::grab，不经屏幕合成）：每页一张整窗图。
-            grab().save(shotDir + QStringLiteral("/page%1.png").arg(i));
-        }
-    }
-}
-
-void SettingsDialog::probeSearch(const QString &text)
-{
-    // 走真实链路：setText → textChanged → ensureAllPagesBuilt + filterNavigation。
-    // 首次搜索是「一次性补建其余页 + 建索引」的最坏路径，这里记一段耗时供回归对比。
-    if (m_search) {
-        QElapsedTimer t;
-        t.start();
-        m_search->setText(text);
-        probeMark("search-first", t.nsecsElapsed() / 1000);
-    }
-}
-
-namespace {
-
-// 在屏幕坐标处注入一个滚轮刻度：按窗口内命中测试找落点控件（与 Qt 自己的
-// 滚轮派发一致），再走正常派发与冒泡。同时记录屏幕命中是否落在本窗口，
-// 避免窗口被遮挡 / 部分移出屏幕时把「假空转」当成行为证据。
-QString wheelAtInWindow(QWidget *window, QPoint globalPos, int angleY)
-{
-    QWidget *receiver = window->childAt(window->mapFromGlobal(globalPos));
-    if (!receiver)
-        receiver = window;
-    // Qt 只对系统自发事件做父链冒泡，合成 QWheelEvent 不会自己往上走；这里按
-    // 真实滚轮的最终承受者派发：落点若在滚动区里，事件最终由该区视口消费。
-    for (QWidget *w = receiver; w && w != window; w = w->parentWidget()) {
-        if (auto *sa = qobject_cast<QAbstractScrollArea *>(w)) {
-            receiver = sa->viewport();
-            break;
-        }
-    }
-    const QWidget *screenHit = QApplication::widgetAt(globalPos);
-    const bool onWindow = screenHit && (screenHit == window || window->isAncestorOf(screenHit));
-    const QString name = receiver->objectName().isEmpty()
-        ? QString::fromLatin1(receiver->metaObject()->className())
-        : receiver->objectName();
-    QWheelEvent ev(QPointF(receiver->mapFromGlobal(globalPos)), QPointF(globalPos), QPoint(),
-                   QPoint(0, angleY), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
-    QApplication::sendEvent(receiver, &ev);
-    QApplication::processEvents();
-    return QStringLiteral("receiver=%1 screenHit=%2")
-        .arg(name, onWindow ? QStringLiteral("window") : QStringLiteral("other"));
-}
-
-}  // namespace
-
-void SettingsDialog::probeWheelMargins(const QString &outDir)
-{
-    // 派单 2026-11-22 验收：拉宽设置窗口，在卡片内、左留白、右留白分别向上 /
-    // 向下滚动；再验窄窗、长页面、滚动上下边界、大纲与常驻预览、下拉弹层。
-    QTimer::singleShot(400, this, [this, outDir]() {
-        const QRect avail = screen()->availableGeometry();
-        const int wideW = qMin(1400, avail.width() - 120);
-        const int wideH = qMin(820, avail.height() - 160);
-        const QString dir = outDir.trimmed().isEmpty() ? QStringLiteral("Temp") : outDir.trimmed();
-        QDir().mkpath(dir);
-
-        QStringList log;
-        auto note = [&log](const QString &line) { log << line; };
-
-        resize(wideW, wideH);
-        move(avail.x() + 8, avail.y() + 8);
-        raise();
-        activateWindow();
-        QApplication::processEvents();
-        note(QStringLiteral("screen=%1,%2 %3x%4 dialogAt=%5,%6")
-                 .arg(avail.x()).arg(avail.y()).arg(avail.width()).arg(avail.height())
-                 .arg(x()).arg(y()));
-
-        // 找一页在当前高度下确实能滚的长页（画面信息 → 底栏与工具栏 → 键盘 →
-        // 缓存与载入 → 通用 → 浏览；下标随 2026-12-10 拆页更新）。
-        QScrollArea *page = nullptr;
-        int pageIndex = -1;
-        for (int idx : {4, 3, 7, 6, 0, 1}) {
-            selectPage(idx);
-            QApplication::processEvents();
-            if (auto *sa = qobject_cast<QScrollArea *>(m_stack->currentWidget())) {
-                if (sa->verticalScrollBar()->maximum() > 0) {
-                    page = sa;
-                    pageIndex = idx;
-                    break;
-                }
-            }
-        }
-        QScrollBar *bar = page ? page->verticalScrollBar() : nullptr;
-        const QRect colRect = currentColumnRect();
-        const QRect paneRect = m_contentPane->rect();
-        note(QStringLiteral("window=%1x%2 page=%3 %4")
-                 .arg(width()).arg(height()).arg(pageIndex)
-                 .arg(pageIndex >= 0 ? m_tabs.at(pageIndex)->text() : QString()));
-        note(QStringLiteral("pane=%1,%2 %3x%4 column=%5,%6 %7x%8 scrollValue=%9 max=%10")
-                 .arg(paneRect.x()).arg(paneRect.y()).arg(paneRect.width()).arg(paneRect.height())
-                 .arg(colRect.x()).arg(colRect.y()).arg(colRect.width()).arg(colRect.height())
-                 .arg(bar ? bar->value() : -1).arg(bar ? bar->maximum() : -1));
-
-        const QPoint cardPos = m_stack->mapTo(m_contentPane, m_stack->rect().center());
-        const int leftX = qMax(2, colRect.left() / 2);
-        const int rightX = qMin(paneRect.width() - 2,
-                                (colRect.right() + 1 + paneRect.width()) / 2);
-
-        auto sample = [&](const QString &label, const QPoint &panePos, int angleY) {
-            if (!bar)
-                return;
-            const int before = bar->value();
-            const QString hit = wheelAtInWindow(this, m_contentPane->mapToGlobal(panePos), angleY);
-            const int after = bar->value();
-            note(QStringLiteral("%1 pos=%2,%3 wheel=%4 before=%5 after=%6 %7 %8")
-                     .arg(label).arg(panePos.x()).arg(panePos.y()).arg(angleY)
-                     .arg(before).arg(after)
-                     .arg(after > before ? QStringLiteral("down")
-                                          : after < before ? QStringLiteral("up")
-                                                           : QStringLiteral("none"))
-                     .arg(hit));
-        };
-        auto setValue = [&](int v) {
-            if (!bar)
-                return;
-            bar->setValue(v);
-            QApplication::processEvents();
-        };
-
-        // 宽窗：卡片内 / 左留白 / 右留白，向下与向上各一格。
-        if (bar) {
-            const int mid = bar->maximum() / 2;
-            setValue(mid);
-            sample(QStringLiteral("wide-card-down"), cardPos, -120);
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("wide-left-down"), QPoint(leftX, cardPos.y()), -120);
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("wide-right-down"), QPoint(rightX, cardPos.y()), -120);
-            grab().save(dir + QStringLiteral("/wheel-wide-after-down.png"));
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("wide-left-up"), QPoint(leftX, cardPos.y()), 120);
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("wide-right-up"), QPoint(rightX, cardPos.y()), 120);
-            // 上下边界：顶部继续向上、底部继续向下都不应越过。
-            setValue(0);
-            sample(QStringLiteral("wide-left-top-up"), QPoint(leftX, cardPos.y()), 120);
-            setValue(bar->maximum());
-            sample(QStringLiteral("wide-right-bottom-down"), QPoint(rightX, cardPos.y()), -120);
-            setValue(0);
-        }
-
-        // 窄窗（最小尺寸 900×660）：留白收窄后同样应能滚动当前页。
-        resize(900, 660);
-        QApplication::processEvents();
-        if (bar) {
-            const QRect narrowCol = currentColumnRect();
-            const int nLeft = qMax(2, narrowCol.left() / 2);
-            const int nRight = qMin(m_contentPane->width() - 2,
-                                    (narrowCol.right() + 1 + m_contentPane->width()) / 2);
-            note(QStringLiteral("narrow column=%1,%2 %3x%4 leftX=%5 rightX=%6")
-                     .arg(narrowCol.x()).arg(narrowCol.y()).arg(narrowCol.width())
-                     .arg(narrowCol.height()).arg(nLeft).arg(nRight));
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("narrow-left-down"), QPoint(nLeft, cardPos.y()), -120);
-            setValue(bar->maximum() / 2);
-            sample(QStringLiteral("narrow-right-down"), QPoint(nRight, cardPos.y()), -120);
-            grab().save(dir + QStringLiteral("/wheel-narrow.png"));
-        }
-
-        // 查看器右键菜单页：正文列外留白跟随大纲，常驻预览保留自己的滚动。
-        if (m_appMenuPageIndex >= 0) {
-            resize(wideW, wideH);
-            selectPage(m_appMenuPageIndex);
-            QApplication::processEvents();
-            auto *outline = qobject_cast<QScrollArea *>(m_appMenuOutline);
-            auto *preview = m_appMenuPage ? m_appMenuPage->findChild<QScrollArea *>(
-                                                QStringLiteral("appMenuPreviewScroll"))
-                                          : nullptr;
-            const QRect menuCol = currentColumnRect();
-            const int menuY = m_stack->mapTo(m_contentPane, QPoint(0, m_stack->height() / 2)).y();
-            const QPoint blank(qMax(2, menuCol.left() / 2), menuY);
-            if (outline) {
-                const int before = outline->verticalScrollBar()->value();
-                const QString hit = wheelAtInWindow(this, m_contentPane->mapToGlobal(blank), -120);
-                const int after = outline->verticalScrollBar()->value();
-                note(QStringLiteral("appmenu-left-down outline before=%1 after=%2 %3 previewValue=%4 %5")
-                         .arg(before).arg(after)
-                         .arg(after > before ? QStringLiteral("down") : QStringLiteral("none"))
-                         .arg(preview ? preview->verticalScrollBar()->value() : -1)
-                         .arg(hit));
-            }
-            if (preview) {
-                // 指针压在常驻预览列自己身上：应滚预览，不动大纲。
-                const QPoint previewPos =
-                    preview->mapTo(m_contentPane, preview->rect().center());
-                const int outlineBefore = outline ? outline->verticalScrollBar()->value() : -1;
-                const int before = preview->verticalScrollBar()->value();
-                const QString hit = wheelAtInWindow(this, m_contentPane->mapToGlobal(previewPos), -120);
-                const int after = preview->verticalScrollBar()->value();
-                note(QStringLiteral("appmenu-preview-down preview before=%1 after=%2 max=%3 outline=%4->%5 %6")
-                         .arg(before).arg(after)
-                         .arg(preview->verticalScrollBar()->maximum())
-                         .arg(outlineBefore)
-                         .arg(outline ? outline->verticalScrollBar()->value() : -1)
-                         .arg(hit));
-            }
-            grab().save(dir + QStringLiteral("/wheel-appmenu.png"));
-        }
-
-        // 下拉弹层打开时由弹层自己处理滚轮，正文页不应跟着动。
-        if (pageIndex >= 0) {
-            selectPage(pageIndex);
-            QApplication::processEvents();
-            QComboBox *combo = nullptr;
-            const auto combos = m_pages.at(pageIndex)->findChildren<QComboBox *>();
-            for (QComboBox *cb : combos) {
-                if (cb->isVisible() && cb->count() > 1 && cb->isEnabled()) {
-                    combo = cb;
-                    break;
-                }
-            }
-            if (combo && bar) {
-                const int pageBefore = bar->value();
-                combo->showPopup();
-                QApplication::processEvents();
-                QWidget *popup = combo->view() ? combo->view()->window() : nullptr;
-                const int popupBefore = combo->view() ? combo->view()->verticalScrollBar()->value() : -1;
-                if (popup) {
-                    const QString hit =
-                        wheelAtInWindow(popup, popup->mapToGlobal(popup->rect().center()), -120);
-                    note(QStringLiteral("dropdown wheel popupScroll=%1->%2 page=%3->%4 %5")
-                             .arg(popupBefore)
-                             .arg(combo->view()->verticalScrollBar()->value())
-                             .arg(pageBefore).arg(bar->value())
-                             .arg(hit));
-                }
-                combo->hidePopup();
-                QApplication::processEvents();
-            }
-        }
-
-        QFile report(dir + QStringLiteral("/wheel-margins.txt"));
-        if (report.open(QIODevice::WriteOnly | QIODevice::Text))
-            report.write(log.join(u'\n').toUtf8());
-        QTimer::singleShot(80, qApp, &QCoreApplication::quit);
-    });
-}
-
-QString SettingsDialog::settingsIniPath() const
-{
-    return QFileInfo(Config::instance().settings().fileName()).absoluteFilePath();
-}
-
 void SettingsDialog::showSettingsToast(const QString &text, bool ok)
 {
     if (!m_toast)
@@ -2763,244 +2304,6 @@ void SettingsDialog::showSettingsToast(const QString &text, bool ok)
     m_toast->showMessage(text, ok ? Chrome::Toast::Tone::Success
                                   : Chrome::Toast::Tone::Warning);
 }
-
-bool SettingsDialog::isValidSettingsFile(const QString &path, QString *error) const
-{
-    const auto fail = [error](const QString &why) {
-        if (error)
-            *error = why;
-        return false;
-    };
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
-        return fail(QStringLiteral("无法读取文件"));
-    }
-    const QString text = QString::fromUtf8(f.readAll());
-    f.close();
-
-    // ① QSettings 能解析（手改坏的 ini 会在 status 上暴露）：空文件也拒绝。
-    {
-        QSettings probe(path, QSettings::IniFormat);
-        if (probe.status() != QSettings::NoError)
-            return fail(QStringLiteral("QSettings 解析失败"));
-        if (probe.allKeys().isEmpty())
-            return fail(QStringLiteral("没有可读键"));
-    }
-
-    // ② 必须含 [config] 段（SoleView 的业务键全在这一段下）。
-    bool hasConfigSection = false;
-    for (const QString &line : text.split(QLatin1Char('\n'))) {
-        if (line.trimmed().compare(QStringLiteral("[config]"), Qt::CaseInsensitive) == 0) {
-            hasConfigSection = true;
-            break;
-        }
-    }
-    if (!hasConfigSection)
-        return fail(QStringLiteral("缺少 [config] 段"));
-
-    // ③ 至少 5 个本项目已知键：防止把别的软件的 ini 当设置吃进来。
-    //    只做「键名出现过」的粗判——这里的目的不是逐键校值，而是来源识别。
-    static const char *const kKnownKeys[] = {
-        "two_page_cover", "arrow_keys_scroll", "image_editor", "photo_folder_1",
-        "photo_folder_2", "click_side_pageturn", "canvas_bg", "interpolation",
-        "edge_action", "default_zoom", "show_side_arrow", "fit_window_to_image",
-        "disable_screensaver", "pageturn_wav", "raw_thumbnail", "language",
-        "theme", "cache_size_mb", "blur_material", "slideshow_interval_ms",
-    };
-    int hits = 0;
-    for (const char *key : kKnownKeys) {
-        if (text.contains(QString::fromLatin1(key)))
-            ++hits;
-    }
-    if (hits < 5)
-        return fail(QStringLiteral("已知键不足 5 个（命中 %1）").arg(hits));
-    return true;
-}
-
-bool SettingsDialog::exportSettingsTo(const QString &path, QString *error)
-{
-    // 导出前先把内存里的即时项落盘，导出的才是「界面上看到的当前配置」。
-    Config::instance().settings().sync();
-    const QString src = settingsIniPath();
-    QFile in(src);
-    if (!in.open(QIODevice::ReadOnly))
-        return false;
-    const QByteArray data = in.readAll();
-    in.close();
-
-    // QSaveFile：先写临时文件再原子替换，导出到已存在的旧文件也不会写一半。
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly)) {
-        if (error)
-            *error = out.errorString();
-        return false;
-    }
-    if (out.write(data) != data.size() || !out.commit()) {
-        if (error)
-            *error = out.errorString();
-        return false;
-    }
-    return true;
-}
-
-bool SettingsDialog::applyImportedSettings(const QString &path, QString *error)
-{
-    QFile in(path);
-    if (!in.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = in.errorString();
-        return false;
-    }
-    const QByteArray data = in.readAll();
-    in.close();
-
-    const QString dest = settingsIniPath();
-    // 备份：导入前的原配置整份留存，导入失败/回滚都有据可查。
-    if (QFileInfo::exists(dest)) {
-        const QString bak = dest + QStringLiteral(".bak-")
-                            + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMddHHmm"));
-        QFile::remove(bak);
-        if (!QFile::copy(dest, bak)) {
-            if (error)
-                *error = QStringLiteral("备份原配置失败");
-            return false;
-        }
-    }
-    // 覆盖写入同样走 QSaveFile：失败时原文件仍在，不会出现半个 ini。
-    QSaveFile out(dest);
-    if (!out.open(QIODevice::WriteOnly)) {
-        if (error)
-            *error = out.errorString();
-        return false;
-    }
-    if (out.write(data) != data.size() || !out.commit()) {
-        if (error)
-            *error = out.errorString();
-        return false;
-    }
-    // 让运行中的 Config 立刻改为读新文件：不重启也能回读正确；
-    // 真正「生效」仍需重启（本单明确不做立即生效）。
-    Config::instance().reopenSettings();
-    return true;
-}
-
-void SettingsDialog::exportSettingsPath(const QString &path)
-{
-    QString err;
-    if (!exportSettingsTo(path, &err)) {
-        showSettingsToast(setioTr("导出失败"), false);
-        return;
-    }
-    showSettingsToast(setioTr("设置已导出"), true);
-}
-
-bool SettingsDialog::importSettingsPath(const QString &path)
-{
-    if (m_folderDebounce)
-        m_folderDebounce->stop();
-    // 先把队列里的即时项写完，再动文件：否则导入后旧内存值会被后续 sync 带回去。
-    flushPendingTheme();
-    QString err;
-    if (!flushPendingWrites(&err)) {
-        showSettingsToast(setioTr("导入失败，原配置未改动"), false);
-        return false;
-    }
-    if (!isValidSettingsFile(path, &err)) {
-        showSettingsToast(setioTr("不是有效的 SoleView 设置文件"), false);
-        return false;
-    }
-    if (!applyImportedSettings(path, &err)) {
-        showSettingsToast(setioTr("导入失败，原配置未改动"), false);
-        return false;
-    }
-    // 界面回填成导入后的值，并把待保存基线重置——避免关闭设置时把旧值又写回去。
-    loadFromConfig();
-    loadDockEditor();
-    captureImgProcBaseline();
-    capturePendingBaseline(0);
-    updatePendingNote();
-    showSettingsToast(setioTr("导入成功，重启 SoleView 后生效"), true);
-    return true;
-}
-
-void SettingsDialog::onExportSettings()
-{
-    const QString defName = QStringLiteral("soleview-settings-%1.ini")
-                                .arg(QDate::currentDate().toString(QStringLiteral("yyyyMMdd")));
-    const QString defDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    QString path = QFileDialog::getSaveFileName(
-        this, setioTr("导出设置"), defDir.isEmpty() ? defName : defDir + QLatin1Char('/') + defName,
-        setioTr("SoleView 设置 (*.ini)"));
-    if (path.isEmpty())
-        return;
-    if (!path.endsWith(QStringLiteral(".ini"), Qt::CaseInsensitive))
-        path += QStringLiteral(".ini");
-    exportSettingsPath(path);
-}
-
-void SettingsDialog::onImportSettings()
-{
-    QString path = QFileDialog::getOpenFileName(
-        this, setioTr("导入设置"), QFileInfo(settingsIniPath()).absolutePath(),
-        setioTr("SoleView 设置 (*.ini);;所有文件 (*)"));
-    if (path.isEmpty())
-        return;
-    importSettingsPath(path);
-}
-
-void SettingsDialog::probeSettingsIO(const QString &steps)
-{
-    QFile log(QStringLiteral("Temp/setio-probe.txt"));
-    if (!log.open(QIODevice::Append | QIODevice::Text))
-        return;
-    QTextStream ts(&log);
-    const QStringList parts = steps.split(QLatin1Char('+'), Qt::SkipEmptyParts);
-    for (const QString &rawPart : parts) {
-        const QString step = rawPart.trimmed();
-        QString result;
-        if (step == QLatin1String("page")) {
-            // 按文案定位「通用」页签再点击：页面索引会随新增页漂移，写死数字不可靠。
-            // 九页重组后「设置备份」在「通用」页末尾。
-            for (QAbstractButton *b : m_tabs) {
-                if (b && b->text().contains(setioTr("通用"))) {
-                    b->click();
-                    break;
-                }
-            }
-            result = QStringLiteral("ok=1 ini=%1 portable=%2")
-                         .arg(settingsIniPath())
-                         .arg(Config::instance().isPortable() ? 1 : 0);
-        } else if (step == QLatin1String("bottom")) {
-            // 滚到当前页底部：通用页末尾才是「设置备份」，不滚下去截图看不全两个按钮。
-            // 当前页本身就是一个 QScrollArea（页内容挂在它的 widget() 上）。
-            if (m_stack) {
-                if (auto *sa = qobject_cast<QScrollArea *>(m_stack->currentWidget()))
-                    sa->verticalScrollBar()->setValue(sa->verticalScrollBar()->maximum());
-            }
-            result = QStringLiteral("ok=1");
-        } else if (step.startsWith(QLatin1String("export|"))) {
-            const QString path = step.mid(7);
-            QString err;
-            const bool ok = exportSettingsTo(path, &err);
-            showSettingsToast(ok ? setioTr("设置已导出") : setioTr("导出失败"), ok);
-            result = QStringLiteral("ok=%1 path=%2 err=%3").arg(ok ? 1 : 0).arg(path, err);
-        } else if (step.startsWith(QLatin1String("import|"))) {
-            const QString path = step.mid(7);
-            const bool ok = importSettingsPath(path);
-            result = QStringLiteral("ok=%1 path=%2").arg(ok ? 1 : 0).arg(path);
-        } else if (step.startsWith(QLatin1String("grab|"))) {
-            const bool ok = grab().save(step.mid(5));
-            result = QStringLiteral("ok=%1 out=%2").arg(ok ? 1 : 0).arg(step.mid(5));
-        } else {
-            result = QStringLiteral("ok=0 err=未知步骤");
-        }
-        ts << "step=" << step << ' ' << result << '\n';
-        ts.flush();
-    }
-}
-
-// ===========================================================================
-// 10. 语言
 
 // ===========================================================================
 // 配置读写
@@ -4611,7 +3914,7 @@ void SettingsDialog::showEvent(QShowEvent *event)
     QDialog::showEvent(event);
     if (m_centered)
         return;
-    probeMark("shown", probeClock().nsecsElapsed() / 1000);
+    SettingsTiming::mark("shown", SettingsTiming::clock().nsecsElapsed() / 1000);
     m_centered = true;
     QWidget *host = parentWidget() ? parentWidget()->window() : nullptr;
     if (!host)

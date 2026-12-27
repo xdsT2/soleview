@@ -334,6 +334,9 @@ add_executable(soleview WIN32
     src/SettingsDialog.ProbeInput.cpp
     src/SettingsDialog.ProbeImage.cpp
     src/SettingsDialog.ProbeConfig.cpp
+    src/SettingsDialog.ProbeWindow.cpp
+    src/SettingsDialog.Transfer.cpp
+    src/SettingsTiming.h
     src/SettingsStyle.h
     src/SettingsStyle.cpp
     src/SettingsDialog.Pages.cpp
@@ -1228,6 +1231,16 @@ if(BUILD_TESTING)
             -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
             -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_reset.cmake)
+    # 仅测试构建包含跨屏和导航检查，不给发布程序添加额外界面操作。
+    set_source_files_properties(src/SettingsDialog.ProbeWindow.cpp PROPERTIES
+        COMPILE_DEFINITIONS SOLEVIEW_NAVIGATION_TESTS
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
+    add_test(NAME settings-navigation.widgets
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock/navigation
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_navigation.cmake)
+    set_tests_properties(settings-navigation.widgets PROPERTIES TIMEOUT 55)
     add_test(NAME dock-more.popup
         COMMAND ${CMAKE_COMMAND}
             -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>

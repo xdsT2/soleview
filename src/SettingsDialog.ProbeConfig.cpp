@@ -412,3 +412,151 @@ void SettingsDialog::probeOpenCombo(int page, int index)
         }
     });
 }
+
+void SettingsDialog::probeTileStoreClear(const QString &out)
+{
+    QTimer::singleShot(400, this, [this, out]() {
+        ensureAllPagesBuilt();
+        auto *btn = findChild<QPushButton *>(QStringLiteral("tileStoreClear"));
+        if (btn && btn->isEnabled()) {
+            btn->click();   // 生产槽：Background 车道 wipeAll + queued 回填
+        }
+        QTimer::singleShot(2200, this, [this, out]() {
+            QFile f(out);
+            if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                f.write((m_tileUsageLabel ? m_tileUsageLabel->text() : tr("<no-label>"))
+                            .toUtf8());
+            }
+        });
+    });
+}
+
+void SettingsDialog::probeTileStoreToggle(bool on)
+{
+    QTimer::singleShot(400, this, [this, on]() {
+        ensureAllPagesBuilt();
+        const auto toggles = findChildren<PillToggle *>();
+        for (PillToggle *t : toggles) {
+            // cfgKey 由 addSwitchRow 写入，是生产拨动链路绑定的同一份键。
+            if (t->property("cfgKey").toString() == QLatin1String("imageproc/tile_store")) {
+                if (t->isChecked() != on) {
+                    t->setChecked(on);   // 触发 PillToggle::toggled → applyLiveCheck
+                }
+                return;
+            }
+        }
+    });
+}
+
+void SettingsDialog::probeCtxToggle(const QString &leaf)
+{
+    QTimer::singleShot(400, this, [this, leaf]() {
+        selectPage(probePageIndex(QStringLiteral("windows")));
+        QTimer::singleShot(400, this, [this, leaf]() {
+            const QString want = QStringLiteral("ctxmenu.") + leaf;
+            const auto toggles = findChildren<PillToggle *>();
+            for (PillToggle *t : toggles) {
+                if (t->accessibleName() == want) {
+                    t->click();
+                    return;
+                }
+            }
+        });
+    });
+}
+
+// 本任务验收探针（--smoke appmenu:<id>[,<id>…]）：切到上下文菜单页后依次点击
+// 应用内右键菜单可见性开关（appMenuId），驱动「父关子灰 /
+// 组关整树灰 / 父开全量」等状态；--smoke appmenureset 点「恢复默认菜单」。
+// 同样走真实 PillToggle::toggled / clicked → 写盘链路。
+void SettingsDialog::probeAppMenuToggle(const QString &ids)
+{
+    QTimer::singleShot(400, this, [this, ids]() {
+        selectPage(m_appMenuPageIndex);
+        QTimer::singleShot(400, this, [this, ids]() {
+            const QStringList list = ids.split(u',');
+            for (const QString &raw : list) {
+                const QString want = raw.trimmed();
+                for (PillToggle *t : findChildren<PillToggle *>()) {
+                    if (t->property("appMenuId").toString() == want) {
+                        t->click();
+                        break;
+                    }
+                }
+            }
+        });
+    });
+}
+
+void SettingsDialog::probeAppMenuReset()
+{
+    QTimer::singleShot(400, this, [this]() {
+        selectPage(m_appMenuPageIndex);
+        QTimer::singleShot(400, this, [this]() {
+            if (auto *btn = findChild<QPushButton *>(QStringLiteral("btnResetAppMenu"))) {
+                btn->click();
+            }
+        });
+    });
+}
+
+// probeAppMenuPageGrab（--smoke ctxsettings:<out>）：切到上下文菜单页后把
+// 整页内容 grab 落盘（长图，不受滚动视口裁剪）。页面按本任务的
+// btnResetAppMenu 标记定位，不依赖页序号。
+void SettingsDialog::probeAppMenuPageGrab(const QString &out)
+{
+    QTimer::singleShot(400, this, [this, out]() {
+        selectPage(m_appMenuPageIndex);
+        QTimer::singleShot(400, this, [this, out]() {
+            auto *scroll = qobject_cast<QScrollArea *>(m_appMenuOutline);
+            if (scroll && scroll->widget()) {
+                scroll->widget()->grab().save(out);
+            }
+            QCoreApplication::quit();
+        });
+    });
+}
+
+void SettingsDialog::probeSettingsIO(const QString &steps)
+{
+    QFile log(QStringLiteral("Temp/setio-probe.txt"));
+    if (!log.open(QIODevice::Append | QIODevice::Text))
+        return;
+    QTextStream ts(&log);
+    const QStringList parts = steps.split(QLatin1Char('+'), Qt::SkipEmptyParts);
+    for (const QString &rawPart : parts) {
+        const QString step = rawPart.trimmed();
+        QString result;
+        if (step == QLatin1String("page")) {
+            selectPage(probePageIndex(QStringLiteral("general")));
+            result = QStringLiteral("ok=1 ini=%1 portable=%2")
+                         .arg(settingsIniPath())
+                         .arg(Config::instance().isPortable() ? 1 : 0);
+        } else if (step == QLatin1String("bottom")) {
+            // 滚到当前页底部：通用页末尾才是「设置备份」，不滚下去截图看不全两个按钮。
+            // 当前页本身就是一个 QScrollArea（页内容挂在它的 widget() 上）。
+            if (m_stack) {
+                if (auto *sa = qobject_cast<QScrollArea *>(m_stack->currentWidget()))
+                    sa->verticalScrollBar()->setValue(sa->verticalScrollBar()->maximum());
+            }
+            result = QStringLiteral("ok=1");
+        } else if (step.startsWith(QLatin1String("export|"))) {
+            const QString path = step.mid(7);
+            QString err;
+            const bool ok = exportSettingsTo(path, &err);
+            showSettingsToast(ok ? pageSetioTr("设置已导出") : pageSetioTr("导出失败"), ok);
+            result = QStringLiteral("ok=%1 path=%2 err=%3").arg(ok ? 1 : 0).arg(path, err);
+        } else if (step.startsWith(QLatin1String("import|"))) {
+            const QString path = step.mid(7);
+            const bool ok = importSettingsPath(path);
+            result = QStringLiteral("ok=%1 path=%2").arg(ok ? 1 : 0).arg(path);
+        } else if (step.startsWith(QLatin1String("grab|"))) {
+            const bool ok = grab().save(step.mid(5));
+            result = QStringLiteral("ok=%1 out=%2").arg(ok ? 1 : 0).arg(step.mid(5));
+        } else {
+            result = QStringLiteral("ok=0 err=未知步骤");
+        }
+        ts << "step=" << step << ' ' << result << '\n';
+        ts.flush();
+    }
+}
