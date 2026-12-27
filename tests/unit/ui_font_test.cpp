@@ -9,6 +9,7 @@
 
 #include <QFontDatabase>
 #include <QFontInfo>
+#include <QFontMetrics>
 #include <QGlyphRun>
 #include <QGuiApplication>
 #include <QStringList>
@@ -97,6 +98,34 @@ int main(int argc, char **argv)
 
     // 未知 / 空语言码按英文处理，不要凭空塞 CJK 字体。
     CHECK(UiFont::familiesFor(QString()).value(0) == QLatin1String("Segoe UI"));
+
+    // 主字体可用时，短路径和原候选栈在常用字号下的字形与排布相同。保留
+    // 字体合并能力，含其它文字的文件名仍需 Qt 逐字回退。
+    for (const auto &lang : {QStringLiteral("zh_CN"), QStringLiteral("zh_TW"),
+                             QStringLiteral("ja_JP"), QStringLiteral("en_US")}) {
+        const auto names = UiFont::familiesFor(lang);
+        const QString label = lang == "zh_CN" ? QStringLiteral("适合窗口 100%")
+                            : lang == "zh_TW" ? QStringLiteral("符合視窗 100%")
+                            : lang == "ja_JP" ? QStringLiteral("ウィンドウ 100%")
+                                              : QStringLiteral("Fit to window 100%");
+        for (const auto weight : {QFont::Normal, QFont::DemiBold}) {
+            QFont reference;
+            reference.setFamilies(names);
+            reference.setPixelSize(11);
+            reference.setWeight(weight);
+            const QFont selected = UiFont::font(11, weight, lang);
+            CHECK(!(selected.styleStrategy() & QFont::NoFontMerging));
+            CHECK(glyphFamily(selected, label) == glyphFamily(reference, label));
+            CHECK(QFontMetrics(selected).horizontalAdvance(label)
+                  == QFontMetrics(reference).horizontalAdvance(label));
+#ifdef Q_OS_WIN
+            QFont direct = reference;
+            direct.setFamily(names.first());
+            const bool matched = QFontInfo(direct).family().compare(names.first(), Qt::CaseInsensitive) == 0;
+            CHECK(selected.families() == (matched ? QStringList{names.first()} : names));
+#endif
+        }
+    }
 
     // —— 2. 真实字形来源 ——
     const QFont zhFont = UiFont::font(12, QFont::Normal, QStringLiteral("zh_CN"));

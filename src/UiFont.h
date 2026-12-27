@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QFont>
+#include <QFontInfo>
 #include <QString>
 #include <QStringList>
 
@@ -37,10 +38,21 @@ inline QStringList familiesFor(const QString &uiLanguageCode)
 
 inline QFont font(int pixelSize, QFont::Weight weight, const QString &uiLanguageCode)
 {
+    const QStringList families = familiesFor(uiLanguageCode);
     QFont f;
-    f.setFamilies(familiesFor(uiLanguageCode));
     f.setPixelSize(pixelSize);
     f.setWeight(weight);
+#ifdef Q_OS_WIN
+    // Windows 的首次多族匹配会枚举大量备用字体，阻塞缩放浮标和顶栏的首次度量。
+    // 主字体能直接匹配时只指定这一族，仍让 Qt 为缺失字符选字。系统缺字库或
+    // 返回了其它字体时保留完整候选顺序，不能改用系统默认 CJK 字形代替指定语言。
+    if (families.size() > 1) {
+        f.setFamily(families.first());
+        if (QFontInfo(f).family().compare(families.first(), Qt::CaseInsensitive) == 0)
+            return f;
+    }
+#endif
+    f.setFamilies(families);
     return f;
 }
 
