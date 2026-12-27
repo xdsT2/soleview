@@ -43,9 +43,6 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     // 禁用屏保」、语言整页与设置备份。
     // 页级「恢复本页默认」：这几项是页专属控件，不在绑定表里，单独登记。
     registerPageKey(QStringLiteral("language"));
-    registerPageKey(QStringLiteral("bookmark/max_bookmarks"));
-    registerPageKey(QStringLiteral("etc/photo_folder_1"));
-    registerPageKey(QStringLiteral("etc/photo_folder_2"));
     registerPageKey(QStringLiteral("etc/image_editor"));
     QWidget *sec = beginSection(page, tr("窗口行为"));
     // 「图像编辑器」一行的控件列要单独放宽：输入框 + 浏览… + 预设 三个控件

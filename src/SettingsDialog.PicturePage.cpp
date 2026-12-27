@@ -64,6 +64,7 @@ void SettingsDialog::buildPictureInfoPage(QWidget *page)
     // GIF 透明背景（翻页批次 2，2026-11-20 重新暴露 + 自定义取色）：
     // 只影响 GIF 显示铺底，源文件/复制/导出保持原透明信息。旧 0..3 档语义
     // 不变；新增第 5 档「自定义颜色」，选色独立存 imageproc/gif_custom_color。
+    registerPageKey(QStringLiteral("imageproc/gif_custom_color"));
     m_gifBgCombo = addComboRow(sec, tr("GIF 透明背景"),
                                tr("仅影响 GIF 屏幕铺底，源文件、复制与导出保持原透明信息"),
                                "imageproc/gif_transparent", QStringLiteral("0"),

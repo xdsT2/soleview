@@ -336,6 +336,7 @@ add_executable(soleview WIN32
     src/SettingsDialog.ProbeConfig.cpp
     src/SettingsDialog.ProbeWindow.cpp
     src/SettingsDialog.Transfer.cpp
+    src/SettingsDialog.Reset.cpp
     src/SettingsTiming.h
     src/SettingsStyle.h
     src/SettingsStyle.cpp
@@ -1248,6 +1249,12 @@ if(BUILD_TESTING)
     set_source_files_properties(src/SettingsDialog.ProbeWindow.cpp PROPERTIES
         COMPILE_DEFINITIONS SOLEVIEW_NAVIGATION_TESTS
         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
+    add_test(NAME settings-reset.pages
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock/page-reset
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_page_resets.cmake)
+    set_tests_properties(settings-reset.pages PROPERTIES TIMEOUT 45)
     add_test(NAME settings-navigation.widgets
         COMMAND ${CMAKE_COMMAND}
             -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>

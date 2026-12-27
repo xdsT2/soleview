@@ -17,6 +17,10 @@
 
 void SettingsDialog::buildViewPage(QWidget *page)
 {
+    registerPageKey(QStringLiteral("bookmark/max_bookmarks"));
+    registerPageKey(QStringLiteral("etc/photo_folder_1"));
+    registerPageKey(QStringLiteral("etc/photo_folder_2"));
+
     // 九页重组（2026-11-21）：翻页 / 缩放与记忆 / 图片文件夹 / 书签四组。
     // 原「浏览」页的视觉类开关（侧边箭头、浮层、帧号、缩放浮标、悬浮提示、
     // EXIF 字号）已移到「外观与显示」；这里只留翻页与定位行为。

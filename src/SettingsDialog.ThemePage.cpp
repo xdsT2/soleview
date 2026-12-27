@@ -32,10 +32,9 @@ void SettingsDialog::buildThemeMaterialPage(QWidget *page)
 {
     // 2026-12-10 拆分：原「外观与显示」的主题与材质两组独立成页。
     // 键、默认值与主题即时下发链路（applyThemePreview）全部不变。
-    // 页级「恢复本页默认」：主题下拉、磨砂开关、GIF 自定义颜色不在绑定表里。
+    // 页级「恢复本页默认」：主题下拉和磨砂开关不在绑定表里。
     registerPageKey(QStringLiteral("theme"));
     registerPageKey(QStringLiteral("ui/blur_material"));
-    registerPageKey(QStringLiteral("imageproc/gif_custom_color"));
 
     // —— 外观（原型「浅色 / 深色 / 跟随系统」三张预览卡）——
     QWidget *sec = beginSection(page, tr("外观"));

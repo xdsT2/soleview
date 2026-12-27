@@ -258,6 +258,7 @@ private slots:
     // 校验 + 写盘；键盘冲突 / 写盘失败时不写盘并返回 false。
     bool onAccepted();
     void onReset();
+    void reloadResetSettings(QWidget *page, const QStringList &keys);
     // 页头「恢复本页默认」：只重置当前页登记过的配置键。
     void onResetPage();
     // 杂项页「导出设置 / 导入设置」两个标准按钮的点击槽。
@@ -435,7 +436,8 @@ private:
 
     void loadFromConfig();
     // 只回填指定区间的绑定（延后构建的页建完时补一次，不覆盖其它页的用户草稿）。
-    void loadBindingsFromConfig(int chkFrom, int comboFrom, int keyFrom, int mouseFrom);
+    void loadBindingsFromConfig(int chkFrom, int comboFrom, int keyFrom, int mouseFrom,
+                                QWidget *page = nullptr);
     // 回填页专属控件（缓存大小/书签上限/文件夹/编辑器/语言/主题/磨砂）。
     // page 非空时只回填该页拥有的控件。
     void loadPageWidgets(QWidget *page);
@@ -515,12 +517,12 @@ private:
         QString lastData;   // 最近一次成功下发的 data（幂等 / 失败回退）
     };
     void connectLiveCombos(int from = 0);
-    void applyLiveCombo(int index, const QString &data);
+    void applyLiveCombo(int index, const QString &data, bool restoring = false);
     QList<LiveCombo> m_liveCombos;
 
     // —— 批次05：进入设置时的档位快照（取消 / Esc / ✕ 回滚，保存才保留）——
     // 配置与运行态同时回到进入设置前：解码首帧策略 / 透明底色 / 插值档 / 翻页档。
-    void captureImgProcBaseline();
+    void captureImgProcBaseline(const QStringList &keys = {});
     void rollbackImgProcBaseline();
     QHash<QString, QVariant> m_imgProcBaseline;   // key → 进入设置时的档位（字符串/布尔）
     // 页内联「已即时生效」状态行：拆页后每个含即时项的页各一条，统一登记进
@@ -535,7 +537,7 @@ private:
     // —— 批次03 浏览页四项：进入设置时的快照（取消 / Esc / ✕ 回滚）——
     // 与上面「取消保留」的通用语义不同：这四项按派单 §2.4 要求三链路回滚，
     // 即 reject 路径把配置值与运行态同时还原到进入设置前；保存（accept）才保留。
-    void captureBrowseLiveBaseline();
+    void captureBrowseLiveBaseline(const QStringList &keys = {});
     void rollbackBrowseLiveBaseline();
     void updateBrowseLiveNote(const QString &key, bool value);
     QHash<QString, bool> m_browseLiveBaseline;   // key → 进入设置时的值
@@ -548,7 +550,7 @@ private:
     // —— 批次04 图像处理页四项：快照回滚 + 页内状态行（#20/#21/#22 及浏览页 #23）——
     // 与批次03 同一口径：取消 / Esc / ✕ 把配置值与运行态一起还原到进入设置前，
     // 保存才保留。数值框（#22）走单独下发入口，不进 LiveCheck（那是「一键一布尔」）。
-    void captureImageProcLiveBaseline();
+    void captureImageProcLiveBaseline(const QStringList &keys = {});
     void rollbackImageProcLiveBaseline();
     void updateImageProcLiveNote(const QString &key, const QString &valueText);
     void applyCacheSizeLive(int mb);

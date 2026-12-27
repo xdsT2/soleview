@@ -1743,16 +1743,21 @@ void SettingsDialog::loadFromConfig()
 }
 
 void SettingsDialog::loadBindingsFromConfig(int chkFrom, int comboFrom, int keyFrom,
-                                            int mouseFrom)
+                                            int mouseFrom, QWidget *page)
 {
+    const auto owns = [page](QWidget *w) { return !page || page->isAncestorOf(w); };
     m_loading = true;
     for (int i = qMax(0, chkFrom); i < m_chkBinds.size(); ++i) {
         const ChkBind &b = m_chkBinds.at(i);
+        if (!owns(b.cb))
+            continue;
         const bool v = bGet(b.key, b.def);
         b.cb->setChecked(b.inverted ? !v : v);
     }
     for (int i = qMax(0, comboFrom); i < m_comboBinds.size(); ++i) {
         const ComboBind &b = m_comboBinds.at(i);
+        if (!owns(b.combo))
+            continue;
         const int idx = b.combo->findData(sGet(b.key, b.def));
         b.combo->setCurrentIndex(idx >= 0 ? idx : 0);
     }
@@ -1760,6 +1765,8 @@ void SettingsDialog::loadBindingsFromConfig(int chkFrom, int comboFrom, int keyF
     // 直接按原值显示与生效，不再折算为「停止」（批次 1 的临时折算已移除）。
     for (int i = qMax(0, keyFrom); i < m_keyRows.size(); ++i) {
         const KeyRow &r = m_keyRows.at(i);
+        if (!owns(r.edit))
+            continue;
         // 出厂无单键的动作（幻灯片）默认不启用，避免「勾着但热键为空」；
         // 已有配置仍以用户落盘值为准（P2 / D4）。
         // 批次13：口径与 MainWindow::applyShortcutConfig 对齐——运行态对
@@ -1791,6 +1798,8 @@ void SettingsDialog::loadBindingsFromConfig(int chkFrom, int comboFrom, int keyF
     }
     for (int i = qMax(0, mouseFrom); i < m_mouseRows.size(); ++i) {
         const MouseRow &r = m_mouseRows.at(i);
+        if (!owns(r.combo))
+            continue;
         const QString stored = sGet(r.key.toLatin1().constData(), r.def);
         int idx = r.combo->findData(stored);
         // 旧配置里的不可执行档位（灰显项）按运行态安全值「无操作」显示：
@@ -1842,7 +1851,7 @@ void SettingsDialog::loadPageWidgets(QWidget *page)
         syncGifColorRow();   // 色样与可点态按回填后的档位/颜色刷新
     // 批次18：回填后立刻把「图片文件夹 1」当前可用性写进行内状态行，
     // 免得刚打开设置页时还停在上一次的旧描述。
-    if (m_photoFolder1)
+    if (owns(m_photoFolder1))
         updatePhotoFolderStatus(m_photoFolder1->text(), true);
     m_loading = false;
 }
@@ -2589,7 +2598,7 @@ void SettingsDialog::connectLiveCombos(int from)
     }
 }
 
-void SettingsDialog::applyLiveCombo(int index, const QString &data)
+void SettingsDialog::applyLiveCombo(int index, const QString &data, bool restoring)
 {
     if (m_loading || index < 0 || index >= m_liveCombos.size())
         return;
@@ -2615,6 +2624,9 @@ void SettingsDialog::applyLiveCombo(int index, const QString &data)
     }
 
     item.lastData = data;
+    // 恢复默认只回放运行态，不把默认值或其它页的兼容键重新写进配置。
+    if (restoring)
+        return;
     applyInstantValue(item.key, data);
     if (item.combo == m_dockStyleCombo) {
         // 样式已由勾选框和预览表达。用短提示，避免页首插入新行导致整页跳动。
@@ -2762,10 +2774,26 @@ static QString imgProcNormValue(MainWindow *host, const QString &key)
     return v.toString();
 }
 
-void SettingsDialog::captureImgProcBaseline()
+// 恢复一页时，只替换这一页的取消回滚起点，其他页仍能回到打开设置时的值。
+template<class T>
+static void updateResetBaseline(QHash<QString, T> &baseline, QHash<QString, T> current,
+                                const QStringList &keys)
+{
+    if (keys.isEmpty()) {
+        baseline = std::move(current);
+        return;
+    }
+    for (const auto &key : keys) {
+        const auto value = current.constFind(key);
+        if (value != current.cend())
+            baseline.insert(key, value.value());
+    }
+}
+
+void SettingsDialog::captureImgProcBaseline(const QStringList &keys)
 {
     MainWindow *host = qobject_cast<MainWindow *>(parentWidget());
-    m_imgProcBaseline.clear();
+    QHash<QString, QVariant> current;
     // 底栏页两项（dock/style、dock/buttons）是普通即时设置：点选即写盘并下发运行态，
     // 关闭设置（含取消 / Esc / ✕）一律保留，不进取消回滚基线（与页脚「普通设置
     // 修改后立即生效；仅热键改绑需要点击保存」一致）。
@@ -2773,8 +2801,9 @@ void SettingsDialog::captureImgProcBaseline()
                              "imageproc/pageturn_fx", "imageproc/gif_transparent",
                              "imageproc/canvas_bg" }) {
         const QString k = QString::fromLatin1(key);
-        m_imgProcBaseline.insert(k, imgProcNormValue(host, k));
+        current.insert(k, imgProcNormValue(host, k));
     }
+    updateResetBaseline(m_imgProcBaseline, std::move(current), keys);
 }
 
 void SettingsDialog::rollbackImgProcBaseline()
@@ -2876,17 +2905,18 @@ void SettingsDialog::updateBrowseLiveNote(const QString &key, bool value)
     note->show();
 }
 
-void SettingsDialog::captureBrowseLiveBaseline()
+void SettingsDialog::captureBrowseLiveBaseline(const QStringList &keys)
 {
     // 取值一律走 Config getter：默认值（缩放记忆 false / 浮层 false / 动画帧号 true /
     // 悬浮提示 true）只在 getter 里维护一份，不在这里再抄一遍，避免回滚写错口径。
     // 只认配置值，不依赖浏览页是否已构建（该页是延迟构建页）。
     Config &cfg = Config::instance();
-    m_browseLiveBaseline.clear();
-    m_browseLiveBaseline.insert(QStringLiteral("view/save_zoom_state"), cfg.saveZoomState());
-    m_browseLiveBaseline.insert(QStringLiteral("view/overlay_filename"), cfg.overlayFilename());
-    m_browseLiveBaseline.insert(QStringLiteral("view/show_anim_control"), cfg.showAnimControl());
-    m_browseLiveBaseline.insert(QStringLiteral("view/show_tooltip"), cfg.showTooltip());
+    QHash<QString, bool> current;
+    current.insert(QStringLiteral("view/save_zoom_state"), cfg.saveZoomState());
+    current.insert(QStringLiteral("view/overlay_filename"), cfg.overlayFilename());
+    current.insert(QStringLiteral("view/show_anim_control"), cfg.showAnimControl());
+    current.insert(QStringLiteral("view/show_tooltip"), cfg.showTooltip());
+    updateResetBaseline(m_browseLiveBaseline, std::move(current), keys);
 }
 
 void SettingsDialog::rollbackBrowseLiveBaseline()
@@ -2951,21 +2981,23 @@ void SettingsDialog::rollbackBrowseLiveBaseline()
 // 取消（含 Esc、✕）把配置值与运行态一起回到快照，保存才保留。
 // ---------------------------------------------------------------------------
 
-void SettingsDialog::captureImageProcLiveBaseline()
+void SettingsDialog::captureImageProcLiveBaseline(const QStringList &keys)
 {
     // 取值走 Config getter（默认值只在 getter 里维护一份：锐化 false / 预读 true /
     // 缓存 300MB / 大图对齐 true），不在设置页再抄一套默认值。
     Config &cfg = Config::instance();
-    m_imageProcLiveBaseline.clear();
-    m_imageProcLiveBaseline.insert(QStringLiteral("imageproc/strong_sharpen"), cfg.strongSharpen());
-    m_imageProcLiveBaseline.insert(QStringLiteral("imageproc/cache_image"), cfg.cacheNextImage());
-    m_imageProcLiveBaseline.insert(QStringLiteral("imageproc/cache_size_mb"), cfg.cacheSizeMb());
-    m_imageProcLiveBaseline.insert(QStringLiteral("imageproc/align_top_when_large"),
+    QHash<QString, QVariant> current;
+    current.insert(QStringLiteral("imageproc/strong_sharpen"), cfg.strongSharpen());
+    current.insert(QStringLiteral("imageproc/cache_image"), cfg.cacheNextImage());
+    current.insert(QStringLiteral("imageproc/cache_size_mb"), cfg.cacheSizeMb());
+    current.insert(QStringLiteral("imageproc/align_top_when_large"),
                                    cfg.alignTopWhenLarge());
     // #96：性能预算档位也是即时项（切档立即写盘）。不进基线的话，「切档 → 取消」
     // 会留下「档位保留、缓存值回滚」的半状态——档位建议值和数值框必须同进同退。
-    m_imageProcLiveBaseline.insert(QStringLiteral("imageproc/perf_budget"), cfg.perfBudgetTier());
-    m_cacheSizeApplied = cfg.cacheSizeMb();
+    current.insert(QStringLiteral("imageproc/perf_budget"), cfg.perfBudgetTier());
+    if (keys.isEmpty() || keys.contains(QStringLiteral("imageproc/cache_size_mb")))
+        m_cacheSizeApplied = cfg.cacheSizeMb();
+    updateResetBaseline(m_imageProcLiveBaseline, std::move(current), keys);
 }
 
 void SettingsDialog::rollbackImageProcLiveBaseline()
@@ -3172,160 +3204,6 @@ bool SettingsDialog::onAccepted()
         return false;
     }
     return true;
-}
-
-void SettingsDialog::onReset()
-{
-    const int r = QMessageBox::question(
-        this, tr("设置"),
-        tr("是否要初始化所有设置？\n"
-           "所有页都会回到默认值，并立即写入配置（不能撤销）；"
-           "只想重置当前页请用页头的「恢复本页默认」。"),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-    if (r != QMessageBox::Yes)
-        return;
-    // 恢复默认要覆盖所有页：延后构建的页尚未建控件，先补齐再回填，
-    // 否则「重置后进某个没打开过的页，还是旧值」。
-    ensureAllPagesBuilt();
-    if (m_folderDebounce)
-        m_folderDebounce->stop();
-    m_pendingWrites.clear();
-    QSettings &s = Config::instance().settings();
-    s.beginGroup(QStringLiteral("config"));
-    // 保留运行期窗口几何、会话及一次性迁移标记，只重置用户设置项。
-    QList<QPair<QString, QVariant>> preserved;
-    for (const QString &k : s.allKeys()) {
-        if (k.startsWith(QLatin1String("win_"))
-            || k.startsWith(QLatin1String("session_"))
-            || k == QLatin1String("last_open_dir")
-            || k.endsWith(QLatin1String("_migrated"))) {
-            preserved.append({ k, s.value(k) });
-        }
-    }
-    s.remove(QStringLiteral(""));
-    for (const auto &kv : preserved)
-        s.setValue(kv.first, kv.second);
-    s.endGroup();
-    m_forceSync = true;   // 直接改内存的批量变更，由关闭/后续写盘统一 sync
-    loadFromConfig();
-    resetDockRuntime();
-    captureImgProcBaseline();
-    capturePendingBaseline(0);
-
-    // 恢复默认同样是「即时项立即生效」：配置已清成默认值，运行态按默认值重放；
-    // 热键若与进入设置时不同，进入待保存计数（关闭时会询问）；界面语言已即时项，
-    // 这里按默认值（跟随系统）真的切回去，不留在重置前的语言上。
-    for (int i = 0; i < m_liveChecks.size(); ++i)
-        applyLiveCheck(i, m_liveChecks[i].cb->isChecked());
-    if (m_language)
-        applyLanguageSelection();
-    applyThemePreview();
-    if (m_blurMaterial) {
-        UiStyle::setBlurMaterial(m_blurMaterial->isChecked());
-        refreshDialogStyle();
-    }
-    writeBridgeKeys();
-    updatePendingNote();
-    // 重置是即时操作：立即落盘，避免「点了取消又反悔」时仍把重置写进配置。
-    QString error;
-    if (!flushPendingWrites(&error))
-        warnSaveFailure(error);
-    // 热键表立即按默认键位重装，不等关闭设置。
-    if (MainWindow *host = qobject_cast<MainWindow *>(parentWidget()))
-        host->reapplyShortcuts();
-
-    // 「背景」段的两个颜色钮已随第 18 期下线；其余直接读写 config 的控件
-    // 均为绑定表/专项控件，loadFromConfig() 已覆盖。
-}
-
-// ---------------------------------------------------------------------------
-// 页级「恢复本页默认」
-// ---------------------------------------------------------------------------
-void SettingsDialog::registerPageKey(const QString &key)
-{
-    if (key.isEmpty() || !m_buildPage)
-        return;
-    const int idx = m_pages.indexOf(m_buildPage);
-    if (idx < 0)
-        return;
-    if (!m_pageKeys[idx].contains(key))
-        m_pageKeys[idx] << key;
-}
-
-void SettingsDialog::onResetPage()
-{
-    resetPageToDefaults(m_stack ? m_stack->currentIndex() : -1);
-}
-
-void SettingsDialog::resetPageToDefaults(int index)
-{
-    if (index < 0 || index >= m_pages.size())
-        return;
-    ensurePageBuilt(index);   // 懒加载页先建，保证 keys 已归集、控件可回填
-    const QString title = m_tabs.at(index)->text();
-    QStringList keys = m_pageKeys.value(index);
-    keys.removeDuplicates();
-    if (keys.isEmpty()) {
-        QMessageBox::information(this, tr("设置"),
-                                 tr("「%1」页没有可恢复的默认设置。").arg(title));
-        return;
-    }
-    if (QMessageBox::question(this, tr("设置"),
-                              tr("是否把「%1」页恢复为默认设置？\n"
-                                 "只重置这一页，其它页保持不动；会立即写入配置。")
-                                  .arg(title),
-                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
-        != QMessageBox::Yes) {
-        return;
-    }
-
-    if (m_folderDebounce)
-        m_folderDebounce->stop();
-    for (const QString &key : keys)
-        m_pendingWrites.remove(key);
-    QSettings &s = Config::instance().settings();
-    // 只删本页登记的键：缺键即出厂默认，默认值由 Config 的读取口提供。
-    // 迁移标记（*_migrated）不在任何页的键表里，因此不会被页级重置清掉。
-    for (const QString &k : keys)
-        s.remove(QStringLiteral("config/") + k);
-    m_forceSync = true;   // 批量内存变更，下面统一 sync
-    loadFromConfig();
-    if (keys.contains(QStringLiteral("dock/buttons")))
-        resetDockRuntime();
-    captureImgProcBaseline();
-    capturePendingBaseline(0);
-
-    // 与全局重置同一条即时链路：运行态按默认值重放，再立即落盘。
-    for (int i = 0; i < m_liveChecks.size(); ++i)
-        applyLiveCheck(i, m_liveChecks[i].cb->isChecked());
-    if (m_language)
-        applyLanguageSelection();
-    applyThemePreview();
-    if (m_blurMaterial) {
-        UiStyle::setBlurMaterial(m_blurMaterial->isChecked());
-        refreshDialogStyle();
-    }
-    // 兼容桥只重建本页涉及的旧键（降级回退用），不调用全量 writeBridgeKeys：
-    // 那会把其它页的插值键也凭空写成显式值，违背「只动本页」。
-    if (keys.contains(QStringLiteral("mouse/wheel_up"))) {
-        const bool zoom = Config::instance().wheelUpAction() == QLatin1String("zoom_in")
-                          && Config::instance().wheelDownAction() == QLatin1String("zoom_out");
-        s.setValue(QStringLiteral("config/wheel_zoom"), zoom);
-    }
-    if (keys.contains(QStringLiteral("mouse/btn_middle_drag"))) {
-        const bool pan = Config::instance().middleDragAction() == QLatin1String("pan");
-        s.setValue(QStringLiteral("config/middle_pan"), pan);
-    }
-    updatePendingNote();
-    QString error;
-    if (!flushPendingWrites(&error))
-        warnSaveFailure(error);
-
-    // 键盘页：恢复默认后立即重装热键表，不必等关闭设置。
-    if (index == m_keyboardPageIndex) {
-        if (MainWindow *host = qobject_cast<MainWindow *>(parentWidget()))
-            host->reapplyShortcuts();
-    }
 }
 
 // ===========================================================================

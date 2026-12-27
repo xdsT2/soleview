@@ -19,6 +19,7 @@
 
 #ifdef SOLEVIEW_NAVIGATION_TESTS
 #include "SettingsNavigationChecks.h"
+#include "SettingsResetChecks.h"
 #endif
 
 void SettingsDialog::probeVisitAllPages()
@@ -43,6 +44,9 @@ void SettingsDialog::probeVisitAllPages()
     const QString checkDir = qEnvironmentVariable("SOLEVIEW_NAV_CHECK_DIR");
     if (!checkDir.isEmpty() && QDir(checkDir).exists())
         SettingsNavigationChecks::run(this, m_dockEditor, QDir(checkDir));
+    const QString resetDir = qEnvironmentVariable("SOLEVIEW_RESET_CHECK_DIR");
+    if (!resetDir.isEmpty() && QDir(resetDir).exists())
+        SettingsResetChecks::run(this, QDir(resetDir));
 #endif
 }
 
