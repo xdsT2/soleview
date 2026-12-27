@@ -2,113 +2,46 @@
 // 这些函数只服务 --smoke / 离屏验收，不属于设置页的正常业务路径；
 // 搬出后 SettingsDialog.cpp 只保留页面构建与运行时逻辑。
 
-#include "PopupComboBox.h"
 #include "SettingsDialog.h"
-
 #include "AppMenuPreview.h"
-#include "Chrome.h"
-#include "CommandCatalog.h"
-#include "DecodeService.h"
-#include "DockLayout.h"
-#include "DirectoryLoader.h"
+#include "Config.h"
 #include "LanguageRuntime.h"
-#include "PanoExtension.h"
-#include "LivePhotoExtension.h"
-#include "PerfBudget.h"
-#include "TileStore.h"
-
-#include "sole_config_keys.h"
+#include "MainWindow.h"
+#include "MenuCatalog.h"
+#include "PillToggle.h"
+#include "UiStyle.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
-#include <QClipboard>
-#include <QColorDialog>
 #include <QComboBox>
-#include <QCoreApplication>
-#include <QDesktopServices>
-#include <QDir>
-#include <QFile>
-#include <QFileDialog>
-#include <QFutureWatcher>
-#include <QFileInfo>
-#include <QTextStream>
-#include <QToolTip>
 #include <QCursor>
-#include <QDateTime>
-#include <QTime>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
-#include <QFontMetrics>
-#include <QFrame>
-#include <QGridLayout>
+#include <QDir>
 #include <QElapsedTimer>
-
-#include <cstdio>
-#include <functional>
-#include <QHBoxLayout>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QFrame>
+#include <QImage>
 #include <QKeyEvent>
-#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPointer>
 #include <QMessageBox>
 #include <QMouseEvent>
-#include <QDrag>
-#include <QMimeData>
-#include <QToolButton>
-#include <QPalette>
 #include <QPainter>
-#include <QPainterPath>
-#include <QPaintEvent>
-#include <QProgressBar>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QScreen>
-#include <QSet>
-#include <QSizePolicy>
-#include <QShowEvent>
-#include <QSpinBox>
+#include <QSettings>
 #include <QStackedWidget>
-#include <QStandardItemModel>
-#include <QStyledItemDelegate>
-#include <QAbstractItemView>
-#include <QFont>
-#include <QStyle>
-#include <QStyleHints>
-#include <QStyleOptionButton>
-#include <QStylePainter>
+#include <QTextStream>
 #include <QTimer>
-#include <QUrl>
-#include <QVersionNumber>
-#include <QVBoxLayout>
-#include <QWidget>
-#include <QWheelEvent>
-#include <functional>
+
 #include <algorithm>
+#include <functional>
 #include <memory>
-#include <cmath>
-#include <shobjidl.h>
-#ifdef Q_OS_WIN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#endif
-
-#include "Config.h"
-#include "MainWindow.h"
-#include "MenuCatalog.h"
-#include "MenuIcons.h"
-#include "PillToggle.h"
-#include "Theme.h"
-#include "UpdateChecker.h"
-#include "UiStyle.h"
-#include "AppIcon.h"
-
-#include <QOperatingSystemVersion>
 
 // probeAppMenuWindow（--smoke appmenushot:<out>[:<W>x<H>]）：切到「查看器右键
 // 菜单」页，可选改窗口尺寸，再抓整个设置窗（侧栏 + 页头 + 大纲 + 页脚）。

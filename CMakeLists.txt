@@ -338,6 +338,8 @@ add_executable(soleview WIN32
     src/SettingsDialog.DockPage.cpp
     src/SettingsDialog.KeyboardPage.cpp
     src/SettingsDialogWidgets.h
+    src/SettingsKeyCapture.h
+    src/SettingsNavigation.h
     src/SettingsDialog.h
     src/SettingsWindowGeometry.h
     src/PillToggle.cpp

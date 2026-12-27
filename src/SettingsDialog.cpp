@@ -1,5 +1,7 @@
 #include "PopupComboBox.h"
 #include "SettingsDialog.h"
+#include "SettingsDialogWidgets.h"
+#include "SettingsNavigation.h"
 #include "SettingsWindowGeometry.h"
 
 #include "AppMenuPreview.h"
@@ -292,9 +294,6 @@ int iGet(const char *key, int def)
 {
     return Config::instance().settings().value(QStringLiteral("config/") + key, def).toInt();
 }
-
-
-#include "SettingsDialogWidgets.h"
 
 // 13 个页签的图标（顺序必须与 addPage 调用顺序一致；漏项会让其后全部错一格）
 // 通用 / 浏览 / 主题与材质 / 底栏与工具栏 / 画面信息 / 渲染与画质 / 缓存与载入 /
@@ -839,7 +838,6 @@ QKeySequenceEdit QLineEdit[kbFocus="true"]:focus { border: 2px solid @GenAccent@
     padding: 1px 7px; }
 QKeySequenceEdit QLineEdit:disabled { color: @GenDisabled@; border-color: @GenCtrlLine@; }
 
-/* 启用列 checkbox 由 V2CheckBox 自绘（16×16 中性填充 + 对比勾 + 键盘焦点环） */
 
 /* 保存按钮在冲突时禁用：中性底 + 压暗文字，不保留强调描边 */
 QPushButton#btnPrimary:disabled { color: @GenDisabled@; border-color: @GenCtrlLine@;

@@ -1,18 +1,38 @@
 // 查看器右键菜单编辑页。仅在此组装控件并提交配置，排序与拖动规则见 MenuOutlineDrop.h。
 #include "SettingsDialog.h"
-#include "SettingsDialogWidgets.h"
-
 #include "AppMenuPreview.h"
 #include "Config.h"
+#include "MenuCatalog.h"
+#include "MenuIcons.h"
 #include "MenuOutlineState.h"
 #include "MenuQuickStrip.h"
 #include "PillToggle.h"
+#include "SettingsDialogWidgets.h"
+#include "UiStyle.h"
 
+#include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QCursor>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QStackedWidget>
 #include <QTimer>
+#include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 

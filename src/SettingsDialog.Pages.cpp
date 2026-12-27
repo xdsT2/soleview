@@ -1,116 +1,48 @@
 // SettingsDialog 的页面构建实现（第3刀上：通用/浏览/主题与材质/画面信息）。
 // 纯移动；共享匿名助手通过 SettingsDialog::page* 薄包装调用。
 
-#include "PopupComboBox.h"
 #include "SettingsDialog.h"
-#include "SettingsDialogWidgets.h"
-
-#include "AppMenuPreview.h"
-#include "Chrome.h"
-#include "CommandCatalog.h"
 #include "DecodeService.h"
-#include "DockLayout.h"
-#include "DirectoryLoader.h"
 #include "LanguageRuntime.h"
-#include "PanoExtension.h"
 #include "LivePhotoExtension.h"
+#include "MainWindow.h"
+#include "PanoExtension.h"
 #include "PerfBudget.h"
+#include "PillToggle.h"
+#include "SettingsDialogWidgets.h"
+#include "Theme.h"
 #include "TileStore.h"
+#include "UpdateChecker.h"
 
-#include "sole_config_keys.h"
-
-#include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
-#include <QColorDialog>
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
-#include <QFutureWatcher>
 #include <QFileInfo>
-#include <QTextStream>
-#include <QToolTip>
-#include <QCursor>
-#include <QDateTime>
-#include <QTime>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
-#include <QFontMetrics>
-#include <QFrame>
-#include <QGridLayout>
-#include <QElapsedTimer>
-
-#include <cstdio>
-#include <functional>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
-#include <QKeyEvent>
-#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPointer>
 #include <QMessageBox>
-#include <QMouseEvent>
-#include <QDrag>
-#include <QMimeData>
-#include <QToolButton>
-#include <QPalette>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPaintEvent>
+#include <QOperatingSystemVersion>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QScrollBar>
-#include <QScreen>
-#include <QSet>
-#include <QSizePolicy>
-#include <QIcon>
-#include <QShowEvent>
-#include <QSpinBox>
+#include <QSignalBlocker>
 #include <QSlider>
-#include <QStackedWidget>
+#include <QSpinBox>
 #include <QStandardItemModel>
-#include <QStyledItemDelegate>
-#include <QAbstractItemView>
-#include <QFont>
-#include <QStyle>
 #include <QStyleHints>
-#include <QStyleOptionButton>
-#include <QStylePainter>
 #include <QTimer>
 #include <QUrl>
-#include <QVersionNumber>
 #include <QVBoxLayout>
-#include <QWidget>
-#include <QWheelEvent>
+
 #include <functional>
-#include <algorithm>
 #include <memory>
-#include <cmath>
-#include <shobjidl.h>
-#ifdef Q_OS_WIN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#endif
-
-#include "Config.h"
-#include "MainWindow.h"
-#include "MenuCatalog.h"
-#include "MenuIcons.h"
-#include "PillToggle.h"
-#include "Theme.h"
-#include "UpdateChecker.h"
-#include "UiStyle.h"
-#include "AppIcon.h"
-
-#include <QOperatingSystemVersion>
+#include <utility>
 
 constexpr int kInputH = 28;   // #110 原型 .ap-input 28 高
 constexpr int kGenCtlW = 190;
@@ -1318,4 +1250,3 @@ void SettingsDialog::buildAboutPage(QWidget *page)
 
     applyPageRhythm(page);
 }
-
