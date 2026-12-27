@@ -1,16 +1,11 @@
 #include "ImageFacts.h"
 
 #include <QByteArray>
-#include <QFile>
-#include <QImageReader>
 #include <QtEndian>
 #include <QVector>
 
 namespace {
 
-// 头部读取上限：JPEG 的 APP1（EXIF）一般 <64 KB，PNG 的 eXIf、WebP 的 EXIF
-// 块也都落在头部；不为了取一个日期把几十 MB 的原图读进内存。
-constexpr int kHeaderBytes = 256 * 1024;
 constexpr quint16 kTagDateTime = 0x0132;         // IFD0 DateTime（"拍摄时间"）
 constexpr quint16 kTagExifIfd = 0x8769;          // 指向 Exif SubIFD
 constexpr quint16 kTagDateTimeOriginal = 0x9003; // 原始拍摄时间（优先）
@@ -137,6 +132,8 @@ QDate readTiffDate(const QByteArray &d, int base)
     return dateOriginal.isValid() ? dateOriginal : dateTime;
 }
 
+} // namespace
+
 // 容器标记 → TIFF 起点：JPEG APP1 的 "Exif\0\0"、PNG 的 eXIf、WebP 的 EXIF，
 // 以及裸 TIFF/CR2 这种文件本身就是 TIFF 的情况。
 QDate exifShotDate(const QByteArray &head)
@@ -176,26 +173,4 @@ QDate exifShotDate(const QByteArray &head)
         }
     }
     return QDate();
-}
-
-} // namespace
-
-ImageFacts readImageFacts(const QString &path)
-{
-    ImageFacts facts;
-
-    // 尺寸：QImageReader 只读文件头，不解码像素；不支持的格式（PSD/HEIF/包内
-    // 虚拟路径等）拿到无效尺寸，归入「未知大小」。
-    QImageReader reader(path);
-    reader.setDecideFormatFromContent(true);
-    facts.pixelSize = reader.size();
-    if (!facts.hasSize()) {
-        facts.pixelSize = QSize();
-    }
-
-    QFile file(path);
-    if (file.open(QIODevice::ReadOnly)) {
-        facts.shotDate = exifShotDate(file.read(kHeaderBytes));
-    }
-    return facts;
 }

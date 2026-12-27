@@ -1,8 +1,8 @@
 #pragma once
 
+#include <QByteArray>
 #include <QDate>
 #include <QSize>
-#include <QString>
 
 // 图片总览「按日期 / 按图片大小」分组所需的文件事实。
 // 两条口径都不需要整图解码：像素尺寸读文件头（QImageReader::size()），
@@ -22,5 +22,5 @@ struct ImageFacts
     }
 };
 
-// 只读文件头部（最多 256 KB）取尺寸与拍摄日期，可安全在大批文件上逐个调用。
-ImageFacts readImageFacts(const QString &path);
+// 解析调用方已读取的文件头。缺日期时返回无效日期，不再二次打开原文件。
+QDate exifShotDate(const QByteArray &head);

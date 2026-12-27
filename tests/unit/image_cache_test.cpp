@@ -16,6 +16,7 @@
 #include "PerfProbe.h"
 #include "RawImageLoader.h"
 #include "TileRowPump.h"
+#include "OverviewProbeChecks.h"
 
 #include <QApplication>
 #include <QColorSpace>
@@ -373,6 +374,8 @@ int main(int argc, char **argv)
     qputenv("SOLEVIEW_PERF_LOG", perfLog.toLocal8Bit());
 
     QApplication app(argc, argv);
+    if (app.arguments().contains(QStringLiteral("--overview-probe")))
+        return OverviewProbeChecks::run(tmp);
 
     // —— 用例 1：异步交付（路径/尺寸正确）+ 命中/未命中计数 + pending/idle 读数 ——
     {

@@ -191,6 +191,14 @@ add_library(soleview-chrome OBJECT
 target_include_directories(soleview-chrome PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
 target_link_libraries(soleview-chrome PRIVATE Qt6::Widgets Qt6::Svg)
 
+# 总览只依赖解码接口。主程序和隔离测试共用相同的网格、后台探测和分组代码。
+add_library(soleview-overview OBJECT
+    src/OverviewPanel.cpp src/OverviewPanel.h
+    src/ImageProbe.cpp src/ImageProbe.h
+    src/ImageFacts.cpp src/ImageFacts.h)
+target_include_directories(soleview-overview PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-overview PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
+
 # 设置页的底栏编辑器与窗口事件测试链接同一份实现，修改交互无需重编所有设置页。
 add_library(soleview-dock-editor OBJECT
     src/DockEdit.cpp
@@ -256,8 +264,6 @@ add_executable(soleview WIN32
     # #96：四档性能预算与冷开整图直出闸门（纯函数）
     src/PerfBudget.cpp
     src/PerfBudget.h
-    src/ImageProbe.cpp
-    src/ImageProbe.h
     src/MappedFile.h
     src/PathNormalize.cpp
     src/DirectoryLoader.cpp
@@ -388,13 +394,8 @@ add_executable(soleview WIN32
     src/GammaDialog.h
     src/ThumbnailBrowser.cpp
     src/ThumbnailBrowser.h
-    src/OverviewPanel.cpp
-    src/OverviewPanel.h
     src/OpenPicker.cpp
     src/OpenPicker.h
-    # 总览分组口径（2026-11-22 派单）：尺寸只读文件头、拍摄日期只读 EXIF
-    src/ImageFacts.cpp
-    src/ImageFacts.h
     src/FrameNavigator.cpp
     src/FrameNavigator.h
     src/Theme.h
@@ -479,6 +480,7 @@ endif()
 target_link_libraries(soleview PRIVATE
     soleview-chrome
     soleview-dock-editor
+    soleview-overview
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::PrintSupport
@@ -1857,7 +1859,7 @@ if(BUILD_TESTING)
         src/UltraHdrLoader.h
     )
     target_include_directories(soleview-imagecache-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-imagecache-test PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
+    target_link_libraries(soleview-imagecache-test PRIVATE soleview-overview Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
     if(LIBPNG_FOUND)
         target_include_directories(soleview-imagecache-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
         target_compile_definitions(soleview-imagecache-test PRIVATE ${SOLEVIEW_PNG_DEFS})
@@ -1903,6 +1905,7 @@ if(BUILD_TESTING)
         target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBULTRAHDR=1)
     endif()
     add_test(NAME imagecache.pure COMMAND soleview-imagecache-test)
+    add_test(NAME overview-probe.widgets COMMAND soleview-imagecache-test --overview-probe)
     soleview_reset_integrity_label(soleview-imagecache-test)
     soleview_enable_rar(soleview-imagecache-test)
     # 可选大图样本目录（4000×3000 AdobeRGB / RGBA、两张实拍大图）；目录缺失时测试内部跳过。
