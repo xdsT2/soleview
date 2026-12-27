@@ -302,13 +302,14 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
     }
     // EXIF 旋转 90/270 时 size() 是转之前的，先转置再按视口适配
     const QImageIOHandler::Transformations t = fast.transformation();
-    if (t.testFlag(QImageIOHandler::TransformationRotate90)
-        || t.testFlag(QImageIOHandler::TransformationRotate270)) {
+    const bool swapsAxes = t.testFlag(QImageIOHandler::TransformationRotate90);
+    if (swapsAxes)
         src.transpose();
-    }
+    // 快帧只负责降采样。小图直接走全量，是否拉伸由画布的缩放策略决定。
+    if (src.width() <= previewSize.width() && src.height() <= previewSize.height())
+        return {};
     const QSize scaled = src.scaled(previewSize, Qt::KeepAspectRatio);
-    if (!scaled.isValid() || scaled.width() <= 0 || scaled.height() <= 0
-        || scaled == src) {
+    if (scaled.isEmpty()) {
         return QImage();
     }
 
@@ -316,8 +317,10 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
     // supportsOption(ScaledSize) 直接返回 false（实测 top100 的 comp=1 样本），
     // 所以这条路径必须放在插件能力检查之前。布局尺寸与 QImageReader 看到的
     // 不一致时（内嵌缩略图 / SubIFD）不接管，交回原路径。
+    const QByteArray format = fast.format().toLower();
+    const bool mayBeTiff = format.isEmpty() || format == "tif" || format == "tiff";
     TiffFast::Layout layout;
-    if (TiffFast::parse(path, layout)
+    if (mayBeTiff && t == QImageIOHandler::TransformationNone && TiffFast::parse(path, layout)
         && QSize(int(layout.width), int(layout.height)) == src) {
         const QImage stride = TiffFast::sample(path, layout, scaled);
         if (!stride.isNull())
@@ -329,7 +332,8 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
     if (!fast.supportsOption(QImageIOHandler::ScaledSize) || DecodeLimits::exceeds(src)) {
         return QImage();
     }
-    fast.setScaledSize(scaled);
+    // 插件先按文件原始轴缩放，再由 autoTransform 旋转。
+    fast.setScaledSize(swapsAxes ? scaled.transposed() : scaled);
     const QImage prev = fast.read();
     // 个别插件谎报支持 ScaledSize：读回尺寸不符就当没有快帧
     return (prev.isNull() || prev.size() != scaled) ? QImage() : prev;
@@ -1111,8 +1115,8 @@ bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSiz
         if (PathNormalize::isUncPath(path)) {
             return false;
         }
-        QImageReader probe(path);
-        if (RegionProvider::wantsOverview(probe.size(), previewSize)) {
+        const QSize size = RegionProvider::probeSize(path);
+        if (size.isEmpty() || RegionProvider::wantsOverview(size, previewSize)) {
             return false;
         }
     }
@@ -1122,7 +1126,9 @@ bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSiz
         return false;
     }
     // 同一代次内去重；旧代次的在飞条目允许被新代次覆盖（A→B→A 快速回跳）。
-    if (m_previewInFlight.value(path, 0) == generation) {
+    // 初始代次就是 0，缺键时不能用 value(path, 0) 伪造一次命中。
+    const auto pending = m_previewInFlight.constFind(path);
+    if (pending != m_previewInFlight.cend() && pending.value() == generation) {
         return true;   // 同代次已有预览在飞：调用方可以安全地只等它
     }
     m_previewInFlight.insert(path, generation);
@@ -1172,21 +1178,23 @@ bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSiz
 
 void ImageCache::finishPreview(const QString &path, const QImage &img, quint64 generation)
 {
-    if (m_previewInFlight.value(path, 0) == generation) {
-        m_previewInFlight.remove(path);
+    const auto pending = m_previewInFlight.find(path);
+    if (pending == m_previewInFlight.end() || pending.value() != generation) {
+        unmarkIfIdle();
+        return;
+    }
+    m_previewInFlight.erase(pending);
+    const bool current = generation == m_generation.load();
+    if (current && img.isNull() && m_deferredFull.remove(path) > 0
+        && path == m_lastRequestedPath) {
+        // 预览不可用（含原图更小）时续上同一请求。重新 requestFull 会再试一次
+        // 已失败的预览，还会把回退误计为高频翻页，改变队列的代次。
+        m_queue.push(path, false, ++m_queueOrder);
+        startNext();
     }
     unmarkIfIdle();
-    if (generation != m_generation.load()) {
+    if (!current || img.isNull())
         return;
-    }
-    if (img.isNull()) {
-        // S1.5：视口档预览失败（插件不支持 ScaledSize / 解码失败）→ 立刻退回全量，
-        // 否则 deferFull 会让画面一直空着。只在仍是当前目标时退。
-        if (m_deferredFull.remove(path) > 0 && path == m_lastRequestedPath) {
-            requestFull(path, m_previewSize, false, false);
-        }
-        return;
-    }
     // 顺序翻页不换代次：只允许「最新目标」的预览落屏，旧页预览晚到不能盖回去。
     if (path != m_lastRequestedPath) {
         return;
@@ -1272,11 +1280,10 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         //   const QSize probeSize = QImageReader(path).size();
         // 把这里 BMP 手工读到的尺寸遮蔽掉，超大 BMP 因此绕过 estimateMemory 预检，
         // 白做一次头部探测还可能把「图片过大」误判成「文件损坏」。
-        QSize probeSize;
-        {
-            QImageReader probeReader(path);
-            probeSize = probeReader.size();
-        }
+        // PNG 的 IHDR 含有原始宽高。只读同一份尺寸，避免探测两遍再走全览。
+        const QSize pngSize = RegionProvider::supportsOverview(path)
+                                  ? RegionProvider::probeSize(path) : QSize();
+        QSize probeSize = !pngSize.isEmpty() ? pngSize : QImageReader(path).size();
         if (!probeSize.isValid()) {
             const QString suffix = QFileInfo(path).suffix().toLower();
             if (suffix == QLatin1String("bmp") || suffix == QLatin1String("dib")) {
@@ -1340,8 +1347,6 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
                 }, Qt::QueuedConnection);
                 return;
             }
-            // 等超时/选项不符/解码失败：晚到的预解码结果也不能再占内存。
-            BootPreloader::forget(path);
         }
         {
             const auto est = DecodeLimits::estimateMemory(probeSize);
@@ -1363,15 +1368,13 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         // 避免触发 Windows 虚拟内存狂换页。RAII 守卫保证任何 return 路径都释放。
         std::shared_ptr<MemoryReserve> memGuard;
         constexpr qint64 kMinReserveBytes = 16LL * 1024 * 1024;
+        const bool willOverview = !forceFull && !pngSize.isEmpty()
+                                  && RegionProvider::wantsOverview(pngSize, previewSize);
         {
             // 预留要按「这次真正会分配多少」算，不能一律按整图算。
             // 全览路径只分配一张视口大小的目标图加一条扫描线（几十 MB 以内），
             // 按整图预留（32000×9038 → 1.1 GB）会让同时打开第二张大图时被误判
             // 预算不足；真正吃内存的是下面这一次全分辨率解码。
-            const bool willOverview =
-                !forceFull && probeSize.isValid()
-                && RegionProvider::supportsOverview(path)
-                && RegionProvider::wantsOverview(probeSize, previewSize);
             const qint64 estBytes =
                 willOverview
                     ? (previewSize.isValid()
@@ -1589,24 +1592,11 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         bool viaHeif = false;   // 扩展名被改坏的 HEIF：已由 libheif 解出，勿二次 tone map
         bool viaOverview = false;   // #73：大图走全览降采样，不是全量解码
         if (!rawFile) {
-            // #73 / #25 阶段一：大图先出全览，不分配整图。
-            // 关键：必须用 RegionProvider::probeSize 读 IHDR 拿尺寸，不能先构造
-            // QImageReader —— 实测 `QImageReader(path)` + setAutoTransform 在
-            // 152 MB 的 PNG 上要 3002 ms，而 size() 本身只要 0.2 ms。绕开它，
-            // 32000×9038 从 6.2 s 降到 3.1 s；不绕开，省下的时间会被探测吃回去。
-            if (!forceFull && RegionProvider::supportsOverview(path)) {
-                const QSize ovSize = RegionProvider::probeSize(path);
-                if (ovSize.isValid() && DecodeLimits::exceeds(ovSize)) {
-                    readerError = QStringLiteral("too-large: %1x%2")
-                                      .arg(ovSize.width())
-                                      .arg(ovSize.height());
-                    loadCategory = LoadErrorCategory::TooLarge;
-                } else if (ovSize.isValid()
-                           && RegionProvider::wantsOverview(ovSize, previewSize)) {
-                    QString overviewErr;
-                    rawImg = RegionProvider::readOverview(path, previewSize, &overviewErr);
-                    viaOverview = !rawImg.isNull();
-                }
+            // 实际分派和内存预留共用已通过门限检查的 IHDR 结果。
+            if (willOverview) {
+                QString overviewErr;
+                rawImg = RegionProvider::readOverview(path, previewSize, &overviewErr);
+                viaOverview = !rawImg.isNull();
             }
             // 全览未接管（格式不支持 / 尺寸不够 / 读失败）才走原路径，行为不变。
             if (!viaOverview && loadCategory == LoadErrorCategory::None) {
