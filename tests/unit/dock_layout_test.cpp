@@ -4,7 +4,8 @@
 // ControlBar 应用顺序后的可见顺序与落点；默认序 = 未自定义；三套外壳共用同一顺序；
 // 窄档放不下的项进「更多」且底栏不越界。
 // 离屏 QApplication，不依赖真实光标与桌面。
-#include "Chrome.h"
+#include "ControlBar.h"
+#include "WidgetTestEvents.h"
 #include "Config.h"
 #include <QTemporaryDir>
 #include "DockLayout.h"
@@ -299,7 +300,6 @@ int main(int argc, char **argv)
         CHECK(bar.tierLevel() == 2);
         CHECK(bar.hasCustomLayout());
         CHECK(bar.width() <= 240);
-        // 触发一次排布（items() 在取布局时才算），才有折叠结果可查。
         const QVector<int> ids = actionIds(bar.layoutDump());
         CHECK(!ids.isEmpty());
         const QStringList hidden = bar.hiddenKeys();
@@ -329,6 +329,37 @@ int main(int argc, char **argv)
         if (!hidden.isEmpty()) {
             CHECK(ids.contains(static_cast<int>(16)));   // More
         }
+    }
+
+    // 进入总览后，自定义列表格也切换成「分组方式」。重排或切换场景不能触发邻居。
+    {
+        using WidgetTest::mouse;
+        Chrome::ControlBar bar;
+        bar.setButtonLayout({ "copy", "list", "open", "pager", "lock" });
+        bar.setAvailableWidth(1200);
+        int groups = 0, lists = 0, commands = 0;
+        QObject::connect(&bar, &Chrome::ControlBar::groupByClicked, [&]() { ++groups; });
+        QObject::connect(&bar, &Chrome::ControlBar::listClicked, [&]() { ++lists; });
+        QObject::connect(&bar, &Chrome::ControlBar::commandRequested, [&](const QString &) {
+            ++commands;
+        });
+        const auto list = bar.mapToGlobal(bar.itemRectFor("list").center());
+        mouse(&bar, QEvent::MouseButtonPress, list);
+        mouse(&bar, QEvent::MouseButtonRelease, list);
+        CHECK(lists == 1 && groups == 0);
+        bar.setOverviewActive(true);
+        mouse(&bar, QEvent::MouseButtonPress, list);
+        mouse(&bar, QEvent::MouseButtonRelease, list);
+        CHECK(lists == 1 && groups == 1);
+        mouse(&bar, QEvent::MouseButtonPress, list);
+        bar.setOverviewActive(false);
+        mouse(&bar, QEvent::MouseButtonRelease, list);
+        CHECK(lists == 1 && groups == 1);
+        const auto copy = bar.mapToGlobal(bar.itemRectFor("copy").center());
+        mouse(&bar, QEvent::MouseButtonPress, copy);
+        bar.setButtonLayout({ "delete", "list", "open", "pager", "lock" });
+        mouse(&bar, QEvent::MouseButtonRelease, copy);
+        CHECK(commands == 0);
     }
 
     // —— 10. #69 可用区去重：只列不在当前布局中的动作，分隔线不进列表 ——

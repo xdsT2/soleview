@@ -93,7 +93,7 @@ public:
     void probePress(int index);
 
     // —— #9 底栏自定义（2026-11-29 定稿）——
-    // 空列表 = 出厂布局，渲染走既有 itemsFor 分支，保证默认观感逐像素不变；
+    // 空列表 = 出厂布局，渲染走 defaultItems 分支，保证默认观感逐像素不变；
     // 非空时按 DockLayout 的顺序表排布，分隔线是布局元素，翻页组整体不拆。
     void setButtonLayout(const QStringList &keys);
     QStringList buttonLayout() const;      // 当前生效顺序（默认时返回出厂表）
@@ -168,16 +168,15 @@ private:
     // 中档收起缩放、旋转和全屏，窄档再收起打开、总览、胶片。
     enum class Tier { Wide, Medium, Narrow };
 
-    QVector<Item> items() const;
-    QVector<Item> itemsFor(Tier t, int trackWidth) const;
-    QVector<Item> customItems(Tier t, int trackWidth) const;
-    int customNaturalWidth(Tier t, int trackWidth) const;
-    static Action actionForKey(const QString &key);
-    Tier tier() const { return m_tier; }
-    // 单档自然宽度（末项右缘 + 右内边距）。阈值 = 自然宽 + 左右各 24px 呼吸位。
-    int naturalWidthFor(Tier t, int trackWidth) const;
+    const QVector<Item> &items() const { return m_items; }
+    QVector<Item> defaultItems(Tier tier, int trackWidth) const;
+    QVector<Item> customItems(const QStringList &keys, int trackWidth, bool more) const;
+    Action actionForKey(const QString &key) const;
+    static int naturalWidth(const QVector<Item> &items);
     Tier resolveTier(int availableWidth) const;
     void recomputeWidth();
+    QVector<Item> fitCustomItems(int targetTrack);
+    void syncInputState(const QVector<Item> &next);
     int hitIndex(const QPoint &pos) const;
     void activate(Action action, Qt::MouseButton button, const QString &key = QString());
     void moveFocus(int step);
@@ -213,12 +212,11 @@ private:
     int m_availableWidth = 2000;
     int m_preferredWidth = 0;
     int m_trackWidth = 188;
-    // Edge 宽档整组（操作区 + 滑条）在满宽条内水平居中时的左移偏移（其余样式为 0）。
-    int m_groupOffset = 0;
+    QVector<Item> m_items; // 重排时一次生成，绘制、键盘导航、鼠标命中共用。
     Tier m_tier = Tier::Wide;
     Style m_style = Style::Floating;
     QStringList m_layoutKeys;   // 空 = 出厂布局
-    mutable QStringList m_hiddenCache;   // 自定义布局下收进「更多」的 key
+    QStringList m_hiddenKeys;   // 自定义布局下收进「更多」的 key
     bool m_tierResolved = false;
     ButtonFeedback *m_feedback = nullptr;
     TooltipHint *m_tip = nullptr;

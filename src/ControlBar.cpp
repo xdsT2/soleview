@@ -114,8 +114,8 @@ void ControlBar::setStyle(Style style)
         fx->setShadowOpacity(style == Style::Edge ? 0.0 : 1.0);
         fx->invalidateShadow();
     }
-    m_tierResolved = false;   // 宽度口径变了，强制按新样式重算
-    recomputeWidth();
+    m_tierResolved = false;
+    setAvailableWidth(m_availableWidth);
     update();
 }
 
@@ -125,7 +125,7 @@ void ControlBar::setOverviewActive(bool active)
         return;
     }
     m_overviewActive = active;
-    update();
+    recomputeWidth();
 }
 
 void ControlBar::setGroupingActive(bool active)
@@ -402,7 +402,9 @@ void ControlBar::moveFocus(int step)
     if (n <= 0) {
         return;
     }
-    const int next = (m_focus < 0) ? (step > 0 ? 0 : n - 1) : m_focus + step;
+    int next = (m_focus < 0) ? (step > 0 ? 0 : n - 1) : m_focus + step;
+    while (next >= 0 && next < n && items().at(next).action == Action::Separator)
+        next += step;
     if (next < 0 || next >= n) {
         m_focus = -1;
         m_keyboardFocus = false;
@@ -507,13 +509,7 @@ void ControlBar::mouseMoveEvent(QMouseEvent *e)
         return;
     }
     const QVector<Item> list = items();
-    m_hover = -1;
-    for (int i = 0; i < list.size(); ++i) {
-        if (list[i].rect.contains(e->pos())) {
-            m_hover = i;
-            break;
-        }
-    }
+    m_hover = hitIndex(e->pos());
     m_feedback->setHover(m_hover);
     if (m_hover >= 0 && list[m_hover].action == Action::PageSlider) {
         setCursor(sliderEnabled() ? Qt::SizeHorCursor : Qt::ArrowCursor);
