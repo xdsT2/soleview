@@ -4673,11 +4673,15 @@ void SettingsDialog::applyLiveCombo(int index, const QString &data)
 
     item.lastData = data;
     applyInstantValue(item.key, data);
+    if (item.combo == m_dockStyleCombo) {
+        // 样式已由勾选框和预览表达。用短提示，避免页首插入新行导致整页跳动。
+        showSettingsToast(tr("已切换为「%1」").arg(item.combo->currentText()), true);
+        return;
+    }
     // 插值档的兼容桥键 config/interpolation 由运行态 setter 写；桥表其它键
     // （滚轮/中键）与本批无关，这里仍走同一入口保持一致性。
     writeBridgeKeys();
     updateLiveNote(item.key, data);
-    refreshDockStyleCards();
 }
 
 QLabel *SettingsDialog::addLiveNote(QWidget *page)

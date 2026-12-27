@@ -69,9 +69,8 @@ void SettingsDialog::buildDockToolbarPage(QWidget *page)
             this, &SettingsDialog::refreshDockStyleCards);
 
     loadDockEditor();
-    addHint(toolSec, tr("预览条样式随上方选项即时切换。翻页与滑条、底栏锁为固定控件；"
-                        "无损保存仅在旋转后条件显示。"));
-    addLiveNote(page);
+    addHint(toolSec, tr("在预览条上按 Ctrl + 左右键换位，Delete 移出，Ctrl + Z 撤销。"
+                        "无损保存仅在旋转后显示。"));
     applyPageRhythm(page);
 }
 

@@ -100,7 +100,7 @@ DockPalette::DockPalette(QWidget *parent) : QWidget(parent)
     auto *title = new QLabel(tr("可用按钮区"), this);
     title->setObjectName(QStringLiteral("dockPalTitle"));
     row->addWidget(title);
-    m_hint = new QLabel(tr("拖入上方底栏或点击添加；拖回此处移除"), this);
+    m_hint = new QLabel(tr("点击或拖到上方添加，拖回此处移出"), this);
     m_hint->setObjectName(QStringLiteral("dockPalHint"));
     m_hint->setWordWrap(true);
     row->addWidget(m_hint, 1);
@@ -168,7 +168,7 @@ void DockPalette::showRemoval(const QString &key)
         return;
     m_removing = key;
     m_hint->setText(removing() ? tr("松开鼠标，移出「%1」").arg(dockKeyLabel(key))
-                               : tr("拖入上方底栏或点击添加；拖回此处移除"));
+                               : tr("点击或拖到上方添加，拖回此处移出"));
     update();
 }
 

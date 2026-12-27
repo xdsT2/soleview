@@ -175,15 +175,15 @@ void DockEditor::refreshSelection()
     const bool removable = DockEdit::canRemove(state().order, index);
     m_remove->setVisible(removable);
     if (index < 0) {
-        m_selection->setText(tr("点工具栏上的图标可查看名称；左右拖动调整顺序，拖回下方可用区即移除。"));
+        m_selection->setText(tr("点图标查看名称，左右拖动换位，拖回下方可用区移出。"));
     } else if (key == QLatin1String(DockLayout::Key::Lock)) {
-        m_selection->setText(tr("已选中：%1（固定在末端，不可移除）").arg(name));
+        m_selection->setText(tr("「%1」固定在末端，不能移出。").arg(name));
     } else if (key == QLatin1String(DockLayout::Key::Pager)) {
-        m_selection->setText(tr("已选中：%1（固定结构，不可移除）").arg(name));
+        m_selection->setText(tr("「%1」可整组移动，不能移出。").arg(name));
     } else if (!removable) {
-        m_selection->setText(tr("已选中：%1（请至少保留一个功能按钮）").arg(name));
+        m_selection->setText(tr("「%1」是最后一个功能按钮，请先添加其他按钮。").arg(name));
     } else {
-        m_selection->setText(tr("已选中：%1 · 左右拖动可换位，或拖到下方可用区移除").arg(name));
+        m_selection->setText(tr("已选中「%1」，可左右拖动换位。").arg(name));
     }
     m_preview->setAccessibleDescription(m_selection->text());
 }
