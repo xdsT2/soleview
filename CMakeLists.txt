@@ -187,6 +187,7 @@ add_executable(soleview WIN32
     src/AsyncTrash.cpp
     src/AsyncTrash.h
     src/DockLayout.cpp
+    src/DockEdit.cpp
     src/Config.h
     src/ImageCanvas.cpp
     src/ImageCanvas.h
@@ -333,6 +334,7 @@ add_executable(soleview WIN32
     src/AppIcon.cpp
     src/AppIcon.h
     src/MenuCatalog.h
+    src/SettingsDrag.h
     src/MenuDragController.h
     src/MenuHints.h
     src/MenuHintProbe.h
@@ -1180,6 +1182,14 @@ if(BUILD_TESTING)
     add_test(NAME dockstyle.pure COMMAND soleview-dockstyle-test)
     soleview_reset_integrity_label(soleview-dockstyle-test)
 
+    # 底栏排序、增删和选中项跟随均为纯逻辑，不需要启动窗口。
+    add_executable(soleview-dock-edit-test tests/unit/dock_edit_test.cpp
+        src/DockEdit.cpp src/DockLayout.cpp)
+    target_include_directories(soleview-dock-edit-test PRIVATE src)
+    target_link_libraries(soleview-dock-edit-test PRIVATE Qt6::Core)
+    add_test(NAME dock-edit.pure COMMAND soleview-dock-edit-test)
+    soleview_reset_integrity_label(soleview-dock-edit-test)
+
     # #9 底栏自定义布局：出厂序 / 规范化 / 序列化往返 / 应用落点 / 三外壳 / 窄档折叠（离屏控件实测）。
     add_executable(soleview-dock-layout-test
         tests/unit/dock_layout_test.cpp
@@ -1212,7 +1222,6 @@ if(BUILD_TESTING)
         src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
-        src/DockLayout.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dock-savepending-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-dock-savepending-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
