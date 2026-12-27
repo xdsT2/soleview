@@ -91,7 +91,7 @@ void MainWindow::showDockMoreMenu(const QPoint &globalPos)
     if (!m_control || m_control->moreButtonRect().isEmpty())
         return;
 
-    auto *menu = ViewerMenu::makeHamburgerMenu(this, 232);
+    auto *menu = ViewerMenu::create(this, 232);
     menu->setProperty("dockOwnedPopup", true);
     if (m_control->hasCustomLayout()) {
         for (const auto &key : m_control->hiddenKeys())
@@ -134,7 +134,7 @@ void MainWindow::showDockMoreMenu(const QPoint &globalPos)
 void MainWindow::addDockCommand(StyledMenu *menu, const char *id, const char *icon)
 {
     if (QAction *action = m_cmdActions.value(QString::fromLatin1(id)))
-        ViewerMenu::addHamburgerAction(menu, action, icon);
+        ViewerMenu::addAction(menu, action, icon);
 }
 
 void MainWindow::addDockButton(StyledMenu *menu, const QString &key)
@@ -145,7 +145,7 @@ void MainWindow::addDockButton(StyledMenu *menu, const QString &key)
         return;
     if (entry->cmd) {
         if (QAction *action = m_cmdActions.value(QString::fromLatin1(entry->cmd))) {
-            ViewerMenu::addHamburgerAction(menu, action, entry->icon);
+            ViewerMenu::addAction(menu, action, entry->icon);
             if (key == QLatin1String(Key::Info))
                 menu->setActionLabel(action, QCoreApplication::translate("SettingsDialog", "图片信息"));
             return;
@@ -220,7 +220,7 @@ void MainWindow::populateDefaultDockMenu(StyledMenu *menu)
 
     addDockCommand(menu, Cmd::PagePrev, "chevron-left");
     addDockCommand(menu, Cmd::PageNext, "chevron-right");
-    auto *jump = ViewerMenu::addHamburgerSubmenu(menu, tr("跳转…"), "shuffle");
+    auto *jump = ViewerMenu::addSubmenu(menu, tr("跳转…"), "shuffle");
     addDockCommand(jump, Cmd::PagePrev10, "chevron-left");
     addDockCommand(jump, Cmd::PageNext10, "chevron-right");
     addDockCommand(jump, Cmd::PageFirst, "first");

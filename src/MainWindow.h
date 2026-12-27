@@ -371,13 +371,6 @@ private:
     // 浏览与显示 / 参数 / 窗口与应用）。每次弹出重建，勾选态取真实运行态。
     QMenu *buildHamburgerMenu();
 
-    // 冒烟探针专用：把 MainWindow.cpp 匿名命名空间里的菜单辅助函数转出一层，
-    // 供 MainWindow.Smoke.cpp 调用（一行转发，无逻辑）。
-    void smokeMarkTopBarMenu(QMenu *menu);
-    bool smokeIsTopBarPopup(QWidget *popup);
-    QMenu *smokeFindSubmenuDeep(const QList<QAction *> &acts,
-                                const std::function<bool(QMenu *)> &match);
-
     void applyRuntimeSettings();
     void setupPsdDocument(const QString &path);
     void clearPsdDocument();

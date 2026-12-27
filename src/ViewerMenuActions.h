@@ -9,7 +9,7 @@
 // 保留原始 QAction 的入口共用菜单样式与标题覆盖规则，避免修改其它菜单里的标题。
 namespace ViewerMenu {
 
-inline StyledMenu *makeHamburgerMenu(QWidget *parent, int minWidth, bool nested = false)
+inline StyledMenu *create(QWidget *parent, int minWidth, bool nested = false)
 {
     auto *menu = new StyledMenu(parent, StyledMenu::Presentation::OriginalActions);
     menu->setMinWidth(minWidth);
@@ -22,16 +22,16 @@ inline StyledMenu *makeHamburgerMenu(QWidget *parent, int minWidth, bool nested 
     return menu;
 }
 
-inline StyledMenu *addHamburgerSubmenu(StyledMenu *parent, const QString &title, const char *icon,
+inline StyledMenu *addSubmenu(StyledMenu *parent, const QString &title, const char *icon,
                                        const char *hintId = nullptr)
 {
-    auto *menu = makeHamburgerMenu(parent, 220, /*nested=*/true);
+    auto *menu = create(parent, 220, /*nested=*/true);
     menu->setTitle(title);
     parent->setActionIcon(parent->addMenu(menu), icon, hintId);
     return menu;
 }
 
-inline void addHamburgerAction(StyledMenu *menu, QAction *action, const char *icon,
+inline void addAction(StyledMenu *menu, QAction *action, const char *icon,
                                const char *menuId = nullptr)
 {
     menu->addAction(action);
@@ -47,6 +47,30 @@ inline void addHamburgerAction(StyledMenu *menu, QAction *action, const char *ic
             || id == QLatin1String("sort_size") || id == QLatin1String("fx_gamma"))
             menu->setActionLabel(action, AppMenu::label(id));
     }
+}
+
+// 菜单项：label + 右对齐快捷键（仅展示）。fn 为动作实现。
+template <typename Fn>
+QAction *addMenuItem(QMenu *menu, const QString &label, const QString &shortcut, Fn fn)
+{
+    QString text = label;
+    if (!shortcut.isEmpty()) {
+        text += QLatin1Char('\t') + shortcut;
+    }
+    QAction *action = menu->addAction(text);
+    QObject::connect(action, &QAction::triggered, action, fn);
+    return action;
+}
+
+// 带勾选态的菜单项：checked 由调用方按真实运行状态给出。
+template <typename Fn>
+QAction *addCheckableItem(QMenu *menu, const QString &label, const QString &shortcut,
+                          bool checked, Fn fn)
+{
+    QAction *action = addMenuItem(menu, label, shortcut, fn);
+    action->setCheckable(true);
+    action->setChecked(checked);
+    return action;
 }
 
 } // namespace ViewerMenu

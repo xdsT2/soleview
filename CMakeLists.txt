@@ -399,6 +399,11 @@ add_executable(soleview WIN32
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
     src/MainWindow.DockMenu.cpp
+    src/ViewerPopup.h
+    src/MainWindow.TopMenus.cpp
+    src/MainWindow.Hamburger.cpp
+    src/MainWindow.ContextMenu.cpp
+    src/MainWindow.MenuShortcuts.cpp
     src/ViewerMenuActions.h
     src/MainWindow.Smoke.cpp
     src/MainWindow.Probe.cpp

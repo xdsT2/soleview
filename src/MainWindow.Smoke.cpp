@@ -111,6 +111,7 @@
 #include "CtxMenu.h"
 #include "MenuHintProbe.h"
 #include "StyledMenu.h"
+#include "ViewerPopup.h"
 #include "MenuIcons.h"
 #include "AppIcon.h"
 
@@ -209,6 +210,26 @@ inline qint64 processCpuTime100ns() { return -1; }
 #endif
 
 namespace {
+// 深度查找子菜单（右键菜单 2026-11-14 起为三层收纳结构，探针按动作指针或
+// 文案定位子菜单必须递归）；匹配函数命中即返回该 QMenu，找不到返回 nullptr。
+static QMenu *findSubmenuDeep(const QList<QAction *> &acts,
+                              const std::function<bool(QMenu *)> &match)
+{
+    for (QAction *a : acts) {
+        if (!a->menu()) {
+            continue;
+        }
+        QMenu *sub = a->menu();
+        if (match(sub)) {
+            return sub;
+        }
+        if (QMenu *deep = findSubmenuDeep(sub->actions(), match)) {
+            return deep;
+        }
+    }
+    return nullptr;
+}
+
 QList<QAction *> appMenuBodyActions(QMenu *m)
 {
     QList<QAction *> out;
@@ -1198,7 +1219,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("hamburger")) {
         QMenu *menu = buildHamburgerMenu();
-        smokeMarkTopBarMenu(menu);
+        ViewerPopup::markTopBarMenu(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->popup(m_topBar ? m_topBar->menuAnchorGlobal()
                              : mapToGlobal(QPoint(width() - 120, 20)));
@@ -2125,7 +2146,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             const QString out = arg.left(sc);
             const QString id = arg.mid(sc + 1);
             QMenu *menu = buildContextMenu();
-            QMenu *sub = smokeFindSubmenuDeep(menu->actions(), [id](QMenu *m) {
+            QMenu *sub = findSubmenuDeep(menu->actions(), [id](QMenu *m) {
                 return m->menuAction()->property("appmenu.id").toString() == id;
             });
             if (sub) {
@@ -2184,7 +2205,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         else if (id == QLatin1String("more"))
             menu = buildSystemMenu();
         if (menu) {
-            smokeMarkTopBarMenu(menu);
+            ViewerPopup::markTopBarMenu(menu);
             menu->setAttribute(Qt::WA_DeleteOnClose);
             menu->popup(m_topBar ? m_topBar->menuAnchorGlobal()
                                  : mapToGlobal(QPoint(width() - 200, 20)));
@@ -2595,7 +2616,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     // hamgroupmenu|<outbase> —— 三横线菜单二级（嵌套）子菜单四角取证
     // （2026-11-21 子菜单修整单）。与 groupmenu 的区别：根菜单是顶栏三横线，
-    // 二级菜单走 ViewerMenu::makeHamburgerMenu(nested=true) 的 rounded 分支；采样四角，
+    // 二级菜单走 ViewerMenu::create(nested=true) 的 rounded 分支；采样四角，
     // 四角颜色应与页面背景一致（真透明），而不是 #ffffff 方角或纯黑块。
     else if (c.startsWith(QLatin1String("hamgroupmenu|"))) {
         // 可选第三段：hamgroupmenu|<outbase>|keys —— 子菜单弹出后按键盘走两格再截屏
@@ -2613,7 +2634,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             modal->close();
         }
         QMenu *root = buildHamburgerMenu();
-        QMenu *sub = smokeFindSubmenuDeep(root->actions(), [this](QMenu *m) {
+        QMenu *sub = findSubmenuDeep(root->actions(), [this](QMenu *m) {
             return m->actions().contains(actPrevFrame);
         });
         const QPoint base = mapToGlobal(QPoint(width() / 2 - 180, height() / 3));
@@ -3515,7 +3536,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             out = c.mid(9).trimmed();
         }
         QMenu *root = buildHamburgerMenu();
-        QMenu *view = smokeFindSubmenuDeep(root->actions(), [this](QMenu *m) {
+        QMenu *view = findSubmenuDeep(root->actions(), [this](QMenu *m) {
             return m->actions().contains(actPrevFrame) && m->actions().contains(actNextFrame);
         });
         if (!view) {
@@ -3741,7 +3762,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 菜单改为三层收纳后按子菜单树递归查找。
     else if (c == QLatin1String("viewmenu")) {
         QMenu *menu = buildContextMenu();
-        QMenu *show = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *show = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             return m->actions().contains(actTwoL2R);
         });
         if (show) {
@@ -3814,7 +3835,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("groupmenu")) {
         QMenu *menu = buildContextMenu();
-        QMenu *browse = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *browse = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             for (QAction *a : m->actions()) {
                 if (a->menu() && a->menu()->actions().contains(actSortName)) {
                     return true;
@@ -3900,7 +3921,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         QMenu *menu = buildContextMenu();
         // 语言无关：按 action 对象定位「浏览导航」子菜单（原按「文件夹」文案子串，
         // 非简中下会失效）。与 viewmenu 探针同一手法。
-        QMenu *nav = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *nav = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             return m->actions().contains(actNextFolder)
                 || m->actions().contains(actPrevFolder);
         });
@@ -4282,7 +4303,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                // 弹窗归属（显隐回归断言用）：popup 表示当前确有弹层，
                // popuptop 表示它是顶栏自有菜单。两者都不参与显隐判定本身。
                << " popup=" << (QApplication::activePopupWidget() ? 1 : 0)
-               << " popuptop=" << (smokeIsTopBarPopup(QApplication::activePopupWidget()) ? 1 : 0)
+               << " popuptop=" << (ViewerPopup::isTopBarPopup(QApplication::activePopupWidget()) ? 1 : 0)
                // 顶部快捷区（#88）：ctxquick=实际格数 / ctxquickids=渲染顺序 /
                // ctxdup=同一 id 在正文重复出现的次数（必须 0）/
                // ctxbodytop=置顶是否在正文（快捷区没它时应为 1）/
@@ -4632,7 +4653,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c.startsWith(QLatin1String("hamsub:"))) {
         const QString title = c.mid(7).trimmed();
         QMenu *menu = buildHamburgerMenu();
-        smokeMarkTopBarMenu(menu);
+        ViewerPopup::markTopBarMenu(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->popup(mapToGlobal(QPoint(40, 52)));
         for (QAction *a : menu->actions()) {
