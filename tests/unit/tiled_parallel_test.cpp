@@ -201,8 +201,19 @@ void verifyFullFrame(const QString &path)
     QImageReader reader(path);
     reader.setAutoTransform(true);
     const QSize size = reader.size();
-    if (size.isEmpty() || DecodeLimits::exceeds(size)
-        || DecodeLimits::estimateMemory(size, 12).short_) {
+    if (size.isEmpty() || DecodeLimits::exceeds(size)) {
+        std::fprintf(stderr, "Invalid or oversized TIFF (%d x %d): %s\n",
+                     size.width(), size.height(), qPrintable(reader.errorString()));
+        CHECK(false);
+        return;
+    }
+    // 比较时会同时持有原图、参考帧和色彩转换缓冲，预检失败时给出重测依据。
+    const auto memory = DecodeLimits::estimateMemory(size, 12);
+    if (memory.short_) {
+        std::fprintf(stderr, "Insufficient memory for comparison: need %llu MiB, "
+                     "available %llu MiB (60%% limit)\n",
+                     static_cast<unsigned long long>(memory.needBytes >> 20),
+                     static_cast<unsigned long long>(memory.availBytes >> 20));
         CHECK(false);
         return;
     }

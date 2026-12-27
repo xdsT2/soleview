@@ -3,6 +3,18 @@
 > 当前版本 **0.9.4**（2026-12-21 发布，tag `v0.9.4`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
+## 打开图片和首次绘制
+
+| 现象 | 从这里读起 | 回归 |
+|---|---|---|
+| 首次显示前的字体匹配 | [UiFont.h](src/UiFont.h) 用界面语言选择主字体，缺字体时保留候选列表 | `uifont.pure` |
+| 从资源管理器启动、连续改选文件 | [BootPreloader.cpp](src/BootPreloader.cpp) 管预读和取消，[ImageSourceStamp.h](src/ImageSourceStamp.h) 用毫秒时间与文件长度验证复用 | `open-pipeline.pure` |
+| 小图迟迟不出、旋转预览尺寸、原图缓存 | [ImageCache.Preview.cpp](src/ImageCache.Preview.cpp) 处理预览，[ImageCache.Frames.cpp](src/ImageCache.Frames.cpp) 保存像素与文件信息，[ImageCache.cpp](src/ImageCache.cpp) 调度解码和交付 | `open-pipeline.pure` |
+| 大型分块 TIFF 整图解码 | [TiffFullFrame.cpp](src/TiffFullFrame.cpp) 检查布局与 ICC，借用空闲解码线程。准入条件和验证方式见[图像管线](docs/IMAGE-PIPELINE.md) | `tiled-parallel.pure` |
+| 大文件夹的概览排序、分组、选中项 | [OverviewPanel.cpp](src/OverviewPanel.cpp) 按需取元数据和分批重排，[ImageProbe.cpp](src/ImageProbe.cpp) 读文件头 | `overview-probe.widgets` |
+
+启用 `SOLEVIEW_PERF_LOG` 时，`first-paint` 记录带图的首次绘制开始。比较两版时让进程逐个运行，固定界面语言、文件、缩放和视图模式，交替新旧顺序。先预热再看中位数，另看 `show-preview` 与 `show-full` 区分预览和全图。屏幕实际显示时间及系统重启后的冷盘延迟需要单独测量。
+
 ## 设置和底栏
 
 从 [SettingsDialog.Navigation.cpp](src/SettingsDialog.Navigation.cpp) 的 `registerPages` 查页名和构建函数。通用页随窗口创建，其他页面首次进入时构建。搜索会补建未加载的页面。测试可用 `--smoke settingspage:dock` 一类稳定页名，数字页码仅为兼容保留。
