@@ -19,6 +19,7 @@
 #include "Chrome.h"
 #include "UiStyle.h"
 #include "ImageCache.h"
+#include "ImageProbe.h"
 
 namespace {
 // 网格与卡片数值来自用户确认原型（图片总览-用户确认网格原型.html）：
@@ -124,7 +125,7 @@ OverviewPanel::OverviewPanel(ImageCache *cache, QWidget *parent)
     setAttribute(Qt::WA_OpaquePaintEvent);
     connect(m_cache, &ImageCache::thumbnailReady, this, &OverviewPanel::onThumbReady);
 
-    // 头信息探测服务：只读文件头，专用 2 线程小池，不占 GUI 线程也不抢全局池。
+    // 总览显示期间由 DecodeService 后台车道补齐元数据。
     m_probe = new ImageProbe(this);
     connect(m_probe, &ImageProbe::probed, this, &OverviewPanel::applyProbeResult);
     m_regroupTimer = new QTimer(this);
@@ -133,32 +134,20 @@ OverviewPanel::OverviewPanel(ImageCache *cache, QWidget *parent)
     connect(m_regroupTimer, &QTimer::timeout, this, &OverviewPanel::flushRegroup);
 }
 
-// 探测结果只写事实缓存：命中当前列表才收，旧目录在飞的结果直接丢。
-// 重排交给合并定时器，probed 里绝不直接调 rebuildOrder（会与正在进行的
-// 布局 / 绘制互相踩）。
-void OverviewPanel::applyProbeResult(const QString &path, const ImageProbeResult &result)
+// 旧目录的观察器已被撤销。一次收到一个结果，排版由合并定时器触发。
+void OverviewPanel::applyProbeResult(qsizetype index, const ImageProbeResult &result)
 {
-    if (!m_fileSet.contains(path))
+    if (index < 0 || index >= m_facts.size())
         return;
-    // 逐字段合并，不用探测结果整条覆盖：同步兜底可能已经读到过好值，而探测
-    // 偶发失败（被打不开 / 半截文件）会带回空值，覆盖过去等于把已知的组打散。
-    ImageFacts facts = m_facts.value(path);
-    if (result.hasSize())
-        facts.pixelSize = result.pixelSize;
-    if (result.shotDate.isValid())
-        facts.shotDate = result.shotDate;
-    const ImageFacts old = m_facts.value(path);
-    // 值没变也要落这一条：m_facts 里有这个键就等于「已经探过」，rebuildOrder
-    // 的同步兜底不会再为它读一次盘——没有 EXIF 日期的图（截图 / PNG）正是靠
-    // 这一条才不会在每次切换分组时被重复读文件头。
-    m_facts.insert(path, facts);
-    if (old.pixelSize == facts.pixelSize && old.shotDate == facts.shotDate)
-        return;   // 与同步兜底读到的值一致：没有任何分组会变，不必惊动界面
+    auto &facts = m_facts[index];
+    if (facts.pixelSize == result.pixelSize && facts.shotDate == result.shotDate)
+        return;
+    facts = result;
     if (m_mode != GroupMode::None && !m_regroupTimer->isActive())
         m_regroupTimer->start();   // 已在跑就让它覆盖这批，不重置倒计时
 }
 
-// 合并后的重排：不改选中文件、不动滚动原点，只把新的分组结果落到 m_order。
+// 重排后跟随原本可见的选中项。用户已经滚走时保留滚动位置。
 void OverviewPanel::flushRegroup()
 {
     if (m_mode == GroupMode::None)
@@ -166,9 +155,10 @@ void OverviewPanel::flushRegroup()
     const QVector<int> beforeOrder = m_order;
     const QVector<QString> beforeTitles = m_groupTitles;
     const int hover = m_hover;
+    const bool follow = m_current >= 0 && rect().intersects(cellRect(currentPosition()));
     rebuildOrder();
     if (m_order == beforeOrder && m_groupTitles == beforeTitles) {
-        // 探测结果没有改变任何位置（多数文件与同步兜底一致）：不重绘、不发信号，
+        // 探测结果没有改变任何位置：不重绘、不发信号，
         // 否则大目录预热期间每 80ms 一次 orderChanged 会让底栏一直重算页码。
         m_hover = hover;
         return;
@@ -176,6 +166,8 @@ void OverviewPanel::flushRegroup()
     invalidateLayout();
     // 分组边界变了，内容高度也变：把滚动量夹回新范围内，避免停在空白处。
     m_scroll = qBound(0, m_scroll, maxScroll());
+    if (follow)
+        ensureVisiblePosition(currentPosition());
     update();
     emit orderChanged();   // 底栏页码按新位置重算（选中文件未变）
 }
@@ -183,39 +175,17 @@ void OverviewPanel::flushRegroup()
 void OverviewPanel::setFiles(const QStringList &files, int currentIndex)
 {
     if (m_files != files) {
-        // 旧集合的差集要一起丢：事实缓存与在飞探测都只服务当前列表，
-        // 否则换目录后旧目录的结果回来还会写进 m_facts，白占内存。
-        const QSet<QString> previous = m_fileSet;
         m_files = files;
-        m_fileSet = QSet<QString>(files.begin(), files.end());
-        for (const QString &path : previous) {
-            if (!m_fileSet.contains(path)) {
-                // 只丢当前列表的分组事实；探测缓存保留（按 mtime+size 判新鲜），
-                // 切回旧目录时能直接命中，不必再读一遍头。
-                m_facts.remove(path);
-            }
-        }
+        m_facts = QVector<ImageFacts>(files.size());
         m_regroupTimer->stop();   // 旧目录待重排作废
         m_images.clear();
         m_pending.clear();   // 旧目录在飞的缩略图回来后按路径找不到落点，直接丢弃
         m_failed.clear();
         m_badges.clear();
         m_hover = -1;
-        // 切回探过的目录：先把缓存结果灌进 m_facts，rebuildOrder 就不会逐文件同步读盘。
-        for (const QString &path : m_files) {
-            ImageProbeResult probed;
-            if (!m_probe->cached(path, &probed)) {
-                continue;
-            }
-            ImageFacts facts;
-            if (probed.hasSize())
-                facts.pixelSize = probed.pixelSize;
-            facts.shotDate = probed.shotDate;
-            m_facts.insert(path, facts);
-        }
         rebuildOrder();
-        // 预热：后台把头信息读好，之后切「按日期 / 按图片大小」不再卡主线程。
-        m_probe->requestAll(m_files);
+        if (isVisible())
+            m_probe->setFiles(m_files);
     }
     setCurrent(currentIndex);
     if (m_files.isEmpty()) {
@@ -360,19 +330,8 @@ void OverviewPanel::rebuildOrder()
         return;
     }
 
-    // 头部事实按路径缓存：切到另一种分组、来回反转都不必重新读文件。
-    // 后台探测（ImageProbe）会把结果提前写进 m_facts，命中即不再读盘；
-    // 没探到的文件仍走同步兜底，保证任何时刻都能分出正确的组。
-    QVector<ImageFacts> facts(n);
-    for (int i = 0; i < n; ++i) {
-        const QString &path = m_files.at(i);
-        auto it = m_facts.find(path);
-        if (it == m_facts.end()) {
-            it = m_facts.insert(path, readImageFacts(path));
-        }
-        facts[i] = it.value();
-    }
-
+    // 未送达的元数据暂归未知组。即使立即切分组也不在 GUI 线程打开文件。
+    const auto &facts = m_facts;
     QVector<int> order;
     order.reserve(n);
 
@@ -1267,7 +1226,11 @@ void OverviewPanel::focusOutEvent(QFocusEvent *event)
 
 bool OverviewPanel::event(QEvent *event)
 {
-    if (event->type() == QEvent::ToolTip) {
+    if (event->type() == QEvent::Show) {
+        m_probe->setFiles(m_files);
+    } else if (event->type() == QEvent::Hide) {
+        m_probe->cancel();
+    } else if (event->type() == QEvent::ToolTip) {
         // 文件名已在卡片内直接渲染（选中为蓝底白字，悬停为普通文字），
         // 再弹系统 tooltip 会与卡片文字重叠，这里统一吞掉。
         QToolTip::hideText();

@@ -6,6 +6,7 @@
 //   - 鸟瞰图：默认 32；底栏可见且（窄窗 <920 或贴边）立刻抬高；收起回 32；
 //     播放栏/胶片栏可见时叠加。
 #include "ChromeLayoutMath.h"
+#include "SettingsWindowGeometry.h"
 
 #include <cstdio>
 
@@ -21,6 +22,28 @@ static int g_failures = 0;
 
 int main()
 {
+    // #110 设置窗口：圆角可斜拖，直边不侵入导航、页头与页脚按钮。
+    for (const QSize size : {QSize(900, 660), QSize(1068, 784)}) {
+        const auto edges = [size](qreal x, qreal y) {
+            return SettingsWindowGeometry::resizeEdges(size, {x, y});
+        };
+        const int w = size.width(), h = size.height();
+        CHECK(edges(8, 8) == (Qt::TopEdge | Qt::LeftEdge));
+        CHECK(edges(w - 8, 8) == (Qt::TopEdge | Qt::RightEdge));
+        CHECK(edges(8, h - 8) == (Qt::BottomEdge | Qt::LeftEdge));
+        CHECK(edges(w - 3, h - 3) == (Qt::BottomEdge | Qt::RightEdge));
+        CHECK(edges(w - 8, h - 8) == (Qt::BottomEdge | Qt::RightEdge));
+        CHECK(edges(w - 10, h - 4) == (Qt::BottomEdge | Qt::RightEdge));
+        CHECK(edges(w - 4, h - 10) == (Qt::BottomEdge | Qt::RightEdge));
+        CHECK(edges(5.6, 100) == Qt::LeftEdge);
+        CHECK(edges(w - 6, 100) == Qt::RightEdge);
+        CHECK(edges(200, 5.6) == Qt::TopEdge);
+        CHECK(edges(200, h - 6) == Qt::BottomEdge);
+        CHECK(!edges(6, 100) && !edges(w - 6.4, 100));
+        CHECK(!edges(200, 6) && !edges(200, h - 6.4));
+        CHECK(!edges(18, h - 10) && !edges(w - 19, h - 10));
+        CHECK(!edges(w - 23, 12) && !edges(w / 2, h / 2));
+    }
     // —— 胶片栏下缘锚点 ——
     {
         // 底栏可见：避让胶囊 8px（胶囊 y=800）

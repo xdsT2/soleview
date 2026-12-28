@@ -257,6 +257,32 @@ void runCtxMenuCase(QWidget *host, int cells)
     QApplication::processEvents();
 }
 
+void runSharedHintCase(QWidget *host)
+{
+    QAction shared(QStringLiteral("另存为…(&S)"), host);
+    shared.setToolTip(QStringLiteral("工具栏自己的提示"));
+    StyledMenu fileMenu(host, StyledMenu::Presentation::OriginalActions);
+    StyledMenu anotherMenu(host);
+    fileMenu.addAction(&shared);
+    anotherMenu.addAction(&shared);
+    fileMenu.setHintId(&shared, "save_as");
+    anotherMenu.setHintId(&shared, "copy_file");
+    check(fileMenu.displayLabel(&shared) == QStringLiteral("另存为…"),
+          "自绘汉堡菜单去掉助记符标记");
+    check(!fileMenu.itemHint(&shared).isEmpty()
+              && anotherMenu.itemHint(&shared) != fileMenu.itemHint(&shared),
+          "复用 QAction 时各自菜单说明互不污染");
+    fileMenu.popup(host->mapToGlobal(QPoint(30, 30)));
+    QApplication::processEvents();
+    const auto p = fileMenu.actionGeometry(&shared).center();
+    QHelpEvent event(QEvent::ToolTip, p, fileMenu.mapToGlobal(p));
+    QApplication::sendEvent(&fileMenu, &event);
+    check(QToolTip::text().contains(fileMenu.itemHint(&shared)), "悬停实际命中菜单专属提示");
+    check(shared.toolTip() == QStringLiteral("工具栏自己的提示"),
+          "弹出或重排菜单不覆盖共用动作的原提示");
+    fileMenu.close();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -269,6 +295,7 @@ int main(int argc, char **argv)
 
     runStyledMenuCase(&host);
     runTooltipCase(&host);
+    runSharedHintCase(&host);
     runNoShortcutInflationCase(&host);
     runCtxMenuCase(&host, 0);
     runCtxMenuCase(&host, 1);

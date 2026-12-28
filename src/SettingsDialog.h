@@ -28,7 +28,10 @@ class QResizeEvent;
 class QScrollArea;
 class QSpacerItem;
 class QSpinBox;
+class DockEditor;
+class DockStyleCard;
 class InputModeWatcher;
+enum class NavGlyph;
 class PillToggle;
 class QStackedWidget;
 class QTimer;
@@ -39,12 +42,9 @@ namespace Chrome {
 class Toast;
 }
 
-// 设置对话框：SoleView 深色三栏布局（视觉真源 Temp/soleview-secondary-prototype.html）。
-// 顶部 43px 标题栏 + 左侧 204px 导航（搜索 + 11 个 navItem）+ 1px 竖分隔 + 内容区 + 62px footer。
-// 11 页：一般 / 浏览 / 外观 / 图像处理 / 格式关联 / 键盘 / 鼠标 / 书签 / 上下文菜单 / 杂项 / 语言。
-//
-// 2026-11-07 设置页排版统一首批：
-//   · 统一普通设置行（左文案 + 右控件列，组卡片 + 整行悬停），复用到 11 页；
+// 设置窗口。页面、图标、分组与搜索见 SettingsDialog.Navigation.cpp。
+// 导航尺寸与绘制见 SettingsNavigation.h。首次进入或搜索时才创建通用页以外的控件。
+//   · 统一普通设置行（左文案 + 右控件列，组卡片 + 整行悬停）；
 //   · 普通开关 / 下拉 / 数值 / 路径输入改为即时写盘（关闭窗口不保存也保留），
 //     运行态由 MainWindow 在对话框关闭后按配置重放；
 //   · 只有热键改绑与界面语言仍待保存：关闭时若有改动，弹「保存更改？」。
@@ -145,6 +145,7 @@ public:
     // 「设置里的下拉展开时主顶栏是否被误唤出」的截图验收；同时把各下拉的
     // 序号/当前值写到 Temp/settings-combos.txt，避免靠猜索引取错控件。
     void probeOpenCombo(int page, int index);
+    int probePageIndex(const QString &key) const;
     // probePageAtSize：切到第 page 页并把设置窗摆到指定尺寸（最小窗口 900×660
     // 的滚动/末组可达验收用；--smoke settingsgeo:<page>:<W>x<H>[:bottom][:fold]）。
     void probePageAtSize(int page, int w, int h, bool toBottom = false,
@@ -211,6 +212,10 @@ public:
     // 推送快照，避免两处各自维护一份动作真源。
     struct AppMenuRunState {
         bool hasImage = false;
+        bool hasLivePhoto = false;
+        bool offerBorderless = false;
+        bool pictureBorderless = false;
+        QHash<QString, QString> shortcuts;
         QHash<QString, bool> checked;   // stable id -> checked（互斥单选 / 布尔勾选）
         QHash<QString, bool> enabled;   // stable id -> enabled（未登记 = 视命令本身启用）
         QString currentViewMode;        // actual / fit / fitwidth / spread_l2r / spread_r2l
@@ -253,6 +258,7 @@ private slots:
     // 校验 + 写盘；键盘冲突 / 写盘失败时不写盘并返回 false。
     bool onAccepted();
     void onReset();
+    void reloadResetSettings(QWidget *page, const QStringList &keys);
     // 页头「恢复本页默认」：只重置当前页登记过的配置键。
     void onResetPage();
     // 杂项页「导出设置 / 导入设置」两个标准按钮的点击槽。
@@ -275,12 +281,10 @@ private:
     };
 
     // —— 页面骨架 ——
-    QWidget *addPage(const QString &title, const QString &desc);
-    // 延后构建：只建页壳 + 导航项，页面内容登记构建器，首次进入（或首次搜索）
-    // 时才真正创建。2026-11-16 实测旧 12 页同步构建约占设置窗开窗 169ms 中的
-    // 160ms；延后后首屏回到个位数毫秒，代价是首次进入该页要付一次构建耗时。
-    QWidget *addLazyPage(const QString &title, const QString &desc,
-                         void (SettingsDialog::*builder)(QWidget *));
+    using PageBuilder = void (SettingsDialog::*)(QWidget *);
+    void registerPages();
+    QWidget *addPage(const char *id, const QString &title, NavGlyph icon,
+                     PageBuilder builder = nullptr, bool startGroup = false);
     void ensurePageBuilt(int index);
     void ensureAllPagesBuilt();
     // 页内容建完后补尾部弹簧（键盘页与查看器右键菜单页例外，见实现）。
@@ -382,20 +386,11 @@ private:
                         const QString &desc = QString());
     QCheckBox *addCheck(QWidget *section, const QString &text, const char *key,
                         bool inverted, bool def);
-    // 页面拆分用：匿名空间助手的一行转发（仅 build*Page 使用）。
+    // 设置页共享文案与配置读取。
     void pageDescToRowTip(QWidget *control, const QString &text);
-    void pagePopulateLanguageCombo(QComboBox *combo);
     QString pageSetioTr(const char *text);
     QString pageSGet(const char *key, const QString &def = QString());
     bool pageBGet(const char *key, bool def);
-    QString pageThemeMode(const QString &setting);
-    int pageComboH() const;
-    int pageGenCtrlH() const;
-    int pageGenFirstGap() const;
-    int pageGenGroupGap() const;
-    int pageGenRowH() const;
-    int pageGenRowPadX() const;
-    int pageRowPadY() const;
     const char *pageLanguagePageUrl() const;
     // v2 pop-up：互斥值字段（当前值 + 下箭头 + 勾选 + 禁用原因）。
     QComboBox *makePopupCombo(QWidget *parent);
@@ -441,7 +436,8 @@ private:
 
     void loadFromConfig();
     // 只回填指定区间的绑定（延后构建的页建完时补一次，不覆盖其它页的用户草稿）。
-    void loadBindingsFromConfig(int chkFrom, int comboFrom, int keyFrom, int mouseFrom);
+    void loadBindingsFromConfig(int chkFrom, int comboFrom, int keyFrom, int mouseFrom,
+                                QWidget *page = nullptr);
     // 回填页专属控件（缓存大小/书签上限/文件夹/编辑器/语言/主题/磨砂）。
     // page 非空时只回填该页拥有的控件。
     void loadPageWidgets(QWidget *page);
@@ -521,12 +517,12 @@ private:
         QString lastData;   // 最近一次成功下发的 data（幂等 / 失败回退）
     };
     void connectLiveCombos(int from = 0);
-    void applyLiveCombo(int index, const QString &data);
+    void applyLiveCombo(int index, const QString &data, bool restoring = false);
     QList<LiveCombo> m_liveCombos;
 
     // —— 批次05：进入设置时的档位快照（取消 / Esc / ✕ 回滚，保存才保留）——
     // 配置与运行态同时回到进入设置前：解码首帧策略 / 透明底色 / 插值档 / 翻页档。
-    void captureImgProcBaseline();
+    void captureImgProcBaseline(const QStringList &keys = {});
     void rollbackImgProcBaseline();
     QHash<QString, QVariant> m_imgProcBaseline;   // key → 进入设置时的档位（字符串/布尔）
     // 页内联「已即时生效」状态行：拆页后每个含即时项的页各一条，统一登记进
@@ -541,21 +537,20 @@ private:
     // —— 批次03 浏览页四项：进入设置时的快照（取消 / Esc / ✕ 回滚）——
     // 与上面「取消保留」的通用语义不同：这四项按派单 §2.4 要求三链路回滚，
     // 即 reject 路径把配置值与运行态同时还原到进入设置前；保存（accept）才保留。
-    void captureBrowseLiveBaseline();
+    void captureBrowseLiveBaseline(const QStringList &keys = {});
     void rollbackBrowseLiveBaseline();
     void updateBrowseLiveNote(const QString &key, bool value);
     QHash<QString, bool> m_browseLiveBaseline;   // key → 进入设置时的值
     QLabel *m_browseLiveNote = nullptr;          // 「画面信息」页状态行（原外观页那条）
     QLabel *m_viewLiveNote = nullptr;            // 浏览页「翻页」组内的状态行（批次21 #81）
     QLabel *m_imageProcLiveNote = nullptr;       // 「渲染与画质」页状态行（批次21 #82/#83）
-    QLabel *m_dockLiveNote = nullptr;            // 「底栏与工具栏」页状态行（dock/style 即时项）
     QLabel *m_cacheLiveNote = nullptr;           // 「缓存与载入」页状态行（预读 / 瓦片 / RAW）
     QList<QLabel *> m_liveNotes;                 // 全部页内状态行（按控件归属定位用）
 
     // —— 批次04 图像处理页四项：快照回滚 + 页内状态行（#20/#21/#22 及浏览页 #23）——
     // 与批次03 同一口径：取消 / Esc / ✕ 把配置值与运行态一起还原到进入设置前，
     // 保存才保留。数值框（#22）走单独下发入口，不进 LiveCheck（那是「一键一布尔」）。
-    void captureImageProcLiveBaseline();
+    void captureImageProcLiveBaseline(const QStringList &keys = {});
     void rollbackImageProcLiveBaseline();
     void updateImageProcLiveNote(const QString &key, const QString &valueText);
     void applyCacheSizeLive(int mb);
@@ -593,21 +588,17 @@ private:
     QList<QStringList> m_pageKeys;           // 与 m_pages 同下标：本页涉及的 config 键
     QPushButton *m_btnResetPage = nullptr;   // 页头「恢复本页默认」
 
-    QList<QWidget *> m_pages;              // 各页内容 widget（QScrollArea 的 widget）
+    QList<QWidget *> m_pages;              // 各页的居中内容列（位于 QScrollArea 内）
     QList<QAbstractButton *> m_tabs;       // 左侧 navItem
     // #110 侧栏 5 组（基础 / 外观 / 图像与性能 / 交互 / 系统与关于）：组间用一枚
     // 可隐藏的留白控件区隔。key = 该组的首个页下标，过滤搜索时整组隐藏连同留白一起隐藏。
     QHash<int, QWidget *> m_navGroupGaps;
-    QStringList m_pageTitles;
-    QStringList m_pageDescs;
     // 延后构建状态：与 m_pages 同下标。只建了壳、未建内容的页为 false。
-    QList<std::function<void()>> m_pageBuilders;
+    QList<PageBuilder> m_pageBuilders;
     QList<bool> m_pageBuilt;
     bool m_allPagesBuilt = false;
     QStackedWidget *m_stack = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
-    // #110：每页一个内容列（与 m_pages 同下标），在铺满正文的滚动区里居中限宽。
-    QList<QWidget *> m_pageColumns;
     QRect currentColumnRect() const;      // 当前页内容列在正文外壳坐标系里的矩形
     QVBoxLayout *m_contentLay = nullptr;
     // —— 正文外侧留白滚轮（派单 2026-11-22）——
@@ -692,20 +683,15 @@ private:
     // 界面主题：单一 pop-up 字段，值 system / light / dark（2026-11-11 修订）。
     QComboBox *m_themeCombo = nullptr;
     PillToggle *m_blurMaterial = nullptr;  // 「磨砂材质」ui/blur_material（④ 接线生效）
-    // DOCK-2 底栏样式三选卡：隐藏 QComboBox 作为数据孪生，复用既有 LiveCombo
-    // 即时预览 / 关闭保留链路；三张卡片只负责可视化选中态与点击。
+    // 底栏页的布局、样式和运行态桥接均在 SettingsDialog.DockPage.cpp。
     QComboBox *m_dockStyleCombo = nullptr;
-    QList<QWidget *> m_dockCards;
+    QList<DockStyleCard *> m_dockCards;
+    DockEditor *m_dockEditor = nullptr;
     void refreshDockStyleCards();
-
-    // #9 底栏自定义：预览条 + 可用按钮区（类定义在 .cpp）。
-    QWidget *m_dockPreview = nullptr;
-    QStringList m_dockKeys;
-    std::function<void()> m_rebuildDockPalette;   // #69：布局变化后重建「可用按钮」区
-    std::function<void()> m_refreshDockSelBar;    // #110：预览条选中栏（名称 + 移出底栏）
-    void applyDockLayout(const QStringList &keys, bool persist);
-    void resetDockLayout();
-
+    void refreshDockIcons();
+    bool applyDockLayout(const QStringList &keys);
+    void loadDockEditor();
+    void resetDockRuntime();
 
     // —— 主题即时应用 ——
     // 主题是复合控件（跟随 + 浅色两个开关映射同一 config/theme），不走

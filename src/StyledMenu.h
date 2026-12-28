@@ -7,6 +7,7 @@
 
 #include "UiStyle.h"
 
+class QHelpEvent;
 class QPainter;
 
 // 应用内纯菜单（汉堡菜单 / 顶栏下拉 / 右键菜单的各级子菜单）的自绘层。
@@ -45,7 +46,12 @@ public:
     enum class Presentation { ContextMenu, OriginalActions };
     explicit StyledMenu(QWidget *parent = nullptr,
                         Presentation presentation = Presentation::ContextMenu);
-    void setActionIcon(const QAction *action, const char *iconId);
+    void setActionIcon(const QAction *action, const char *iconId, const char *hintId = nullptr);
+    void setActionLabel(const QAction *action, const QString &label);
+    void setHintId(const QAction *action, const char *hintId);
+    QString itemHint(const QAction *action) const;
+    QString displayLabel(const QAction *action) const;
+    QString displayShortcut(const QAction *action) const;
 
     // QAction 动态属性键（组装方写入，paintEvent 读取）
     static constexpr const char *kIconProp     = "appmenu.icon";     // MenuIcons id
@@ -62,6 +68,8 @@ public:
     QSize sizeHint() const override;
 
 protected:
+    bool event(QEvent *event) override;
+    void showMenuTip(QHelpEvent *event, const QString &text, const QRect &area);
     void paintEvent(QPaintEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
@@ -72,8 +80,6 @@ protected:
     // 子类扩展点：非正文动作（CtxMenu 用它跳过顶部快捷区占位）。
     // 所有遍历 actions() 的位置（绘制/几何/sizeHint/键盘/tooltip）都必须尊重它。
     virtual bool isNonBodyAction(const QAction *action) const;
-    QString displayLabel(const QAction *action) const;
-    QString displayShortcut(const QAction *action) const;
     bool hasShortcutColumn(const QList<QAction *> &actions) const;
     bool hasArrowColumn(const QList<QAction *> &actions) const;
     // 与 paintEvent 同口径复算行内列宽预算；返回需要提示的完整文本，未截断返回空串。
@@ -96,7 +102,12 @@ protected:
 
     Presentation m_presentation;
     bool m_keyboardNavigation = false;
-    QHash<const QAction *, QString> m_actionIcons;
+    struct ItemText {
+        QString icon;
+        QString hintId;
+        QString label;
+    };
+    QHash<const QAction *, ItemText> m_items;
     int m_minWidth = 0;
     QString m_baseQss;
     QString m_styleExtra;

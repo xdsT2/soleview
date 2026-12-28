@@ -2,6 +2,17 @@
 
 用 [NSIS](https://nsis.sourceforge.io) 把 `build/` 出来的程序打成标准安装向导 EXE。
 
+## 安装向导
+
+在 [SetupPages.nsh](SetupPages.nsh) 调整欢迎页、目录页和上手提示，在 [SetupOptions.nsh](SetupOptions.nsh) 调整可选功能、摘要与版本提示。[SetupInstall.nsh](SetupInstall.nsh) 只供正式安装脚本调用，负责查找原安装、检查文件占用以及按用户选择启动程序。
+
+- 首次安装先选功能、再定位置。正式版登记为可选打开程序，资源管理器菜单与缩略图可独立取消。测试版跳过系统集成。
+- 交互升级读取两个注册表视图，以同通道的主程序存在为准。快捷方式、扩展和组件沿用检测到的状态。取消勾选仅跳过安装，已安装的功能仍保留。安装旧版本前会再次确认。
+- 命令行显式指定的 `/D=路径` 优先，须放在最后。静默安装保留现有默认选项和 `/.pano`。没有随包提供的组件不可选。覆盖前检查主程序和选中的组件是否可写，安装器不会强制退出应用。
+- 完成页默认不启动程序。主动勾选后继承安装器的管理员权限。日常使用建议从开始菜单打开。
+
+用 PowerShell 从仓库根目录运行 `.\tests\installer\check.ps1`，可验证首装、升级、重装、降级、缺组件、Beta 和自定义目录。双击生成的 `build\installer-check\SoleView-UI-fresh.exe` 可查看页面。预览器只编译模拟节，不提权、不写注册表，也不启动已安装的程序。系统级安装、升级和卸载需要在可还原的 Windows 环境另验。
+
 ## 打包步骤
 
 一条命令出齐两个发布产物（不用再手敲 makensis）：
@@ -51,9 +62,9 @@ Git Bash 下 `/D...` 参数会被 MSYS 当成路径改写，需 `MSYS2_ARG_CONV_
 ## 说明
 
 - **Qt SVG 模块（2026-11-18 起必须）**：功能图标由 `QSvgRenderer` 渲染，程序 import `Qt6Svg.dll`。`package.sh` 里 `windeployqt` 会按 import 自动收这一枚，并在收完后硬校验 `$STAGE/Qt6Svg.dll` 是否存在，缺了直接 `exit 1`——干净机器上少这一枚就是整屏缺图标，不能放进发布包。构建机的 Qt 套件也必须含 Svg 模块（本机是 MSYS2 `mingw-w64-x86_64-qt6-svg` 的 6.11.2 拷进官方套件，包含 `bin/Qt6Svg.dll`、`lib/libQt6Svg.dll.a`、`lib/cmake/Qt6Svg/`、`include/qt6/QtSvg/`）。
-- 安装向导为简体中文，默认安装到 `D:\Entertainment\SoleView`（可在目录页修改），带开始菜单组、桌面快捷方式（可勾选）与标准卸载器。
+- 安装向导为简体中文。优先使用原安装位置，首装时优先选择固定磁盘 `D:\Entertainment\SoleView`，没有固定 D 盘时使用 64 位 Program Files 下的 SoleView 文件夹。
 - 安装器将 SoleView 登记为 110 种图片扩展名的可选打开程序（不会静默抢占系统默认应用），并在勾选资源管理器集成时注册 `.webp` / `.psd` / `.psb`（及未被其他程序占用的 `.svg`）缩略图处理器。
-- 安装向导默认勾选「360° 全景查看器」（`SEC_PANO`，载荷来自 `EXTSRC`，默认 `${SRC}\..\_pano-payload`）与「实况照片查看器」（`SEC_LIVE`，载荷来自 `EXTSRC_LIVE`，默认 `${SRC}\..\_live-payload`），同时随 `staging\components\` 分发两者的离线 zip 与 `.sha256` 供设置页离线安装。
+- 安装向导首次安装默认勾选「360° 全景查看器」（`SEC_PANO`，载荷来自 `EXTSRC`，默认 `${SRC}\..\_pano-payload`）与「实况照片查看器」（`SEC_LIVE`，载荷来自 `EXTSRC_LIVE`，默认 `${SRC}\..\_live-payload`），同时随 `staging\components\` 分发两者的离线 zip 与 `.sha256` 供设置页离线安装。
 - 程序翻译在编译期嵌入资源 `:/i18n`，payload 无需 `.qm` 文件。
 - `usp10.dll` 为系统组件，无需收集。
 - 安装 / 升级 / 卸载**不会结束或重启 `explorer.exe`**，也**不会要求重启电脑**：壳扩展 DLL 用带版本号的文件名（`solethumb-<版本>.dll` / `solethumb32-<版本>.dll`），升级时新文件是全新路径，旧文件即使仍被资源管理器映射也不冲突，因此不需要「改名让路」，也**一律不用 `Delete /REBOOTOK`**（它删不掉就会置上重启标志，完成页随即变成「需要重启计算机」——0.5.3 那次就是它）。旧命名的 DLL、`.bak` 与更早安装器的重试残留会在安装时尽力删除，删不掉的留到下一次安装或卸载。安装与卸载各只调用一次 `SHChangeNotify(SHCNE_ASSOCCHANGED)` 通知 Shell 刷新。

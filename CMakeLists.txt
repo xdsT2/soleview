@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SoleView VERSION 0.9.4 LANGUAGES CXX)
+project(SoleView VERSION 0.9.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -152,9 +152,14 @@ endif()
 # 相同的 Low 级别。Low 级别进程无法在 Medium 级别的 %TEMP% 下创建目录（QTemporaryDir
 # ::isValid() 恒为 false），GUI 主程序在测试执行器的隐藏窗口站下也无法正常起窗。
 # 这里在链接后显式把文件完整性标签重置回 Medium（桌面默认级别）；只改文件安全标签，
-# 不改程序运行时权限与功能逻辑。
+# 不改程序运行时权限与功能逻辑。没有修改标签权限的本机测试可显式保留继承值，
+# 这时 TEMP/TMP 必须指向可写的测试目录。正常构建及发布仍执行原有检查。
+option(SOLEVIEW_TEST_INHERITED_INTEGRITY "Keep inherited Windows integrity labels for local tests only" OFF)
+if(WIN32 AND SOLEVIEW_TEST_INHERITED_INTEGRITY)
+    message(WARNING "Local test build with inherited Windows integrity labels. Do not distribute.")
+endif()
 function(soleview_reset_integrity_label target)
-    if(WIN32)
+    if(WIN32 AND NOT SOLEVIEW_TEST_INHERITED_INTEGRITY)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND icacls "$<TARGET_FILE:${target}>" /setintegritylevel medium
             VERBATIM)
@@ -175,6 +180,46 @@ function(soleview_enable_rar target)
     endif()
 endfunction()
 
+# 主程序与三组底栏测试共用这组对象，避免重复编译主窗口控件和绘制代码。
+add_library(soleview-chrome OBJECT
+    src/Chrome.cpp src/Chrome.h
+    src/ChromePaint.cpp
+    src/ControlBar.cpp src/ControlBar.h
+    src/ControlBar.Layout.cpp
+    src/ControlBar.Paint.cpp
+    src/HudShell.cpp src/HudShell.h)
+target_include_directories(soleview-chrome PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-chrome PRIVATE Qt6::Widgets Qt6::Svg)
+
+# 外部格式的具体解码器仍由各消费目标链接。调度、快帧与就绪缓存只编译一次。
+add_library(soleview-image-cache OBJECT
+    src/BootPreloader.cpp src/BootPreloader.h
+    src/ImageSourceStamp.h
+    src/ImageCache.cpp src/ImageCache.h
+    src/ImageCache.Frames.cpp
+    src/ImageCache.Preview.cpp
+    src/TiffFullFrame.cpp src/TiffFullFrame.h)
+target_include_directories(soleview-image-cache PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-image-cache PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
+
+# 总览只依赖解码接口。主程序和隔离测试共用相同的网格、后台探测和分组代码。
+add_library(soleview-overview OBJECT
+    src/OverviewPanel.cpp src/OverviewPanel.h
+    src/ImageProbe.cpp src/ImageProbe.h
+    src/ImageFacts.cpp src/ImageFacts.h)
+target_include_directories(soleview-overview PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-overview PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
+
+# 设置页的底栏编辑器与窗口事件测试链接同一份实现，修改交互无需重编所有设置页。
+add_library(soleview-dock-editor OBJECT
+    src/DockEdit.cpp
+    src/DockEditor.cpp
+    src/DockDragController.cpp
+    src/DockPalette.cpp
+    src/DockPreviewBar.cpp)
+target_include_directories(soleview-dock-editor PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+target_link_libraries(soleview-dock-editor PRIVATE Qt6::Widgets Qt6::Svg)
+
 add_executable(soleview WIN32
     src/main.cpp
     src/Config.cpp
@@ -191,7 +236,6 @@ add_executable(soleview WIN32
     src/MinimapMath.h
     src/ZoomMotion.cpp
     src/ZoomMotion.h
-    src/ImageCache.cpp
     # 大图全览降采样（#73 / #25 阶段一）
     src/RegionProvider.cpp
     src/RegionProvider.h
@@ -217,9 +261,6 @@ add_executable(soleview WIN32
     src/TiffClientIo.h
     src/TiledImageItem.cpp
     src/TiledImageItem.h
-    src/BootPreloader.cpp
-    src/BootPreloader.h
-    src/ImageCache.h
     src/DecodeQueue.cpp
     src/DecodeQueue.h
     # S2.5 调度大脑（Refs #60 第 3 项）：统一工作池 + 三车道配额 + 前台优先 + 内存账本
@@ -230,8 +271,6 @@ add_executable(soleview WIN32
     # #96：四档性能预算与冷开整图直出闸门（纯函数）
     src/PerfBudget.cpp
     src/PerfBudget.h
-    src/ImageProbe.cpp
-    src/ImageProbe.h
     src/MappedFile.h
     src/PathNormalize.cpp
     src/DirectoryLoader.cpp
@@ -285,8 +324,6 @@ add_executable(soleview WIN32
     src/DirWatchPolicy.h
     src/UncDirectoryWatcher.cpp
     src/UncDirectoryWatcher.h
-    src/HudShell.cpp
-    src/HudShell.h
     src/ExifParser.h
     src/RotateLossless.cpp
     src/RotateLossless.h
@@ -307,16 +344,37 @@ add_executable(soleview WIN32
     src/ArchiveKinds.h
     src/SettingsDialog.cpp
     src/SettingsDialog.Probe.cpp
-    src/SettingsDialog.Pages.cpp
+    src/SettingsDialog.ProbeInput.cpp
+    src/SettingsDialog.ProbeImage.cpp
+    src/SettingsDialog.ProbeConfig.cpp
+    src/SettingsDialog.ProbeWindow.cpp
+    src/SettingsDialog.Transfer.cpp
+    src/SettingsDialog.Reset.cpp
+    src/SettingsTiming.h
+    src/SettingsStyle.h
+    src/SettingsStyle.cpp
+    src/SettingsMetrics.h
+    src/SettingsDialog.GeneralPage.cpp
+    src/SettingsDialog.ViewPage.cpp
+    src/SettingsDialog.ThemePage.cpp
+    src/SettingsDialog.PicturePage.cpp
+    src/SettingsDialog.ImagePages.cpp
+    src/SettingsDialog.MousePage.cpp
+    src/SettingsDialog.ExtensionsPage.cpp
+    src/SettingsDialog.AboutPage.cpp
+    src/SettingsDialog.Navigation.cpp
+    src/SettingsDialog.MenuPage.cpp
+    src/SettingsDialog.MenuPreview.cpp
     src/SettingsDialog.WindowsPage.cpp
     src/SettingsDialog.DockPage.cpp
     src/SettingsDialog.KeyboardPage.cpp
     src/SettingsDialogWidgets.h
+    src/SettingsKeyCapture.h
+    src/SettingsNavigation.h
     src/SettingsDialog.h
+    src/SettingsWindowGeometry.h
     src/PillToggle.cpp
     src/PillToggle.h
-    src/Chrome.cpp
-    src/Chrome.h
     src/CtxMenu.cpp
     src/StyledMenu.cpp
     src/CtxMenu.h
@@ -325,6 +383,15 @@ add_executable(soleview WIN32
     src/AppIcon.cpp
     src/AppIcon.h
     src/MenuCatalog.h
+    src/SettingsDrag.h
+    src/MenuDragController.h
+    src/MenuHints.h
+    src/MenuHintProbe.h
+    src/MenuOutlineDrop.h
+    src/MenuOutlineState.h
+    src/MenuOutlineWidgets.h
+    src/MenuPresentation.h
+    src/MenuQuickStrip.h
     src/AppMenuPreview.cpp
     src/AppMenuPreview.h
     src/BatchConvertDialog.cpp
@@ -334,13 +401,8 @@ add_executable(soleview WIN32
     src/GammaDialog.h
     src/ThumbnailBrowser.cpp
     src/ThumbnailBrowser.h
-    src/OverviewPanel.cpp
-    src/OverviewPanel.h
     src/OpenPicker.cpp
     src/OpenPicker.h
-    # 总览分组口径（2026-11-22 派单）：尺寸只读文件头、拍摄日期只读 EXIF
-    src/ImageFacts.cpp
-    src/ImageFacts.h
     src/FrameNavigator.cpp
     src/FrameNavigator.h
     src/Theme.h
@@ -353,6 +415,13 @@ add_executable(soleview WIN32
     src/PrintPreviewDialog.h
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
+    src/MainWindow.DockMenu.cpp
+    src/ViewerPopup.h
+    src/MainWindow.TopMenus.cpp
+    src/MainWindow.Hamburger.cpp
+    src/MainWindow.ContextMenu.cpp
+    src/MainWindow.MenuShortcuts.cpp
+    src/ViewerMenuActions.h
     src/MainWindow.Smoke.cpp
     src/MainWindow.Probe.cpp
     src/MainWindow.h
@@ -416,6 +485,10 @@ if(LIBPNG_FOUND)
 endif()
 
 target_link_libraries(soleview PRIVATE
+    soleview-chrome
+    soleview-dock-editor
+    soleview-overview
+    soleview-image-cache
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::PrintSupport
@@ -488,6 +561,7 @@ endif()
 
 if(LIBTIFF_FOUND)
     target_link_libraries(soleview PRIVATE PkgConfig::LIBTIFF)
+    target_link_libraries(soleview-image-cache PRIVATE PkgConfig::LIBTIFF)
     target_compile_definitions(soleview PRIVATE HAS_LIBTIFF=1)
 else()
     message(FATAL_ERROR "S3a requires libtiff-4 via pkg-config (MSYS2 mingw-w64-libtiff)")
@@ -951,6 +1025,7 @@ if(BUILD_TESTING)
     # MT 与单线程解码逐字节等价。TIFF 夹具写在 QTemporaryDir，测完即删。
     add_executable(soleview-tiled-parallel-test
         tests/unit/tiled_parallel_test.cpp
+        src/TiffFullFrame.cpp src/TiffFullFrame.h
         src/ITileSource.h
         src/PyramidEngine.cpp
         src/PyramidEngine.h
@@ -1140,6 +1215,28 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-migration-test PRIVATE Qt6::Gui)
     add_test(NAME migration.pure COMMAND soleview-migration-test)
     soleview_reset_integrity_label(soleview-migration-test)
+    # 迁移测试在临时目录启动副本，子进程只从原测试 exe 旁查找 platforms。
+    # 显式准备测试插件，避免依赖开发机曾经在 build/ 跑过 windeployqt。
+    # 正式安装包仍由 tools/package.sh 独立部署 Qt。
+    if(WIN32)
+        foreach(_platform IN ITEMS qoffscreen.dll qwindows.dll)
+            unset(_platform_path CACHE)
+            find_file(_platform_path NAMES "${_platform}"
+                PATHS "${SOLEVIEW_QT_PREFIX}/plugins/platforms"
+                      "${SOLEVIEW_QT_PREFIX}/share/qt6/plugins/platforms"
+                      "${SOLEVIEW_COMPILER_PREFIX}/share/qt6/plugins/platforms"
+                NO_DEFAULT_PATH)
+            if(_platform_path)
+                add_custom_command(TARGET soleview-migration-test POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:soleview-migration-test>/platforms"
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_platform_path}"
+                            "$<TARGET_FILE_DIR:soleview-migration-test>/platforms/${_platform}"
+                    VERBATIM)
+            else()
+                message(WARNING "Qt test platform missing: ${_platform}")
+            endif()
+        endforeach()
+    endif()
 
     # BUG-20261129-03（#49）：便携包标记与配置归属判定（纯函数，不碰真实 AppData）。
     add_executable(soleview-portable-config-test
@@ -1154,26 +1251,65 @@ if(BUILD_TESTING)
     # DOCK-2 底栏三档样式：映射回落 + 宽/窄档几何与轨道档位（离屏控件实测）。
     add_executable(soleview-dockstyle-test
         tests/unit/dock_style_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dockstyle-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dockstyle-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dockstyle-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME dockstyle.pure COMMAND soleview-dockstyle-test)
     soleview_reset_integrity_label(soleview-dockstyle-test)
+
+    # 底栏排序、增删和选中项跟随均为纯逻辑，不需要启动窗口。
+    add_executable(soleview-dock-edit-test tests/unit/dock_edit_test.cpp
+        src/DockEdit.cpp src/DockLayout.cpp)
+    target_include_directories(soleview-dock-edit-test PRIVATE src)
+    target_link_libraries(soleview-dock-edit-test PRIVATE Qt6::Core)
+    add_test(NAME dock-edit.pure COMMAND soleview-dock-edit-test)
+    soleview_reset_integrity_label(soleview-dock-edit-test)
+
+    add_executable(soleview-dock-editor-test tests/unit/dock_editor_test.cpp resources/ui.qrc
+        src/AppIcon.cpp src/Config.cpp src/DockLayout.cpp)
+    target_include_directories(soleview-dock-editor-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+    target_link_libraries(soleview-dock-editor-test PRIVATE soleview-dock-editor Qt6::Widgets Qt6::Svg)
+    add_test(NAME dock-editor.widgets COMMAND soleview-dock-editor-test)
+    set_tests_properties(dock-editor.widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    soleview_reset_integrity_label(soleview-dock-editor-test)
+    add_test(NAME dock-editor.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_reset.cmake)
+    # 仅测试构建包含跨屏和导航检查，不给发布程序添加额外界面操作。
+    set_source_files_properties(src/SettingsDialog.ProbeWindow.cpp PROPERTIES
+        COMPILE_DEFINITIONS SOLEVIEW_NAVIGATION_TESTS
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
+    add_test(NAME settings-reset.pages
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock/page-reset
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_page_resets.cmake)
+    set_tests_properties(settings-reset.pages PROPERTIES TIMEOUT 45)
+    add_test(NAME settings-navigation.widgets
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock/navigation
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_navigation.cmake)
+    set_tests_properties(settings-navigation.widgets PROPERTIES TIMEOUT 55)
+    add_test(NAME dock-more.popup
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-dock
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dock_more.cmake)
+    set_tests_properties(dock-editor.settings dock-more.popup PROPERTIES TIMEOUT 75)
 
     # #9 底栏自定义布局：出厂序 / 规范化 / 序列化往返 / 应用落点 / 三外壳 / 窄档折叠（离屏控件实测）。
     add_executable(soleview-dock-layout-test
         tests/unit/dock_layout_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dock-layout-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dock-layout-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dock-layout-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME docklayout.pure COMMAND soleview-dock-layout-test)
     soleview_reset_integrity_label(soleview-dock-layout-test)
 
@@ -1192,14 +1328,11 @@ if(BUILD_TESTING)
     # #6 无损保存独立按钮：pending 态三样式 × 三档可见性 / 落位 / 命中区回归（离屏控件实测）。
     add_executable(soleview-dock-savepending-test
         tests/unit/dock_savepending_test.cpp
-        src/Chrome.cpp
-        src/HudShell.cpp
         src/AppIcon.cpp
         src/Config.cpp
-        src/DockLayout.cpp
         src/DockLayout.cpp)
     target_include_directories(soleview-dock-savepending-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-dock-savepending-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui)
+    target_link_libraries(soleview-dock-savepending-test PRIVATE soleview-chrome Qt6::Widgets Qt6::Svg Qt6::Gui)
     add_test(NAME dock-savepending.pure COMMAND soleview-dock-savepending-test)
     soleview_reset_integrity_label(soleview-dock-savepending-test)
 
@@ -1214,6 +1347,29 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-ctxmenu-quick-test PRIVATE Qt6::Gui)
     add_test(NAME ctxmenu-quick.pure COMMAND soleview-ctxmenu-quick-test)
     soleview_reset_integrity_label(soleview-ctxmenu-quick-test)
+
+    # #110 窗内手势与滚动反馈，向自建控件发送 Qt 事件，不控制桌面鼠标。
+    add_executable(soleview-menu-drag-test
+        tests/unit/menu_drag_test.cpp
+        src/MenuIcons.cpp
+        src/AppIcon.cpp)
+    target_include_directories(soleview-menu-drag-test PRIVATE src)
+    target_link_libraries(soleview-menu-drag-test PRIVATE Qt6::Widgets Qt6::Svg)
+    add_test(NAME ctxmenu-drag.widgets COMMAND soleview-menu-drag-test)
+    set_tests_properties(ctxmenu-drag.widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    soleview_reset_integrity_label(soleview-menu-drag-test)
+    add_test(NAME ctxmenu-drag.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-menu
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_drag.cmake)
+    set_tests_properties(ctxmenu-drag.settings PROPERTIES TIMEOUT 100)
+    add_test(NAME ctxmenu-hints.settings
+        COMMAND ${CMAKE_COMMAND}
+            -DSOLEVIEW_EXE=$<TARGET_FILE:soleview>
+            -DSOLEVIEW_WORK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ctest-menu
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_hints.cmake)
+    set_tests_properties(ctxmenu-hints.settings PROPERTIES TIMEOUT 75)
 
     # #85 回归：右键菜单**真实鼠标点击**（QMouseEvent press+release 走 CtxMenu 的
     # mousePressEvent/mouseReleaseEvent 全链路）必须能触发每一行，重点是底部
@@ -1694,9 +1850,6 @@ if(BUILD_TESTING)
     # 离屏事件循环驱动，不起真实窗口；素材运行时生成到 QTemporaryDir。
     add_executable(soleview-imagecache-test
         tests/unit/image_cache_test.cpp
-        src/ImageCache.cpp
-        src/BootPreloader.cpp
-        src/BootPreloader.h
         src/DecodeQueue.cpp
         src/DecodeService.cpp
         src/MemoryBudgetLedger.cpp
@@ -1735,7 +1888,7 @@ if(BUILD_TESTING)
         src/UltraHdrLoader.h
     )
     target_include_directories(soleview-imagecache-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
-    target_link_libraries(soleview-imagecache-test PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
+    target_link_libraries(soleview-imagecache-test PRIVATE soleview-overview soleview-image-cache Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
     if(LIBPNG_FOUND)
         target_include_directories(soleview-imagecache-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
         target_compile_definitions(soleview-imagecache-test PRIVATE ${SOLEVIEW_PNG_DEFS})
@@ -1781,6 +1934,8 @@ if(BUILD_TESTING)
         target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBULTRAHDR=1)
     endif()
     add_test(NAME imagecache.pure COMMAND soleview-imagecache-test)
+    add_test(NAME open-pipeline.pure COMMAND soleview-imagecache-test --open-pipeline)
+    add_test(NAME overview-probe.widgets COMMAND soleview-imagecache-test --overview-probe)
     soleview_reset_integrity_label(soleview-imagecache-test)
     soleview_enable_rar(soleview-imagecache-test)
     # 可选大图样本目录（4000×3000 AdobeRGB / RGBA、两张实拍大图）；目录缺失时测试内部跳过。

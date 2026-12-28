@@ -338,6 +338,86 @@
             <source>打印预览…</source>
             <translation>Предпросмотр печати…</translation>
         </message>
+        <message>
+            <source>按序号跳转…</source>
+            <translation>Перейти к изображению по номеру…</translation>
+        </message>
+        <message>
+            <source>在文件夹中显示</source>
+            <translation>Показать в папке</translation>
+        </message>
+        <message>
+            <source>复制整张图像</source>
+            <translation>Копировать изображение целиком</translation>
+        </message>
+        <message>
+            <source>复制可见画面</source>
+            <translation>Копировать видимую область</translation>
+        </message>
+        <message>
+            <source>复制图片文件</source>
+            <translation>Копировать файл изображения</translation>
+        </message>
+        <message>
+            <source>复制完整路径</source>
+            <translation>Копировать полный путь</translation>
+        </message>
+        <message>
+            <source>复制 EXIF 信息</source>
+            <translation>Копировать данные EXIF</translation>
+        </message>
+        <message>
+            <source>复制到文件夹…</source>
+            <translation>Копировать в папку…</translation>
+        </message>
+        <message>
+            <source>最后一张</source>
+            <translation>Последнее изображение</translation>
+        </message>
+        <message>
+            <source>第一张</source>
+            <translation>Первое изображение</translation>
+        </message>
+        <message>
+            <source>向后跳 10 张</source>
+            <translation>На 10 изображений вперёд</translation>
+        </message>
+        <message>
+            <source>向前跳 10 张</source>
+            <translation>На 10 изображений назад</translation>
+        </message>
+        <message>
+            <source>向后随机跳转</source>
+            <translation>Случайный переход вперёд</translation>
+        </message>
+        <message>
+            <source>向前随机跳转</source>
+            <translation>Случайный переход назад</translation>
+        </message>
+        <message>
+            <source>按修改时间</source>
+            <translation>По дате изменения</translation>
+        </message>
+        <message>
+            <source>按文件大小</source>
+            <translation>По размеру файла</translation>
+        </message>
+        <message>
+            <source>优先显示 RAW</source>
+            <translation>Предпочитать RAW</translation>
+        </message>
+        <message>
+            <source>删除文件</source>
+            <translation>Удалить файл</translation>
+        </message>
+        <message>
+            <source>重置旋转和翻转</source>
+            <translation>Сбросить поворот и отражение</translation>
+        </message>
+        <message>
+            <source>调整 Gamma…</source>
+            <translation>Настроить гамму…</translation>
+        </message>
 </context>
         <context>
         <name>BatchConvertDialog</name>
@@ -2092,6 +2172,74 @@
             <source>已保留当前编辑，瓦片缓存将在下次打开时生效</source>
             <translation type="unfinished"></translation>
         </message>
+        <message>
+            <source>复制与移动</source>
+            <translation>Копирование и перемещение</translation>
+        </message>
+        <message>
+            <source>显示与排序</source>
+            <translation>Отображение и сортировка</translation>
+        </message>
+        <message>
+            <source>管理书签…</source>
+            <translation>Управление закладками…</translation>
+        </message>
+        <message>
+            <source>清空全部书签</source>
+            <translation>Удалить все закладки</translation>
+        </message>
+        <message>
+            <source>打开偏好设置…</source>
+            <translation>Открыть настройки…</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 1</source>
+            <translation>Копировать в папку изображений 1</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 2</source>
+            <translation>Копировать в папку изображений 2</translation>
+        </message>
+        <message>
+            <source>移动到图片文件夹 1</source>
+            <translation>Переместить в папку изображений 1</translation>
+        </message>
+        <message>
+            <source>设置图片文件夹…</source>
+            <translation>Настроить папки изображений…</translation>
+        </message>
+        <message>
+            <source>打开图片文件夹 1</source>
+            <translation>Открыть папку изображений 1</translation>
+        </message>
+        <message>
+            <source>每张 %1 秒</source>
+            <translation>%1 с на изображение</translation>
+        </message>
+        <message>
+            <source>循环播放</source>
+            <translation>Повторять слайд-шоу</translation>
+        </message>
+        <message>
+            <source>随机播放</source>
+            <translation>Случайный порядок</translation>
+        </message>
+        <message>
+            <source>批量转换…</source>
+            <translation>Пакетное преобразование…</translation>
+        </message>
+        <message>
+            <source>图片信息与性能</source>
+            <translation>Сведения об изображении и производительность</translation>
+        </message>
+        <message>
+            <source>固定顶部工具栏</source>
+            <translation>Закрепить верхнюю панель инструментов</translation>
+        </message>
+        <message>
+            <source>固定底部控制栏</source>
+            <translation>Закрепить нижнюю панель управления</translation>
+        </message>
 </context>
         <context>
         <name>MetadataPanel</name>
@@ -2703,6 +2851,18 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>一级主菜单</source>
+            <translation>Главное меню</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>Нажмите, чтобы развернуть или свернуть меню. Перетащите команду сюда, чтобы поместить её в конец главного меню.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>Показать переключатели групп</translation>
+        </message>
         <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>Язык интерфейса переключается сразу, настройка сохраняется</translation>
@@ -4791,7 +4951,37 @@ https://github.com/xdsT2/soleview</translation>
 「不保存」只放弃这些草稿；浏览页与图像处理/外观页的即时项（缩放记忆 / 文件名浮层 / 动画帧号 / 悬浮提示 / 强锐化 / 缓存下一张 / 缓存大小 / 大图顶部对齐 / 插值 / 快帧策略 / 翻页效果 / GIF 底色 / 画布背景）会回到进入设置时的状态，其余即时设置保留。</source>
             <translation>Ожидают сохранения: %1\n\n«Не сохранять» отменяет только эти черновики; немедленные пункты страниц «Просмотр» и «Обработка изображений/Оформление» (память масштаба / слой имени файла / номера кадров анимации / подсказки при наведении / сильное повышение резкости / кэш следующего / размер кэша / выравнивание больших изображений по верху / интерполяция / стратегия быстрого кадра / эффект перелистывания / фон GIF / фон холста) вернутся к состоянию при открытии настроек, остальные немедленные настройки сохранятся.</translation>
         </message>
-    <message><source>旋转保存</source><translation>Сохранение поворота</translation></message><message><source>图片旋转保存方式</source><translation>Режим сохранения поворота</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>Только предпросмотр угла либо запись поворота/отражения в исходный файл без потерь (сжатые данные не меняются)</translation></message><message><source>仅预览</source><translation>Только предпросмотр</translation></message><message><source>手动保存</source><translation>Сохранять вручную</translation></message><message><source>自动保存</source><translation>Сохранять автоматически</translation></message><message><source>图片总览</source><translation>Обзор изображений</translation></message><message><source>缩略图栏</source><translation>Полоса миниатюр</translation></message><message><source>适合 / 100%</source><translation>По размеру окна / 100 %</translation></message><message><source>向左旋转</source><translation>Повернуть влево</translation></message><message><source>向右旋转</source><translation>Повернуть вправо</translation></message><message><source>无损保存</source><translation>Сохранить без потерь</translation></message><message><source>全屏</source><translation>Во весь экран</translation></message><message><source>复制图片</source><translation>Копировать изображение</translation></message><message><source>另存为</source><translation>Сохранить как</translation></message><message><source>打印</source><translation>Печать</translation></message><message><source>定位文件</source><translation>Показать в Проводнике</translation></message><message><source>调整大小</source><translation>Изменить размер</translation></message><message><source>窗口置顶</source><translation>Поверх всех окон</translation></message><message><source>无边框查看</source><translation>Режим без рамки</translation></message><message><source>添加书签</source><translation>Добавить закладку</translation></message><message><source>用图像编辑器打开</source><translation>Открыть в редакторе изображений</translation></message><message><source>分隔线</source><translation>Разделитель</translation></message><message><source>翻页与进度</source><translation>Перелистывание / Прогресс</translation></message><message><source>底栏锁</source><translation>Блокировка панели</translation></message><message><source>工具栏按钮</source><translation>Кнопки панели инструментов</translation></message><message><source>可用按钮</source><translation>Доступные кнопки</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>Перетаскивайте кнопки для изменения порядка; перетащите обратно в область доступных кнопок, чтобы удалить.</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>Нажмите кнопку на панели инструментов, чтобы увидеть её название; перетащите её обратно в область доступных, чтобы удалить.</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>Двойной щелчок по кнопке ниже добавляет её. Перелистывание, ползунок и блокировка панели — фиксированные элементы. Сохранение без потерь появляется только после поворота.</translation></message><message><source>底栏自定义</source><translation>Настройка панели</translation></message><message><source>悬浮控制岛</source><translation>Плавающий островок</translation></message><message><source>长胶囊</source><translation>Длинная капсула</translation></message><message><source>贴底工具条</source><translation>Нижняя панель</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>Компактный округлый островок над нижним краем холста</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>Длинная капсула с полным скруглением, длинная дорожка и большой ползунок</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>Плоская панель у нижнего края окна, с более длинным ползунком</translation></message></context>
+    <message><source>旋转保存</source><translation>Сохранение поворота</translation></message><message><source>图片旋转保存方式</source><translation>Режим сохранения поворота</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>Только предпросмотр угла либо запись поворота/отражения в исходный файл без потерь (сжатые данные не меняются)</translation></message><message><source>仅预览</source><translation>Только предпросмотр</translation></message><message><source>手动保存</source><translation>Сохранять вручную</translation></message><message><source>自动保存</source><translation>Сохранять автоматически</translation></message><message><source>图片总览</source><translation>Обзор изображений</translation></message><message><source>缩略图栏</source><translation>Полоса миниатюр</translation></message><message><source>适合 / 100%</source><translation>По размеру окна / 100 %</translation></message><message><source>向左旋转</source><translation>Повернуть влево</translation></message><message><source>向右旋转</source><translation>Повернуть вправо</translation></message><message><source>无损保存</source><translation>Сохранить без потерь</translation></message><message><source>全屏</source><translation>Во весь экран</translation></message><message><source>复制图片</source><translation>Копировать изображение</translation></message><message><source>另存为</source><translation>Сохранить как</translation></message><message><source>打印</source><translation>Печать</translation></message><message><source>定位文件</source><translation>Показать в Проводнике</translation></message><message><source>调整大小</source><translation>Изменить размер</translation></message><message><source>窗口置顶</source><translation>Поверх всех окон</translation></message><message><source>无边框查看</source><translation>Режим без рамки</translation></message><message><source>添加书签</source><translation>Добавить закладку</translation></message><message><source>用图像编辑器打开</source><translation>Открыть в редакторе изображений</translation></message><message><source>分隔线</source><translation>Разделитель</translation></message><message><source>翻页与进度</source><translation>Перелистывание / Прогресс</translation></message><message><source>底栏锁</source><translation>Блокировка панели</translation></message><message><source>工具栏按钮</source><translation>Кнопки панели инструментов</translation></message><message><source>可用按钮</source><translation>Доступные кнопки</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>Перетаскивайте кнопки для изменения порядка; перетащите обратно в область доступных кнопок, чтобы удалить.</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>Нажмите кнопку на панели инструментов, чтобы увидеть её название; перетащите её обратно в область доступных, чтобы удалить.</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>Двойной щелчок по кнопке ниже добавляет её. Перелистывание, ползунок и блокировка панели — фиксированные элементы. Сохранение без потерь появляется только после поворота.</translation></message><message><source>底栏自定义</source><translation>Настройка панели</translation></message><message><source>悬浮控制岛</source><translation>Плавающий островок</translation></message><message><source>长胶囊</source><translation>Длинная капсула</translation></message><message><source>贴底工具条</source><translation>Нижняя панель</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>Компактный округлый островок над нижним краем холста</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>Длинная капсула с полным скруглением, длинная дорожка и большой ползунок</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>Плоская панель у нижнего края окна, с более длинным ползунком</translation></message>
+        <message><source>移出底栏</source><translation>Убрать</translation></message>
+        <message><source>点图标查看名称，左右拖动换位，拖回下方可用区移出。</source><translation>Щёлкните значок, чтобы узнать его имя. Перетащите для сортировки или вниз для удаления.</translation></message>
+        <message><source>「%1」固定在末端，不能移出。</source><translation>«%1» закреплена в конце. Убрать её нельзя.</translation></message>
+        <message><source>「%1」可整组移动，不能移出。</source><translation>«%1» можно переместить только целиком. Убрать группу нельзя.</translation></message>
+        <message><source>「%1」是最后一个功能按钮，请先添加其他按钮。</source><translation>Добавьте ещё одну кнопку, прежде чем убрать «%1».</translation></message>
+        <message><source>已选中「%1」，可左右拖动换位。</source><translation>Выбрано «%1». Перетащите влево или вправо.</translation></message>
+        <message><source>可用按钮区</source><translation>Доступные кнопки</translation></message>
+        <message><source>点击或拖到上方添加，拖回此处移出</source><translation>Нажмите или перетащите вверх для добавления, сюда для удаления.</translation></message>
+        <message><source>松开鼠标，移出「%1」</source><translation>Отпустите, чтобы убрать «%1»</translation></message>
+        <message><source>底栏样式</source><translation>Стиль панели</translation></message>
+        <message><source>在预览条上按 Ctrl + 左右键换位，Delete 移出，Ctrl + Z 撤销。无损保存仅在旋转后显示。</source><translation>В предпросмотре Ctrl + ←/→ перемещает, Delete убирает, Ctrl + Z отменяет. Сохранение без потерь доступно после поворота.</translation></message>
+        <message><source>底栏按钮布局未能即时生效：%1（已恢复原值）</source><translation>Не удалось применить раскладку (%1). Прежняя раскладка восстановлена.</translation></message>
+        <message><source>底栏与工具栏</source><translation>Панель инструментов</translation></message>
+        <message><source>恢复本页默认</source><translation>Сбросить страницу</translation></message>
+        <message><source>全部恢复默认</source><translation>Сбросить всё</translation></message>
+        <message><source>完成</source><translation>Готово</translation></message>
+        <message><source>修改即时生效</source><translation>Сразу в силу</translation></message>
+        <message><source>普通设置修改后立即生效；仅热键改绑需要点击保存</source><translation>Сохранять нужно только изменения сочетаний клавиш.</translation></message>
+        <message><source>主题与材质</source><translation>Тема и материал</translation></message>
+        <message><source>渲染与画质</source><translation>Отрисовка и качество</translation></message>
+        <message><source>%1 格</source><translation>%1 мест</translation></message>
+        <message><source>关闭</source><translation>Закрыть</translation></message>
+        <message><source>已切换为「%1」</source><translation>Выбрано «%1»</translation></message>
+        <message><source>是否把「%1」页恢复为默认设置？
+只重置这一页，其它页保持不动；会立即写入配置。</source><translation>Сбросить «%1»?
+Изменения коснутся только этой страницы и сохранятся сразу.</translation></message>
+        <message><source>是否要初始化所有设置？
+所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>Сбросить все настройки?
+Все страницы сразу вернутся к исходным настройкам. Это необратимо. Для одной страницы нажмите «Сбросить страницу» вверху.</translation></message>
+    </context>
         <context>
         <name>ThumbnailBrowser</name>
         <message>
@@ -5414,6 +5604,469 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>MenuHints</name>
+        <message>
+            <source>选择要打开的图片或文件夹</source>
+            <translation>Выбрать изображение или папку для открытия.</translation>
+        </message>
+        <message>
+            <source>输入图片序号，跳到当前列表中的那一张</source>
+            <translation>Введите номер изображения, чтобы перейти к нему в текущем списке.</translation>
+        </message>
+        <message>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>Выбрать изображение или архив с ним в Проводнике.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
+            <translation>Показать или скрыть сведения об изображении, параметры съёмки и данные о производительности.</translation>
+        </message>
+        <message>
+            <source>复制整张图像，动图复制当前帧</source>
+            <translation>Копировать всё изображение или текущий кадр анимации.</translation>
+        </message>
+        <message>
+            <source>将图片的拍摄信息复制为文本</source>
+            <translation>Копировать данные съёмки в виде текста.</translation>
+        </message>
+        <message>
+            <source>复制完整路径，包含文件名和扩展名</source>
+            <translation>Копировать полный путь, включая имя и расширение файла.</translation>
+        </message>
+        <message>
+            <source>只复制画布上当前看得到的区域</source>
+            <translation>Копировать только видимую часть изображения.</translation>
+        </message>
+        <message>
+            <source>复制图片文件，可直接粘贴到文件夹</source>
+            <translation>Копировать файл изображения для вставки в папку.</translation>
+        </message>
+        <message>
+            <source>更改当前图片的文件名</source>
+            <translation>Изменить имя файла текущего изображения.</translation>
+        </message>
+        <message>
+            <source>让查看器保持在其他窗口上方</source>
+            <translation>Отображать окно просмотра поверх остальных окон.</translation>
+        </message>
+        <message>
+            <source>按位置跳转，或切换到相邻文件夹</source>
+            <translation>Перейти к нужной позиции в списке или в соседнюю папку.</translation>
+        </message>
+        <message>
+            <source>查看列表中的下一张图片</source>
+            <translation>Показать следующее изображение в списке.</translation>
+        </message>
+        <message>
+            <source>查看列表中的上一张图片</source>
+            <translation>Показать предыдущее изображение в списке.</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的第一张图片</source>
+            <translation>Перейти к первому изображению в текущем списке.</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的最后一张图片</source>
+            <translation>Перейти к последнему изображению в текущем списке.</translation>
+        </message>
+        <message>
+            <source>向列表末尾跳 10 张</source>
+            <translation>Перейти на 10 изображений ближе к концу списка.</translation>
+        </message>
+        <message>
+            <source>向列表开头跳 10 张</source>
+            <translation>Перейти на 10 изображений ближе к началу списка.</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之后的图片中随机选一张</source>
+            <translation>Выбрать случайное изображение, по возможности после текущего.</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之前的图片中随机选一张</source>
+            <translation>Выбрать случайное изображение, по возможности перед текущим.</translation>
+        </message>
+        <message>
+            <source>切换到下一个图片文件夹</source>
+            <translation>Перейти к следующей папке изображений.</translation>
+        </message>
+        <message>
+            <source>切换到上一个图片文件夹</source>
+            <translation>Перейти к предыдущей папке изображений.</translation>
+        </message>
+        <message>
+            <source>选择图片的排列依据和顺序</source>
+            <translation>Выбрать критерий и порядок сортировки изображений.</translation>
+        </message>
+        <message>
+            <source>按文件名排列图片</source>
+            <translation>Сортировать изображения по имени файла.</translation>
+        </message>
+        <message>
+            <source>按文件的最后修改时间排列</source>
+            <translation>Сортировать файлы по времени последнего изменения.</translation>
+        </message>
+        <message>
+            <source>按文件占用的空间排列</source>
+            <translation>Сортировать по размеру файла.</translation>
+        </message>
+        <message>
+            <source>按文件扩展名排列</source>
+            <translation>Сортировать по расширению файла.</translation>
+        </message>
+        <message>
+            <source>勾选后按降序排列，取消勾选恢复升序</source>
+            <translation>Установите флажок для сортировки по убыванию, снимите — по возрастанию.</translation>
+        </message>
+        <message>
+            <source>选择原大、适合窗口或双页浏览</source>
+            <translation>Выбрать исходный размер, масштаб по размеру окна или двухстраничный просмотр.</translation>
+        </message>
+        <message>
+            <source>以 100% 缩放查看图片</source>
+            <translation>Показать изображение в масштабе 100 %.</translation>
+        </message>
+        <message>
+            <source>等比缩放，让整张图片放进窗口</source>
+            <translation>Вписать изображение в окно с сохранением пропорций.</translation>
+        </message>
+        <message>
+            <source>按窗口宽度缩放，长图可上下滚动查看</source>
+            <translation>Подогнать изображение по ширине окна. Высокие изображения можно прокручивать по вертикали.</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从左向右阅读</source>
+            <translation>Показать две страницы рядом для чтения слева направо.</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从右向左阅读</source>
+            <translation>Показать две страницы рядом для чтения справа налево.</translation>
+        </message>
+        <message>
+            <source>调整显示比例，或让下一张沿用当前比例</source>
+            <translation>Изменить масштаб или сохранить его для следующего изображения.</translation>
+        </message>
+        <message>
+            <source>放大当前画面，查看细节</source>
+            <translation>Увеличить изображение, чтобы рассмотреть детали.</translation>
+        </message>
+        <message>
+            <source>缩小当前画面，查看更多内容</source>
+            <translation>Уменьшить масштаб, чтобы видеть большую часть изображения.</translation>
+        </message>
+        <message>
+            <source>切换图片时保留当前缩放比例</source>
+            <translation>Сохранять текущий масштаб при смене изображений.</translation>
+        </message>
+        <message>
+            <source>将显示比例恢复到 100%</source>
+            <translation>Вернуть масштаб 100 %.</translation>
+        </message>
+        <message>
+            <source>将缩放比例增加 1 个百分点</source>
+            <translation>Увеличить масштаб на один процентный пункт.</translation>
+        </message>
+        <message>
+            <source>将缩放比例减少 1 个百分点</source>
+            <translation>Уменьшить масштаб на один процентный пункт.</translation>
+        </message>
+        <message>
+            <source>设置同名 RAW 和 JPG 的显示方式</source>
+            <translation>Настроить отображение файлов RAW и JPG с одинаковыми именами.</translation>
+        </message>
+        <message>
+            <source>将同名 RAW 和 JPG 合并成一个浏览项</source>
+            <translation>Показывать файлы RAW и JPG с одинаковыми именами как один элемент.</translation>
+        </message>
+        <message>
+            <source>分组时优先显示 RAW，取消勾选则优先显示 JPG</source>
+            <translation>В паре файлов отдавать предпочтение RAW. Снимите флажок, чтобы предпочитать JPG.</translation>
+        </message>
+        <message>
+            <source>在全景查看器中环视这张图片</source>
+            <translation>Осмотреть изображение со всех сторон в режиме панорамы.</translation>
+        </message>
+        <message>
+            <source>播放实况照片，逐帧查看并保存选中的画面</source>
+            <translation>Воспроизвести живую фотографию, просмотреть её по кадрам и сохранить выбранный кадр.</translation>
+        </message>
+        <message>
+            <source>将实况照片中的视频单独保存</source>
+            <translation>Сохранить видео из живой фотографии отдельным файлом.</translation>
+        </message>
+        <message>
+            <source>选择缩放图片时的采样方式</source>
+            <translation>Выбрать способ интерполяции при масштабировании изображения.</translation>
+        </message>
+        <message>
+            <source>采用双线性插值，优先保证缩放流畅</source>
+            <translation>Использовать билинейную интерполяцию для плавного масштабирования.</translation>
+        </message>
+        <message>
+            <source>采用双三次插值，让缩放后的边缘更平滑</source>
+            <translation>Использовать бикубическую интерполяцию для сглаживания контуров.</translation>
+        </message>
+        <message>
+            <source>采用 Lanczos 插值，保留更多细节</source>
+            <translation>Использовать интерполяцию Ланцоша, чтобы сохранить мелкие детали.</translation>
+        </message>
+        <message>
+            <source>调整色调、反色或翻转画面</source>
+            <translation>Настроить тона, инвертировать цвета или отразить изображение.</translation>
+        </message>
+        <message>
+            <source>反转画面中各个像素的颜色</source>
+            <translation>Инвертировать цвета изображения.</translation>
+        </message>
+        <message>
+            <source>调整中间调的明暗</source>
+            <translation>Настроить яркость средних тонов.</translation>
+        </message>
+        <message>
+            <source>将画面上下翻转</source>
+            <translation>Отразить изображение по вертикали.</translation>
+        </message>
+        <message>
+            <source>将画面左右翻转</source>
+            <translation>Отразить изображение по горизонтали.</translation>
+        </message>
+        <message>
+            <source>旋转当前图片，或恢复原始方向</source>
+            <translation>Повернуть изображение или восстановить исходную ориентацию.</translation>
+        </message>
+        <message>
+            <source>清除旋转和翻转，恢复图片的原始方向</source>
+            <translation>Сбросить поворот и отражение, чтобы восстановить исходную ориентацию.</translation>
+        </message>
+        <message>
+            <source>将图片向左旋转 90°</source>
+            <translation>Повернуть изображение на 90° влево.</translation>
+        </message>
+        <message>
+            <source>将图片向右旋转 90°</source>
+            <translation>Повернуть изображение на 90° вправо.</translation>
+        </message>
+        <message>
+            <source>将图片旋转半圈</source>
+            <translation>Повернуть изображение на 180°.</translation>
+        </message>
+        <message>
+            <source>选择画面的减淡或锐化效果</source>
+            <translation>Выбрать эффект осветления или повышения резкости.</translation>
+        </message>
+        <message>
+            <source>关闭减淡和锐化效果</source>
+            <translation>Отключить осветление и повышение резкости.</translation>
+        </message>
+        <message>
+            <source>让画面颜色更淡</source>
+            <translation>Сделать цвета изображения светлее.</translation>
+        </message>
+        <message>
+            <source>减淡画面并增强边缘细节</source>
+            <translation>Осветлить изображение и повысить резкость контуров.</translation>
+        </message>
+        <message>
+            <source>复制文件、用其他程序打开或打印图片</source>
+            <translation>Копировать файл, открыть его в другом приложении или распечатать изображение.</translation>
+        </message>
+        <message>
+            <source>将当前图片设为桌面背景</source>
+            <translation>Сделать текущее изображение фоном рабочего стола.</translation>
+        </message>
+        <message>
+            <source>选择文件的复制位置</source>
+            <translation>Выбрать место для копии файла.</translation>
+        </message>
+        <message>
+            <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
+            <translation>Выбрать папку назначения. Исходный файл сохранится, а файлы с тем же именем не будут перезаписаны.</translation>
+        </message>
+        <message>
+            <source>选择用于打开图片的程序</source>
+            <translation>Выбрать приложение для открытия изображения.</translation>
+        </message>
+        <message>
+            <source>在图像编辑器中打开当前文件</source>
+            <translation>Открыть текущий файл в графическом редакторе.</translation>
+        </message>
+        <message>
+            <source>打开打印对话框，选择打印机和打印选项</source>
+            <translation>Открыть окно печати для выбора принтера и параметров печати.</translation>
+        </message>
+        <message>
+            <source>先查看图片在纸张上的大小和位置</source>
+            <translation>Проверить размер и положение изображения на листе перед печатью.</translation>
+        </message>
+        <message>
+            <source>移入回收站。若失败，会先询问是否永久删除</source>
+            <translation>Переместить файл в корзину. Если это не удастся, программа запросит подтверждение перед безвозвратным удалением.</translation>
+        </message>
+        <message>
+            <source>调整看图、界面、快捷键和菜单等偏好</source>
+            <translation>Настроить просмотр, интерфейс, сочетания клавиш и меню.</translation>
+        </message>
+        <message>
+            <source>查看 SoleView 的版本和相关信息</source>
+            <translation>Посмотреть версию и сведения о SoleView.</translation>
+        </message>
+        <message>
+            <source>关闭当前查看器窗口</source>
+            <translation>Закрыть текущее окно просмотра.</translation>
+        </message>
+        <message>
+            <source>关闭当前 SoleView 窗口</source>
+            <translation>Закрыть текущее окно SoleView.</translation>
+        </message>
+        <message>
+            <source>隐藏或恢复窗口边框和工具栏</source>
+            <translation>Скрыть или вернуть рамку окна и панели инструментов.</translation>
+        </message>
+        <message>
+            <source>将图片另存到指定位置，可选择输出格式</source>
+            <translation>Сохранить изображение в выбранной папке и формате.</translation>
+        </message>
+        <message>
+            <source>选择每张图片的播放时长，设置循环或随机播放</source>
+            <translation>Настроить длительность показа каждого изображения, повтор и случайный порядок.</translation>
+        </message>
+        <message>
+            <source>停止自动切换图片，停在当前画面</source>
+            <translation>Остановить слайд-шоу на текущем изображении.</translation>
+        </message>
+        <message>
+            <source>选择后开始播放。播放中选择可更改间隔</source>
+            <translation>Запустить слайд-шоу или изменить интервал во время показа.</translation>
+        </message>
+        <message>
+            <source>播到最后一张后，从第一张继续</source>
+            <translation>После последнего изображения продолжить показ с первого.</translation>
+        </message>
+        <message>
+            <source>每次随机选择下一张图片</source>
+            <translation>Каждый раз выбирать следующее изображение случайным образом.</translation>
+        </message>
+        <message>
+            <source>收藏当前图片，或查看和整理已有书签</source>
+            <translation>Добавить текущее изображение в закладки или упорядочить имеющиеся закладки.</translation>
+        </message>
+        <message>
+            <source>把当前图片加入书签，方便下次打开</source>
+            <translation>Добавить изображение в закладки для быстрого доступа.</translation>
+        </message>
+        <message>
+            <source>移除当前书签，保留图片文件</source>
+            <translation>Удалить закладку, сохранив файл изображения.</translation>
+        </message>
+        <message>
+            <source>打开书签列表，查看或整理收藏的图片</source>
+            <translation>Открыть список закладок для просмотра и упорядочения избранных изображений.</translation>
+        </message>
+        <message>
+            <source>立即清空全部书签，保留图片文件</source>
+            <translation>Сразу удалить все закладки. Файлы изображений сохранятся.</translation>
+        </message>
+        <message>
+            <source>打开 SoleView 偏好设置</source>
+            <translation>Открыть настройки SoleView.</translation>
+        </message>
+        <message>
+            <source>调整图片尺寸、翻转画面或批量转换文件</source>
+            <translation>Изменить размер, отразить изображение или преобразовать несколько файлов сразу.</translation>
+        </message>
+        <message>
+            <source>输入百分比，按比例调整整张图片的尺寸</source>
+            <translation>Введите процент, чтобы изменить размер всего изображения с сохранением пропорций.</translation>
+        </message>
+        <message>
+            <source>选择多张图片，统一旋转、裁剪或转换格式</source>
+            <translation>Повернуть, обрезать или изменить формат сразу нескольких изображений.</translation>
+        </message>
+        <message>
+            <source>把当前文件复制或移动到预设文件夹</source>
+            <translation>Копировать или переместить текущий файл в заранее выбранную папку.</translation>
+        </message>
+        <message>
+            <source>复制到指定文件夹，原文件保留在原处</source>
+            <translation>Копировать файл в выбранную папку, оставив оригинал на месте.</translation>
+        </message>
+        <message>
+            <source>移动到指定文件夹，原位置不再保留该文件</source>
+            <translation>Переместить файл в выбранную папку. В исходной папке файл не останется.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏常用图片文件夹面板</source>
+            <translation>Показать или скрыть панель часто используемых папок изображений.</translation>
+        </message>
+        <message>
+            <source>打开偏好设置，在“浏览”中配置图片文件夹</source>
+            <translation>Открыть настройки и указать папки изображений в разделе «Просмотр».</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中打开第一个预设文件夹</source>
+            <translation>Открыть в Проводнике первую из заданных папок.</translation>
+        </message>
+        <message>
+            <source>浏览图片、切换面板或调整窗口显示方式</source>
+            <translation>Просматривать изображения, показывать или скрывать панели и менять вид окна.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏缩略图胶片栏</source>
+            <translation>Показать или скрыть ленту миниатюр.</translation>
+        </message>
+        <message>
+            <source>放大图片时，用小地图查看当前画面的位置</source>
+            <translation>При увеличении показывать положение видимой области на мини-карте.</translation>
+        </message>
+        <message>
+            <source>用缩略图网格浏览当前列表</source>
+            <translation>Просмотреть текущий список в виде сетки миниатюр.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏当前 PSD 文件的图层面板</source>
+            <translation>Показать или скрыть панель слоёв текущего файла PSD.</translation>
+        </message>
+        <message>
+            <source>查看动图的上一帧</source>
+            <translation>Показать предыдущий кадр анимации.</translation>
+        </message>
+        <message>
+            <source>查看动图的下一帧</source>
+            <translation>Показать следующий кадр анимации.</translation>
+        </message>
+        <message>
+            <source>并排查看两张图片，比较细节</source>
+            <translation>Показать два изображения рядом для сравнения деталей.</translation>
+        </message>
+        <message>
+            <source>进入或退出全屏查看</source>
+            <translation>Включить или выключить полноэкранный режим.</translation>
+        </message>
+        <message>
+            <source>切换图片时保持窗口大小不变</source>
+            <translation>Сохранять размер окна при смене изображений.</translation>
+        </message>
+        <message>
+            <source>调整浏览方式、缩放、旋转、排序和显示效果</source>
+            <translation>Настроить режим просмотра, масштаб, поворот, сортировку и эффекты отображения.</translation>
+        </message>
+        <message>
+            <source>允许小图放大到适合窗口的尺寸</source>
+            <translation>Разрешить увеличение небольших изображений до размеров окна.</translation>
+        </message>
+        <message>
+            <source>勾选使用深色界面，取消勾选切换到浅色</source>
+            <translation>Установите флажок для тёмной темы, снимите — для светлой.</translation>
+        </message>
+        <message>
+            <source>让顶部工具栏保持可见，移开鼠标后也不收起</source>
+            <translation>Не скрывать верхнюю панель инструментов, когда указатель мыши покидает её.</translation>
+        </message>
+        <message>
+            <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
+            <translation>Не скрывать нижнюю панель управления, когда указатель мыши покидает её.</translation>
         </message>
     </context>
 </TS>

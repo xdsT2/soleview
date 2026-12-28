@@ -109,7 +109,9 @@
 #include "HdrPanel.h"
 #include "HudShell.h"
 #include "CtxMenu.h"
+#include "MenuHintProbe.h"
 #include "StyledMenu.h"
+#include "ViewerPopup.h"
 #include "MenuIcons.h"
 #include "AppIcon.h"
 
@@ -208,6 +210,26 @@ inline qint64 processCpuTime100ns() { return -1; }
 #endif
 
 namespace {
+// 深度查找子菜单（右键菜单 2026-11-14 起为三层收纳结构，探针按动作指针或
+// 文案定位子菜单必须递归）；匹配函数命中即返回该 QMenu，找不到返回 nullptr。
+static QMenu *findSubmenuDeep(const QList<QAction *> &acts,
+                              const std::function<bool(QMenu *)> &match)
+{
+    for (QAction *a : acts) {
+        if (!a->menu()) {
+            continue;
+        }
+        QMenu *sub = a->menu();
+        if (match(sub)) {
+            return sub;
+        }
+        if (QMenu *deep = findSubmenuDeep(sub->actions(), match)) {
+            return deep;
+        }
+    }
+    return nullptr;
+}
+
 QList<QAction *> appMenuBodyActions(QMenu *m)
 {
     QList<QAction *> out;
@@ -277,8 +299,14 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                << " borderless=" << (m_pictureBorderless.has_value() ? 1 : 0)
                << " " << (m_control ? m_control->layoutDump() : QStringLiteral("control=0"))
                << " playbar=" << (m_playBar && m_playBar->isVisible() ? 1 : 0)
-               << " moremenu=" << (m_dockMoreMenu && m_dockMoreMenu->isVisible() ? 1 : 0)
-               << "\n";
+               << " moremenu=" << (m_dockMoreMenu && m_dockMoreMenu->isVisible() ? 1 : 0);
+            if (auto *menu = qobject_cast<StyledMenu *>(m_dockMoreMenu.data())) {
+                for (const auto *action : menu->actions()) {
+                    if (!action->isSeparator())
+                        ts << " |" << menu->displayLabel(action) << " " << menu->displayShortcut(action);
+                }
+            }
+            ts << "\n";
         }
     }
     // dockmore —— 从「更多」按钮真实弹菜单（菜单可达性与截图取证）。
@@ -1175,9 +1203,23 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         }
     }
     else if (c == QLatin1String("pin")) { toggleAlwaysOnTop(); }
+    else if (c == QLatin1String("menuhints") || c == QLatin1String("menuhintshots")) {
+        const QString out = qEnvironmentVariable("SOLEVIEW_PROBE_OUT");
+        if (!out.isEmpty()) {
+            QFile file(out);
+            if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                QTextStream report(&file);
+                report.setEncoding(QStringConverter::Utf8);
+                const QString shots = c == QLatin1String("menuhintshots") ? out : QString();
+                MenuHintProbe::record(buildContextMenu(), "context", report, shots);
+                MenuHintProbe::record(buildHamburgerMenu(), "hamburger", report, shots);
+            }
+        }
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+    }
     else if (c == QLatin1String("hamburger")) {
         QMenu *menu = buildHamburgerMenu();
-        smokeMarkTopBarMenu(menu);
+        ViewerPopup::markTopBarMenu(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->popup(m_topBar ? m_topBar->menuAnchorGlobal()
                              : mapToGlobal(QPoint(width() - 120, 20)));
@@ -2104,7 +2146,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             const QString out = arg.left(sc);
             const QString id = arg.mid(sc + 1);
             QMenu *menu = buildContextMenu();
-            QMenu *sub = smokeFindSubmenuDeep(menu->actions(), [id](QMenu *m) {
+            QMenu *sub = findSubmenuDeep(menu->actions(), [id](QMenu *m) {
                 return m->menuAction()->property("appmenu.id").toString() == id;
             });
             if (sub) {
@@ -2163,7 +2205,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         else if (id == QLatin1String("more"))
             menu = buildSystemMenu();
         if (menu) {
-            smokeMarkTopBarMenu(menu);
+            ViewerPopup::markTopBarMenu(menu);
             menu->setAttribute(Qt::WA_DeleteOnClose);
             menu->popup(m_topBar ? m_topBar->menuAnchorGlobal()
                                  : mapToGlobal(QPoint(width() - 200, 20)));
@@ -2574,7 +2616,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     // hamgroupmenu|<outbase> —— 三横线菜单二级（嵌套）子菜单四角取证
     // （2026-11-21 子菜单修整单）。与 groupmenu 的区别：根菜单是顶栏三横线，
-    // 二级菜单走 smokeMakeHamburgerMenu(nested=true) 的 rounded 分支；采样四角，
+    // 二级菜单走 ViewerMenu::create(nested=true) 的 rounded 分支；采样四角，
     // 四角颜色应与页面背景一致（真透明），而不是 #ffffff 方角或纯黑块。
     else if (c.startsWith(QLatin1String("hamgroupmenu|"))) {
         // 可选第三段：hamgroupmenu|<outbase>|keys —— 子菜单弹出后按键盘走两格再截屏
@@ -2592,7 +2634,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             modal->close();
         }
         QMenu *root = buildHamburgerMenu();
-        QMenu *sub = smokeFindSubmenuDeep(root->actions(), [this](QMenu *m) {
+        QMenu *sub = findSubmenuDeep(root->actions(), [this](QMenu *m) {
             return m->actions().contains(actPrevFrame);
         });
         const QPoint base = mapToGlobal(QPoint(width() / 2 - 180, height() / 3));
@@ -2708,49 +2750,16 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         // 弹层会因父窗口非激活被 Qt 立即收起，探针读到 popup=0。
         dlg->raise();
         dlg->activateWindow();
-        dlg->probeOpenCombo(a.value(0).toInt(), a.value(1).toInt());
+        dlg->probeOpenCombo(dlg->probePageIndex(a.value(0)), a.value(1).toInt());
     }
-    // 视觉回归探针：打开设置并切到指定页（settingspage:<序号>，0=通用）。
-    // 语言无关定位（P1-4）：页面导航项都是 checkable 的 #navItem，「关于 SoleView」
-    // 按钮不 checkable，据此排除，与文案/语言无关；页用数字索引定位，ASCII 别名
-    // 映射到固定索引，不再按中文子串（非简中下会失效）匹配。
-    // 九页重组（2026-11-21）：旧的 assoc/context/bookmark/misc/language 别名保留，
-    // 统一指到内容现在所在的页，避免既有脚本点错页。
+    // settingspage:<id|index> 与 settingsgeo / settingscombo 使用同一份页面登记表。
     else if (c.startsWith(QLatin1String("settingspage:"))) {
-        const QString key = c.mid(13).trimmed();
         auto *dlg = new SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
-        // 探针要能被 --screenshot-ui 截到：该模式在没有弹窗/模态框时按 activeWindow
-        // 取图，而主窗口此刻已激活，非模态对话框不会自动抢焦点，会截成主窗口。
         dlg->raise();
         dlg->activateWindow();
-        QTimer::singleShot(400, dlg, [dlg, key]() {
-            QList<QPushButton *> navs;
-            const auto btns = dlg->findChildren<QPushButton *>(QStringLiteral("navItem"));
-            for (QPushButton *b : btns) {
-                if (b->isCheckable()) {
-                    navs.append(b);
-                }
-            }
-            static const QHash<QString, int> kAliases = {
-                { QStringLiteral("general"), 0 },    { QStringLiteral("browse"), 1 },
-                { QStringLiteral("appearance"), 2 }, { QStringLiteral("image"), 3 },
-                { QStringLiteral("keyboard"), 4 },   { QStringLiteral("mouse"), 5 },
-                { QStringLiteral("rightclick"), 6 }, { QStringLiteral("windows"), 7 },
-                { QStringLiteral("extensions"), 8 },
-                // 旧别名 → 内容现在所在的页
-                { QStringLiteral("assoc"), 7 },      { QStringLiteral("context"), 7 },
-                { QStringLiteral("bookmark"), 1 },   { QStringLiteral("misc"), 0 },
-                { QStringLiteral("language"), 0 },
-            };
-            bool numeric = false;
-            const int n = key.toInt(&numeric);
-            const int index = numeric ? n : kAliases.value(key, -1);
-            if (index >= 0 && index < navs.size()) {
-                navs.at(index)->click();
-            }
-        });
+        dlg->probePageAtSize(dlg->probePageIndex(c.mid(13)), 0, 0);
     }
     // switchprobe:<outdir>[:<W>x<H>] —— 开关统一规格验收（2026-11-22）：逐页几何落盘、
     // 点开关 / 整行点击 / 空格 / 父关子灰自检、焦点环与两页整窗截图。
@@ -2779,7 +2788,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->raise();
         dlg->activateWindow();
         const QStringList sz = a.value(1).split(u'x');
-        const int page = a.value(0).toInt();
+        const int page = dlg->probePageIndex(a.value(0));
         dlg->probePageAtSize(page, sz.value(0).toInt(), sz.value(1).toInt(),
                              a.value(2) == QLatin1String("bottom"),
                              a.value(3) == QLatin1String("fold"));
@@ -3004,7 +3013,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         auto *dlg = new SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
-        const int page = c.mid(10).trimmed().toInt();
+        const int page = dlg->probePageIndex(c.mid(10));
         QTimer::singleShot(400, dlg, [dlg, page]() { dlg->probeResetPage(page); });
     }
     else if (c == QLatin1String("convert")) {
@@ -3527,7 +3536,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             out = c.mid(9).trimmed();
         }
         QMenu *root = buildHamburgerMenu();
-        QMenu *view = smokeFindSubmenuDeep(root->actions(), [this](QMenu *m) {
+        QMenu *view = findSubmenuDeep(root->actions(), [this](QMenu *m) {
             return m->actions().contains(actPrevFrame) && m->actions().contains(actNextFrame);
         });
         if (!view) {
@@ -3753,7 +3762,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 菜单改为三层收纳后按子菜单树递归查找。
     else if (c == QLatin1String("viewmenu")) {
         QMenu *menu = buildContextMenu();
-        QMenu *show = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *show = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             return m->actions().contains(actTwoL2R);
         });
         if (show) {
@@ -3826,7 +3835,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("groupmenu")) {
         QMenu *menu = buildContextMenu();
-        QMenu *browse = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *browse = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             for (QAction *a : m->actions()) {
                 if (a->menu() && a->menu()->actions().contains(actSortName)) {
                     return true;
@@ -3912,7 +3921,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         QMenu *menu = buildContextMenu();
         // 语言无关：按 action 对象定位「浏览导航」子菜单（原按「文件夹」文案子串，
         // 非简中下会失效）。与 viewmenu 探针同一手法。
-        QMenu *nav = smokeFindSubmenuDeep(menu->actions(), [this](QMenu *m) {
+        QMenu *nav = findSubmenuDeep(menu->actions(), [this](QMenu *m) {
             return m->actions().contains(actNextFolder)
                 || m->actions().contains(actPrevFolder);
         });
@@ -4294,7 +4303,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                // 弹窗归属（显隐回归断言用）：popup 表示当前确有弹层，
                // popuptop 表示它是顶栏自有菜单。两者都不参与显隐判定本身。
                << " popup=" << (QApplication::activePopupWidget() ? 1 : 0)
-               << " popuptop=" << (smokeIsTopBarPopup(QApplication::activePopupWidget()) ? 1 : 0)
+               << " popuptop=" << (ViewerPopup::isTopBarPopup(QApplication::activePopupWidget()) ? 1 : 0)
                // 顶部快捷区（#88）：ctxquick=实际格数 / ctxquickids=渲染顺序 /
                // ctxdup=同一 id 在正文重复出现的次数（必须 0）/
                // ctxbodytop=置顶是否在正文（快捷区没它时应为 1）/
@@ -4644,7 +4653,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c.startsWith(QLatin1String("hamsub:"))) {
         const QString title = c.mid(7).trimmed();
         QMenu *menu = buildHamburgerMenu();
-        smokeMarkTopBarMenu(menu);
+        ViewerPopup::markTopBarMenu(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->popup(mapToGlobal(QPoint(40, 52)));
         for (QAction *a : menu->actions()) {

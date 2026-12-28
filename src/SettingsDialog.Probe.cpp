@@ -2,113 +2,46 @@
 // 这些函数只服务 --smoke / 离屏验收，不属于设置页的正常业务路径；
 // 搬出后 SettingsDialog.cpp 只保留页面构建与运行时逻辑。
 
-#include "PopupComboBox.h"
 #include "SettingsDialog.h"
-
 #include "AppMenuPreview.h"
-#include "Chrome.h"
-#include "CommandCatalog.h"
-#include "DecodeService.h"
-#include "DockLayout.h"
-#include "DirectoryLoader.h"
+#include "Config.h"
 #include "LanguageRuntime.h"
-#include "PanoExtension.h"
-#include "LivePhotoExtension.h"
-#include "PerfBudget.h"
-#include "TileStore.h"
-
-#include "sole_config_keys.h"
+#include "MainWindow.h"
+#include "MenuCatalog.h"
+#include "PillToggle.h"
+#include "UiStyle.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
-#include <QClipboard>
-#include <QColorDialog>
 #include <QComboBox>
-#include <QCoreApplication>
-#include <QDesktopServices>
-#include <QDir>
-#include <QFile>
-#include <QFileDialog>
-#include <QFutureWatcher>
-#include <QFileInfo>
-#include <QTextStream>
-#include <QToolTip>
 #include <QCursor>
-#include <QDateTime>
-#include <QTime>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
-#include <QFontMetrics>
-#include <QFrame>
-#include <QGridLayout>
+#include <QDir>
 #include <QElapsedTimer>
-
-#include <cstdio>
-#include <functional>
-#include <QHBoxLayout>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QFrame>
+#include <QImage>
 #include <QKeyEvent>
-#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPointer>
 #include <QMessageBox>
 #include <QMouseEvent>
-#include <QDrag>
-#include <QMimeData>
-#include <QToolButton>
-#include <QPalette>
 #include <QPainter>
-#include <QPainterPath>
-#include <QPaintEvent>
-#include <QProgressBar>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QScreen>
-#include <QSet>
-#include <QSizePolicy>
-#include <QShowEvent>
-#include <QSpinBox>
+#include <QSettings>
 #include <QStackedWidget>
-#include <QStandardItemModel>
-#include <QStyledItemDelegate>
-#include <QAbstractItemView>
-#include <QFont>
-#include <QStyle>
-#include <QStyleHints>
-#include <QStyleOptionButton>
-#include <QStylePainter>
+#include <QTextStream>
 #include <QTimer>
-#include <QUrl>
-#include <QVersionNumber>
-#include <QVBoxLayout>
-#include <QWidget>
-#include <QWheelEvent>
-#include <functional>
+
 #include <algorithm>
+#include <functional>
 #include <memory>
-#include <cmath>
-#include <shobjidl.h>
-#ifdef Q_OS_WIN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#endif
-
-#include "Config.h"
-#include "MainWindow.h"
-#include "MenuCatalog.h"
-#include "MenuIcons.h"
-#include "PillToggle.h"
-#include "Theme.h"
-#include "UpdateChecker.h"
-#include "UiStyle.h"
-#include "AppIcon.h"
-
-#include <QOperatingSystemVersion>
 
 // probeAppMenuWindow（--smoke appmenushot:<out>[:<W>x<H>]）：切到「查看器右键
 // 菜单」页，可选改窗口尺寸，再抓整个设置窗（侧栏 + 页头 + 大纲 + 页脚）。
@@ -159,6 +92,55 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                               .arg(find->hasFocus() ? 1 : 0).arg(find->text());
                 states << QStringLiteral("  tableWidth=%1 navWidth=%2")
                               .arg(sc->parentWidget()->width()).arg(m_navRail->width());
+                QStringList positions;
+                bool fits = true;
+                int bottom = -1;
+                for (auto *button : m_tabs) {
+                    if (!button->isVisible())
+                        continue;
+                    const QRect rect = button->geometry();
+                    fits = fits && m_navRail->rect().contains(rect) && rect.top() > bottom;
+                    bottom = rect.bottom();
+                    positions << QStringLiteral("%1,%2,%3,%4").arg(rect.x()).arg(rect.y())
+                                     .arg(rect.width()).arg(rect.height());
+                }
+                auto *mainDrop = m_appMenuPage->findChild<QAbstractButton *>(QStringLiteral("appMenuMainDrop"));
+                QStringList panels;
+                const auto sectionRect = [&panels](QWidget *header) {
+                    if (header && !header->isHidden()) {
+                        panels << QStringLiteral("%1,%2,%3,%4")
+                                      .arg(header->x()).arg(header->y())
+                                      .arg(header->width()).arg(header->height());
+                    }
+                };
+                sectionRect(mainDrop);
+                for (const auto &id : {"group_browse", "group_image", "group_file"})
+                    sectionRect(rowById(QString::fromLatin1(id)));
+                states << QStringLiteral("  %1.headers=%2").arg(label, panels.join(u'|'));
+                auto *quickCard = m_appMenuPage->findChild<QFrame *>(QStringLiteral("appMenuQuickCard"));
+                if (quickCard && find && sc) {
+                    states << QStringLiteral("  %1.pinned=%2/%3/%4/%5/%6").arg(label)
+                                  .arg(find->mapTo(this, QPoint()).y()).arg(find->height())
+                                  .arg(quickCard->mapTo(this, QPoint()).y()).arg(quickCard->height())
+                                  .arg(sc->mapTo(this, QPoint()).y());
+                }
+                const auto rowVisible = [&rowById](const QString &id) {
+                    auto *row = rowById(id);
+                    return row && !row->isHidden();
+                };
+                states << QStringLiteral("  %1.nav=%2/%3/%4/%5").arg(label)
+                              .arg(m_navRail->width()).arg(positions.size()).arg(fits)
+                              .arg(positions.join(u'|'));
+                states << QStringLiteral("  %1.fold=%2/%3/%4/%5").arg(label)
+                              .arg(mainDrop && mainDrop->isChecked()).arg(rowVisible(QStringLiteral("select_image")))
+                              .arg(rowVisible(QStringLiteral("parent_sort"))).arg(rowVisible(QStringLiteral("sort_name")));
+                if (auto *pv = qobject_cast<AppMenuPreview *>(m_appMenuPreview)) {
+                    for (const QString &container : {QStringLiteral("quick"), QStringLiteral("main"),
+                                                     QStringLiteral("group_file")}) {
+                        states << QStringLiteral("  %1.preview.%2=%3").arg(
+                            label, container, pv->probeItems(container).join(u','));
+                    }
+                }
                 for (QWidget *row : rows) {
                     if (!row->isVisible())
                         continue;
@@ -172,6 +154,89 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                                   .arg(row->accessibleDescription());
                 }
             };
+            // drag=来源:目标:before|after|cancel。逗号由 --smoke 用于分隔命令。
+            // 所有鼠标事件都送到按下的控件，
+            // 让页面自己的拖动逻辑按全局坐标命中目标。释放后行控件可能已重建。
+            bool capturedDrag = false;
+            auto drag = [&](const QString &step) {
+                const QStringList args = step.mid(5).split(u':');
+                const QString mode = args.value(2);
+                const auto &cfg = Config::instance();
+                const int count = int(cfg.appMenuQuickActions().size());
+                const int cells = qMin(count + 1, cfg.appMenuQuickMax());
+                auto endpoint = [&](const QString &id, QPoint &pos, bool from) -> QWidget * {
+                    const int quarter = from ? 2 : (mode == QLatin1String("after") ? 3 : 1);
+                    if (id.startsWith(QLatin1String("quick"))) {
+                        auto *strip = m_appMenuPage->findChild<QWidget *>(QStringLiteral("appMenuQuickStrip"));
+                        bool ok = false;
+                        const int index = id.mid(5).toInt(&ok);
+                        if (!strip || !ok || index < 0 || index >= (from ? count : cells))
+                            return nullptr;
+                        pos = QPoint(strip->width() * (4 * index + quarter) / (4 * cells),
+                                     strip->height() / 2);
+                        return strip;
+                    }
+                    QWidget *row = id == QLatin1String("main")
+                        ? m_appMenuPage->findChild<QWidget *>(QStringLiteral("appMenuMainDrop"))
+                        : rowById(id);
+                    if (row)
+                        pos = QPoint(from ? 12 : row->width() / 2, row->height() * quarter / 4);
+                    return row;
+                };
+                QPoint start, end;
+                QPointer<QWidget> src = endpoint(args.value(0), start, true);
+                QPointer<QWidget> dst = endpoint(args.value(1), end, false);
+                if (args.size() != 3 || !src || !dst || !src->isVisible() || !dst->isVisible()
+                    || args.first() == QLatin1String("main")
+                    || (mode != QLatin1String("before") && mode != QLatin1String("after")
+                        && mode != QLatin1String("cancel"))) {
+                    states << step + QStringLiteral(" error=invalid-or-hidden");
+                    return;
+                }
+                auto layoutState = [&cfg]() {
+                    return QStringLiteral("order=%1 parents=%2 quick=%3")
+                        .arg(cfg.appMenuLayoutOrder(), cfg.appMenuLayoutParent(),
+                             cfg.appMenuQuickActions().join(u','));
+                };
+                const QString before = layoutState();
+                auto mouse = [&src](QEvent::Type type, const QPoint &global) {
+                    if (!src)
+                        return;
+                    QMouseEvent event(type, src->mapFromGlobal(global), global,
+                                      type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                                      type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton,
+                                      Qt::NoModifier);
+                    QApplication::sendEvent(src, &event);
+                };
+                if (sc && sc->widget()->isAncestorOf(src))
+                    sc->ensureWidgetVisible(src, 0, 8);
+                const QPoint origin = src->mapToGlobal(start);
+                mouse(QEvent::MouseButtonPress, origin);
+                mouse(QEvent::MouseMove, origin + QPoint(QApplication::startDragDistance() + 2, 0));
+                if (sc && sc->widget()->isAncestorOf(dst))
+                    sc->ensureWidgetVisible(dst, 0, 8);
+                const QPoint drop = dst->mapToGlobal(end);
+                mouse(QEvent::MouseMove, drop);
+                const auto ghosts = findChildren<QWidget *>(QStringLiteral("appMenuDragGhost"));
+                const bool ghost = std::any_of(ghosts.cbegin(), ghosts.cend(),
+                                               [](QWidget *w) { return w->isVisible(); });
+                QString feedback = QStringLiteral("%1 ghost=%2").arg(step).arg(int(ghost));
+                if (args.at(1) == QLatin1String("main"))
+                    feedback += QStringLiteral(" dropActive=%1").arg(int(dst->property("dropActive").toBool()));
+                else if (!args.at(1).startsWith(QLatin1String("quick")))
+                    feedback += QStringLiteral(" hint=%1").arg(dst->property("menuDropHint").toInt());
+                states << feedback;
+                if (!capturedDrag)
+                    capturedDrag = grab().save(out + QStringLiteral(".drag.png"));
+                if (src && mode == QLatin1String("cancel")) {
+                    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                    QApplication::sendEvent(src, &esc);
+                }
+                mouse(QEvent::MouseButtonRelease, drop);
+                QApplication::processEvents();
+                const QString after = layoutState();
+                states << QStringLiteral("%1 changed=%2 %3").arg(step).arg(int(before != after)).arg(after);
+            };
             if (!steps.isEmpty()) {
                 for (const QString &step : steps.split(QLatin1Char(';'))) {
                     QApplication::processEvents();
@@ -183,9 +248,20 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                             clear->trigger();
                     } else if (step.startsWith(QLatin1String("state="))) {
                         snapshot(step.mid(6));
-                    } else if (step.startsWith(QLatin1String("size="))) {
+                    } else if (step.startsWith(QLatin1String("drag="))) {
+                        drag(step);
+                    } else if (step == QLatin1String("foldmain")) {
+                        if (auto *head = m_appMenuPage->findChild<QAbstractButton *>(QStringLiteral("appMenuMainDrop")))
+                            head->click();
+                    } else if (step == QLatin1String("settle")) {
+                        m_liveResize = false;
+                        finishResize();
+                    } else if (step.startsWith(QLatin1String("size=")) || step.startsWith(QLatin1String("live="))) {
+                        m_liveResize = step.startsWith(QLatin1String("live="));
                         const QStringList size = step.mid(5).split(u'x');
                         resize(size.value(0).toInt(), size.value(1).toInt());
+                        if (m_liveResize)
+                            updateContentColumnWidth(false);
                     } else if (step.startsWith(QLatin1String("page="))) {
                         selectPage(step.mid(5).toInt());
                     } else if (step.startsWith(QLatin1String("theme=")) && m_themeCombo) {

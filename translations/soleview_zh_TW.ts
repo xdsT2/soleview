@@ -338,6 +338,86 @@
             <source>打印预览…</source>
             <translation>列印預覽…</translation>
         </message>
+        <message>
+            <source>按序号跳转…</source>
+            <translation>跳至指定編號…</translation>
+        </message>
+        <message>
+            <source>在文件夹中显示</source>
+            <translation>在資料夾中顯示</translation>
+        </message>
+        <message>
+            <source>复制整张图像</source>
+            <translation>複製整張影像</translation>
+        </message>
+        <message>
+            <source>复制可见画面</source>
+            <translation>複製可見範圍</translation>
+        </message>
+        <message>
+            <source>复制图片文件</source>
+            <translation>複製圖片檔案</translation>
+        </message>
+        <message>
+            <source>复制完整路径</source>
+            <translation>複製完整路徑</translation>
+        </message>
+        <message>
+            <source>复制 EXIF 信息</source>
+            <translation>複製 EXIF 資訊</translation>
+        </message>
+        <message>
+            <source>复制到文件夹…</source>
+            <translation>複製到資料夾…</translation>
+        </message>
+        <message>
+            <source>最后一张</source>
+            <translation>最後一張</translation>
+        </message>
+        <message>
+            <source>第一张</source>
+            <translation>第一張</translation>
+        </message>
+        <message>
+            <source>向后跳 10 张</source>
+            <translation>往後跳 10 張</translation>
+        </message>
+        <message>
+            <source>向前跳 10 张</source>
+            <translation>往前跳 10 張</translation>
+        </message>
+        <message>
+            <source>向后随机跳转</source>
+            <translation>隨機跳至後面的圖片</translation>
+        </message>
+        <message>
+            <source>向前随机跳转</source>
+            <translation>隨機跳至前面的圖片</translation>
+        </message>
+        <message>
+            <source>按修改时间</source>
+            <translation>依修改日期</translation>
+        </message>
+        <message>
+            <source>按文件大小</source>
+            <translation>依檔案大小</translation>
+        </message>
+        <message>
+            <source>优先显示 RAW</source>
+            <translation>優先顯示 RAW</translation>
+        </message>
+        <message>
+            <source>删除文件</source>
+            <translation>刪除檔案</translation>
+        </message>
+        <message>
+            <source>重置旋转和翻转</source>
+            <translation>重設旋轉與翻轉</translation>
+        </message>
+        <message>
+            <source>调整 Gamma…</source>
+            <translation>調整 Gamma…</translation>
+        </message>
 </context>
         <context>
         <name>BatchConvertDialog</name>
@@ -2092,6 +2172,74 @@
             <source>已保留当前编辑，瓦片缓存将在下次打开时生效</source>
             <translation>已保留目前編輯，瓦片快取將於下次開啟時生效</translation>
         </message>
+        <message>
+            <source>复制与移动</source>
+            <translation>複製與移動</translation>
+        </message>
+        <message>
+            <source>显示与排序</source>
+            <translation>顯示與排序</translation>
+        </message>
+        <message>
+            <source>管理书签…</source>
+            <translation>管理書籤…</translation>
+        </message>
+        <message>
+            <source>清空全部书签</source>
+            <translation>清除所有書籤</translation>
+        </message>
+        <message>
+            <source>打开偏好设置…</source>
+            <translation>開啟偏好設定…</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 1</source>
+            <translation>複製到圖片資料夾 1</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 2</source>
+            <translation>複製到圖片資料夾 2</translation>
+        </message>
+        <message>
+            <source>移动到图片文件夹 1</source>
+            <translation>移動到圖片資料夾 1</translation>
+        </message>
+        <message>
+            <source>设置图片文件夹…</source>
+            <translation>設定圖片資料夾…</translation>
+        </message>
+        <message>
+            <source>打开图片文件夹 1</source>
+            <translation>開啟圖片資料夾 1</translation>
+        </message>
+        <message>
+            <source>每张 %1 秒</source>
+            <translation>每張 %1 秒</translation>
+        </message>
+        <message>
+            <source>循环播放</source>
+            <translation>循環播放</translation>
+        </message>
+        <message>
+            <source>随机播放</source>
+            <translation>隨機播放</translation>
+        </message>
+        <message>
+            <source>批量转换…</source>
+            <translation>批次轉換…</translation>
+        </message>
+        <message>
+            <source>图片信息与性能</source>
+            <translation>圖片資訊與效能</translation>
+        </message>
+        <message>
+            <source>固定顶部工具栏</source>
+            <translation>固定頂端工具列</translation>
+        </message>
+        <message>
+            <source>固定底部控制栏</source>
+            <translation>固定底部控制列</translation>
+        </message>
 </context>
         <context>
         <name>MetadataPanel</name>
@@ -2703,6 +2851,18 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>一级主菜单</source>
+            <translation>第一層選單</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>按一下以展開或收合。將指令拖到這裡，即可放在第一層選單的末尾。</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>顯示群組總開關</translation>
+        </message>
         <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>選擇後立即切換介面語言並寫入設定</translation>
@@ -4791,7 +4951,37 @@ https://github.com/xdsT2/soleview</translation>
 「不保存」只放弃这些草稿；浏览页与图像处理/外观页的即时项（缩放记忆 / 文件名浮层 / 动画帧号 / 悬浮提示 / 强锐化 / 缓存下一张 / 缓存大小 / 大图顶部对齐 / 插值 / 快帧策略 / 翻页效果 / GIF 底色 / 画布背景）会回到进入设置时的状态，其余即时设置保留。</source>
             <translation>待儲存：%1\n\n「不儲存」只放棄這些草稿；瀏覽頁與影像處理／外觀頁的即時項目（縮放記憶 / 檔名浮層 / 動畫影格編號 / 懸浮提示 / 強銳化 / 快取下一張 / 快取大小 / 大圖頂端對齊 / 插值 / 快照策略 / 翻頁效果 / GIF 底色 / 畫布背景）會回到進入設定時的狀態，其餘即時設定保留。</translation>
         </message>
-    <message><source>旋转保存</source><translation>旋轉儲存</translation></message><message><source>图片旋转保存方式</source><translation>圖片旋轉儲存方式</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>僅預覽角度，或將旋轉 / 翻轉無損寫回原始檔案（不變更壓縮資料）</translation></message><message><source>仅预览</source><translation>僅預覽</translation></message><message><source>手动保存</source><translation>手動儲存</translation></message><message><source>自动保存</source><translation>自動儲存</translation></message><message><source>图片总览</source><translation>圖片總覽</translation></message><message><source>缩略图栏</source><translation>縮圖欄</translation></message><message><source>适合 / 100%</source><translation>適合 / 100%</translation></message><message><source>向左旋转</source><translation>向左旋轉</translation></message><message><source>向右旋转</source><translation>向右旋轉</translation></message><message><source>无损保存</source><translation>無損儲存</translation></message><message><source>全屏</source><translation>全螢幕</translation></message><message><source>复制图片</source><translation>複製圖片</translation></message><message><source>另存为</source><translation>另存新檔</translation></message><message><source>打印</source><translation>列印</translation></message><message><source>定位文件</source><translation>在檔案總管中顯示</translation></message><message><source>调整大小</source><translation>調整大小</translation></message><message><source>窗口置顶</source><translation>窗口置頂</translation></message><message><source>无边框查看</source><translation>無框檢視</translation></message><message><source>添加书签</source><translation>加入書籤</translation></message><message><source>用图像编辑器打开</source><translation>用影像編輯器開啟</translation></message><message><source>分隔线</source><translation>分隔線</translation></message><message><source>翻页与进度</source><translation>翻頁與進度</translation></message><message><source>底栏锁</source><translation>底欄鎖</translation></message><message><source>工具栏按钮</source><translation>工具列按鈕</translation></message><message><source>可用按钮</source><translation>可用按鈕</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>拖曳按鈕可調整順序；拖回下方可用區即可移除。</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>點工具列上的按鈕可查看名稱；拖回下方可用區即移除。</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>雙擊下方按鈕也可新增；翻頁與滑桿、底欄鎖為固定控制項；無損儲存僅在旋轉後條件顯示。</translation></message><message><source>底栏自定义</source><translation>底欄自訂</translation></message><message><source>悬浮控制岛</source><translation>懸浮控制島</translation></message><message><source>长胶囊</source><translation>長膠囊</translation></message><message><source>贴底工具条</source><translation>貼底工具列</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>圓角短島，懸浮在畫布下緣</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>全圓角長膠囊，長軌道與大滑塊</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>扁平貼住視窗下緣，滑桿更長</translation></message></context>
+    <message><source>旋转保存</source><translation>旋轉儲存</translation></message><message><source>图片旋转保存方式</source><translation>圖片旋轉儲存方式</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>僅預覽角度，或將旋轉 / 翻轉無損寫回原始檔案（不變更壓縮資料）</translation></message><message><source>仅预览</source><translation>僅預覽</translation></message><message><source>手动保存</source><translation>手動儲存</translation></message><message><source>自动保存</source><translation>自動儲存</translation></message><message><source>图片总览</source><translation>圖片總覽</translation></message><message><source>缩略图栏</source><translation>縮圖欄</translation></message><message><source>适合 / 100%</source><translation>適合 / 100%</translation></message><message><source>向左旋转</source><translation>向左旋轉</translation></message><message><source>向右旋转</source><translation>向右旋轉</translation></message><message><source>无损保存</source><translation>無損儲存</translation></message><message><source>全屏</source><translation>全螢幕</translation></message><message><source>复制图片</source><translation>複製圖片</translation></message><message><source>另存为</source><translation>另存新檔</translation></message><message><source>打印</source><translation>列印</translation></message><message><source>定位文件</source><translation>在檔案總管中顯示</translation></message><message><source>调整大小</source><translation>調整大小</translation></message><message><source>窗口置顶</source><translation>窗口置頂</translation></message><message><source>无边框查看</source><translation>無框檢視</translation></message><message><source>添加书签</source><translation>加入書籤</translation></message><message><source>用图像编辑器打开</source><translation>用影像編輯器開啟</translation></message><message><source>分隔线</source><translation>分隔線</translation></message><message><source>翻页与进度</source><translation>翻頁與進度</translation></message><message><source>底栏锁</source><translation>底欄鎖</translation></message><message><source>工具栏按钮</source><translation>工具列按鈕</translation></message><message><source>可用按钮</source><translation>可用按鈕</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>拖曳按鈕可調整順序；拖回下方可用區即可移除。</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>點工具列上的按鈕可查看名稱；拖回下方可用區即移除。</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>雙擊下方按鈕也可新增；翻頁與滑桿、底欄鎖為固定控制項；無損儲存僅在旋轉後條件顯示。</translation></message><message><source>底栏自定义</source><translation>底欄自訂</translation></message><message><source>悬浮控制岛</source><translation>懸浮控制島</translation></message><message><source>长胶囊</source><translation>長膠囊</translation></message><message><source>贴底工具条</source><translation>貼底工具列</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>圓角短島，懸浮在畫布下緣</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>全圓角長膠囊，長軌道與大滑塊</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>扁平貼住視窗下緣，滑桿更長</translation></message>
+        <message><source>移出底栏</source><translation>移出底欄</translation></message>
+        <message><source>点图标查看名称，左右拖动换位，拖回下方可用区移出。</source><translation>點一下圖示查看名稱，左右拖曳換位，拖回下方可用區移出。</translation></message>
+        <message><source>「%1」固定在末端，不能移出。</source><translation>「%1」固定在末端，無法移出。</translation></message>
+        <message><source>「%1」可整组移动，不能移出。</source><translation>「%1」可整組移動，無法移出。</translation></message>
+        <message><source>「%1」是最后一个功能按钮，请先添加其他按钮。</source><translation>「%1」是最後一個功能按鈕，請先新增其他按鈕。</translation></message>
+        <message><source>已选中「%1」，可左右拖动换位。</source><translation>已選取「%1」，可左右拖曳換位。</translation></message>
+        <message><source>可用按钮区</source><translation>可用按鈕區</translation></message>
+        <message><source>点击或拖到上方添加，拖回此处移出</source><translation>點一下或拖曳到上方新增，拖回此處移出</translation></message>
+        <message><source>松开鼠标，移出「%1」</source><translation>放開滑鼠，移出「%1」</translation></message>
+        <message><source>底栏样式</source><translation>底欄樣式</translation></message>
+        <message><source>在预览条上按 Ctrl + 左右键换位，Delete 移出，Ctrl + Z 撤销。无损保存仅在旋转后显示。</source><translation>在預覽列上按 Ctrl + 左右鍵換位，Delete 移出，Ctrl + Z 復原。無損儲存僅在旋轉後顯示。</translation></message>
+        <message><source>底栏按钮布局未能即时生效：%1（已恢复原值）</source><translation>無法套用底欄配置（%1），已還原。</translation></message>
+        <message><source>底栏与工具栏</source><translation>底欄與工具列</translation></message>
+        <message><source>恢复本页默认</source><translation>還原本頁預設</translation></message>
+        <message><source>全部恢复默认</source><translation>全部還原預設</translation></message>
+        <message><source>完成</source><translation>完成</translation></message>
+        <message><source>修改即时生效</source><translation>變更立即生效</translation></message>
+        <message><source>普通设置修改后立即生效；仅热键改绑需要点击保存</source><translation>一般設定會立即生效，只有變更快捷鍵需要儲存。</translation></message>
+        <message><source>主题与材质</source><translation>主題與材質</translation></message>
+        <message><source>渲染与画质</source><translation>算繪與畫質</translation></message>
+        <message><source>%1 格</source><translation>%1 格</translation></message>
+        <message><source>关闭</source><translation>關閉</translation></message>
+        <message><source>已切换为「%1」</source><translation>已切換為「%1」</translation></message>
+        <message><source>是否把「%1」页恢复为默认设置？
+只重置这一页，其它页保持不动；会立即写入配置。</source><translation>要還原「%1」的預設值嗎？
+只會重設這一頁，並立即儲存。</translation></message>
+        <message><source>是否要初始化所有设置？
+所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>要重設所有設定嗎？
+所有頁面都將立即還原預設值，無法復原。若只要重設這一頁，請使用上方的「還原本頁預設」。</translation></message>
+    </context>
         <context>
         <name>ThumbnailBrowser</name>
         <message>
@@ -5414,6 +5604,469 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>關閉</translation>
+        </message>
+    </context>
+    <context>
+        <name>MenuHints</name>
+        <message>
+            <source>选择要打开的图片或文件夹</source>
+            <translation>選擇要開啟的圖片或資料夾</translation>
+        </message>
+        <message>
+            <source>输入图片序号，跳到当前列表中的那一张</source>
+            <translation>輸入圖片編號，跳至目前清單中對應的圖片</translation>
+        </message>
+        <message>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>在檔案總管中選取圖片或其所在的壓縮檔</translation>
+        </message>
+        <message>
+            <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
+            <translation>顯示或隱藏圖片資訊、拍攝參數與效能資料</translation>
+        </message>
+        <message>
+            <source>复制整张图像，动图复制当前帧</source>
+            <translation>複製整張影像。若為動畫，則複製目前的影格</translation>
+        </message>
+        <message>
+            <source>将图片的拍摄信息复制为文本</source>
+            <translation>將圖片的拍攝資訊複製為文字</translation>
+        </message>
+        <message>
+            <source>复制完整路径，包含文件名和扩展名</source>
+            <translation>複製完整路徑，包含檔名與副檔名</translation>
+        </message>
+        <message>
+            <source>只复制画布上当前看得到的区域</source>
+            <translation>只複製畫布上目前可見的範圍</translation>
+        </message>
+        <message>
+            <source>复制图片文件，可直接粘贴到文件夹</source>
+            <translation>複製圖片檔案，可直接貼到資料夾</translation>
+        </message>
+        <message>
+            <source>更改当前图片的文件名</source>
+            <translation>變更目前圖片的檔名</translation>
+        </message>
+        <message>
+            <source>让查看器保持在其他窗口上方</source>
+            <translation>讓檢視器保持在其他視窗上方</translation>
+        </message>
+        <message>
+            <source>按位置跳转，或切换到相邻文件夹</source>
+            <translation>跳至清單中的指定位置，或切換到相鄰的資料夾</translation>
+        </message>
+        <message>
+            <source>查看列表中的下一张图片</source>
+            <translation>檢視清單中的下一張圖片</translation>
+        </message>
+        <message>
+            <source>查看列表中的上一张图片</source>
+            <translation>檢視清單中的上一張圖片</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的第一张图片</source>
+            <translation>跳至目前清單的第一張圖片</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的最后一张图片</source>
+            <translation>跳至目前清單的最後一張圖片</translation>
+        </message>
+        <message>
+            <source>向列表末尾跳 10 张</source>
+            <translation>往清單結尾跳 10 張</translation>
+        </message>
+        <message>
+            <source>向列表开头跳 10 张</source>
+            <translation>往清單開頭跳 10 張</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之后的图片中随机选一张</source>
+            <translation>優先從目前位置之後的圖片中隨機選一張</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之前的图片中随机选一张</source>
+            <translation>優先從目前位置之前的圖片中隨機選一張</translation>
+        </message>
+        <message>
+            <source>切换到下一个图片文件夹</source>
+            <translation>切換到下一個圖片資料夾</translation>
+        </message>
+        <message>
+            <source>切换到上一个图片文件夹</source>
+            <translation>切換到上一個圖片資料夾</translation>
+        </message>
+        <message>
+            <source>选择图片的排列依据和顺序</source>
+            <translation>選擇圖片的排序依據與順序</translation>
+        </message>
+        <message>
+            <source>按文件名排列图片</source>
+            <translation>依檔名排列圖片</translation>
+        </message>
+        <message>
+            <source>按文件的最后修改时间排列</source>
+            <translation>依檔案的最後修改時間排序</translation>
+        </message>
+        <message>
+            <source>按文件占用的空间排列</source>
+            <translation>依檔案大小排序</translation>
+        </message>
+        <message>
+            <source>按文件扩展名排列</source>
+            <translation>依副檔名排序</translation>
+        </message>
+        <message>
+            <source>勾选后按降序排列，取消勾选恢复升序</source>
+            <translation>勾選後依遞減順序排列，取消勾選則改為遞增</translation>
+        </message>
+        <message>
+            <source>选择原大、适合窗口或双页浏览</source>
+            <translation>選擇原始大小、符合視窗大小或雙頁瀏覽</translation>
+        </message>
+        <message>
+            <source>以 100% 缩放查看图片</source>
+            <translation>以 100% 的縮放比例檢視圖片</translation>
+        </message>
+        <message>
+            <source>等比缩放，让整张图片放进窗口</source>
+            <translation>依原始比例縮放，讓整張圖片完整顯示在視窗中</translation>
+        </message>
+        <message>
+            <source>按窗口宽度缩放，长图可上下滚动查看</source>
+            <translation>依視窗寬度縮放，長圖可上下捲動檢視</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从左向右阅读</source>
+            <translation>並排顯示兩頁，由左至右閱讀</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从右向左阅读</source>
+            <translation>並排顯示兩頁，由右至左閱讀</translation>
+        </message>
+        <message>
+            <source>调整显示比例，或让下一张沿用当前比例</source>
+            <translation>調整縮放比例，或讓下一張圖片沿用目前的比例</translation>
+        </message>
+        <message>
+            <source>放大当前画面，查看细节</source>
+            <translation>放大目前的畫面以檢視細節</translation>
+        </message>
+        <message>
+            <source>缩小当前画面，查看更多内容</source>
+            <translation>縮小目前的畫面以檢視更多內容</translation>
+        </message>
+        <message>
+            <source>切换图片时保留当前缩放比例</source>
+            <translation>切換圖片時保留目前的縮放比例</translation>
+        </message>
+        <message>
+            <source>将显示比例恢复到 100%</source>
+            <translation>將縮放比例重設為 100%</translation>
+        </message>
+        <message>
+            <source>将缩放比例增加 1 个百分点</source>
+            <translation>將縮放比例增加 1 個百分點</translation>
+        </message>
+        <message>
+            <source>将缩放比例减少 1 个百分点</source>
+            <translation>將縮放比例減少 1 個百分點</translation>
+        </message>
+        <message>
+            <source>设置同名 RAW 和 JPG 的显示方式</source>
+            <translation>設定同名 RAW 與 JPG 檔案的顯示方式</translation>
+        </message>
+        <message>
+            <source>将同名 RAW 和 JPG 合并成一个浏览项</source>
+            <translation>將同名 RAW 與 JPG 檔案合併為一個瀏覽項目</translation>
+        </message>
+        <message>
+            <source>分组时优先显示 RAW，取消勾选则优先显示 JPG</source>
+            <translation>群組顯示時優先顯示 RAW，取消勾選則優先顯示 JPG</translation>
+        </message>
+        <message>
+            <source>在全景查看器中环视这张图片</source>
+            <translation>在全景檢視器中環視這張圖片</translation>
+        </message>
+        <message>
+            <source>播放实况照片，逐帧查看并保存选中的画面</source>
+            <translation>播放原況照片，逐格檢視並儲存選取的影格</translation>
+        </message>
+        <message>
+            <source>将实况照片中的视频单独保存</source>
+            <translation>將原況照片中的影片另存為獨立檔案</translation>
+        </message>
+        <message>
+            <source>选择缩放图片时的采样方式</source>
+            <translation>選擇縮放圖片時的取樣方式</translation>
+        </message>
+        <message>
+            <source>采用双线性插值，优先保证缩放流畅</source>
+            <translation>使用雙線性插值，讓縮放操作更流暢</translation>
+        </message>
+        <message>
+            <source>采用双三次插值，让缩放后的边缘更平滑</source>
+            <translation>使用雙三次插值，讓縮放後的邊緣更平滑</translation>
+        </message>
+        <message>
+            <source>采用 Lanczos 插值，保留更多细节</source>
+            <translation>使用 Lanczos 插值，保留更多細節</translation>
+        </message>
+        <message>
+            <source>调整色调、反色或翻转画面</source>
+            <translation>調整色調、反轉色彩或翻轉畫面</translation>
+        </message>
+        <message>
+            <source>反转画面中各个像素的颜色</source>
+            <translation>反轉畫面中每個像素的色彩</translation>
+        </message>
+        <message>
+            <source>调整中间调的明暗</source>
+            <translation>調整中間色調的明暗</translation>
+        </message>
+        <message>
+            <source>将画面上下翻转</source>
+            <translation>上下翻轉畫面</translation>
+        </message>
+        <message>
+            <source>将画面左右翻转</source>
+            <translation>左右翻轉畫面</translation>
+        </message>
+        <message>
+            <source>旋转当前图片，或恢复原始方向</source>
+            <translation>旋轉目前的圖片，或還原原始方向</translation>
+        </message>
+        <message>
+            <source>清除旋转和翻转，恢复图片的原始方向</source>
+            <translation>重設旋轉與翻轉，還原圖片的原始方向</translation>
+        </message>
+        <message>
+            <source>将图片向左旋转 90°</source>
+            <translation>將圖片向左旋轉 90°</translation>
+        </message>
+        <message>
+            <source>将图片向右旋转 90°</source>
+            <translation>將圖片向右旋轉 90°</translation>
+        </message>
+        <message>
+            <source>将图片旋转半圈</source>
+            <translation>將圖片旋轉 180°</translation>
+        </message>
+        <message>
+            <source>选择画面的减淡或锐化效果</source>
+            <translation>選擇畫面的柔化或銳利化效果</translation>
+        </message>
+        <message>
+            <source>关闭减淡和锐化效果</source>
+            <translation>關閉柔化與銳利化效果</translation>
+        </message>
+        <message>
+            <source>让画面颜色更淡</source>
+            <translation>讓畫面的色彩變淡</translation>
+        </message>
+        <message>
+            <source>减淡画面并增强边缘细节</source>
+            <translation>淡化畫面色彩並強化邊緣細節</translation>
+        </message>
+        <message>
+            <source>复制文件、用其他程序打开或打印图片</source>
+            <translation>複製檔案、使用其他程式開啟或列印圖片</translation>
+        </message>
+        <message>
+            <source>将当前图片设为桌面背景</source>
+            <translation>將目前的圖片設為桌面背景</translation>
+        </message>
+        <message>
+            <source>选择文件的复制位置</source>
+            <translation>選擇檔案的複製目的地</translation>
+        </message>
+        <message>
+            <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
+            <translation>選擇目的資料夾。保留原始檔案，不覆寫同名檔案</translation>
+        </message>
+        <message>
+            <source>选择用于打开图片的程序</source>
+            <translation>選擇用來開啟圖片的應用程式</translation>
+        </message>
+        <message>
+            <source>在图像编辑器中打开当前文件</source>
+            <translation>在影像編輯器中開啟目前的檔案</translation>
+        </message>
+        <message>
+            <source>打开打印对话框，选择打印机和打印选项</source>
+            <translation>開啟列印對話方塊，選擇印表機與列印選項</translation>
+        </message>
+        <message>
+            <source>先查看图片在纸张上的大小和位置</source>
+            <translation>預覽圖片在紙張上的大小與位置</translation>
+        </message>
+        <message>
+            <source>移入回收站。若失败，会先询问是否永久删除</source>
+            <translation>移至資源回收筒。若失敗，會先詢問是否永久刪除</translation>
+        </message>
+        <message>
+            <source>调整看图、界面、快捷键和菜单等偏好</source>
+            <translation>調整圖片檢視、介面、快速鍵與功能表等偏好設定</translation>
+        </message>
+        <message>
+            <source>查看 SoleView 的版本和相关信息</source>
+            <translation>查看 SoleView 的版本與相關資訊</translation>
+        </message>
+        <message>
+            <source>关闭当前查看器窗口</source>
+            <translation>關閉目前的檢視器視窗</translation>
+        </message>
+        <message>
+            <source>关闭当前 SoleView 窗口</source>
+            <translation>關閉目前的 SoleView 視窗</translation>
+        </message>
+        <message>
+            <source>隐藏或恢复窗口边框和工具栏</source>
+            <translation>隱藏或還原視窗邊框與工具列</translation>
+        </message>
+        <message>
+            <source>将图片另存到指定位置，可选择输出格式</source>
+            <translation>將圖片另存至指定位置，並可選擇輸出格式</translation>
+        </message>
+        <message>
+            <source>选择每张图片的播放时长，设置循环或随机播放</source>
+            <translation>選擇每張圖片的播放時間，設定循環或隨機播放</translation>
+        </message>
+        <message>
+            <source>停止自动切换图片，停在当前画面</source>
+            <translation>停止自動切換圖片，停留在目前的畫面</translation>
+        </message>
+        <message>
+            <source>选择后开始播放。播放中选择可更改间隔</source>
+            <translation>選取後開始播放。播放時選取可變更間隔</translation>
+        </message>
+        <message>
+            <source>播到最后一张后，从第一张继续</source>
+            <translation>播放完最後一張後，從第一張繼續播放</translation>
+        </message>
+        <message>
+            <source>每次随机选择下一张图片</source>
+            <translation>每次隨機選擇下一張圖片</translation>
+        </message>
+        <message>
+            <source>收藏当前图片，或查看和整理已有书签</source>
+            <translation>將目前的圖片加入書籤，或查看與整理已有的書籤</translation>
+        </message>
+        <message>
+            <source>把当前图片加入书签，方便下次打开</source>
+            <translation>將目前的圖片加入書籤，方便下次開啟</translation>
+        </message>
+        <message>
+            <source>移除当前书签，保留图片文件</source>
+            <translation>移除目前的書籤，保留圖片檔案</translation>
+        </message>
+        <message>
+            <source>打开书签列表，查看或整理收藏的图片</source>
+            <translation>開啟書籤清單，查看或整理收藏的圖片</translation>
+        </message>
+        <message>
+            <source>立即清空全部书签，保留图片文件</source>
+            <translation>立即清除所有書籤，保留圖片檔案</translation>
+        </message>
+        <message>
+            <source>打开 SoleView 偏好设置</source>
+            <translation>開啟 SoleView 偏好設定</translation>
+        </message>
+        <message>
+            <source>调整图片尺寸、翻转画面或批量转换文件</source>
+            <translation>調整圖片大小、翻轉畫面或批次轉換檔案</translation>
+        </message>
+        <message>
+            <source>输入百分比，按比例调整整张图片的尺寸</source>
+            <translation>輸入百分比，依原始比例調整整張圖片的大小</translation>
+        </message>
+        <message>
+            <source>选择多张图片，统一旋转、裁剪或转换格式</source>
+            <translation>選取多張圖片，一次旋轉、裁剪或轉換格式</translation>
+        </message>
+        <message>
+            <source>把当前文件复制或移动到预设文件夹</source>
+            <translation>將目前的檔案複製或移動到預先設定的資料夾</translation>
+        </message>
+        <message>
+            <source>复制到指定文件夹，原文件保留在原处</source>
+            <translation>複製到指定資料夾，原始檔案保留在原處</translation>
+        </message>
+        <message>
+            <source>移动到指定文件夹，原位置不再保留该文件</source>
+            <translation>移動到指定資料夾，原位置不再保留此檔案</translation>
+        </message>
+        <message>
+            <source>显示或隐藏常用图片文件夹面板</source>
+            <translation>顯示或隱藏常用圖片資料夾面板</translation>
+        </message>
+        <message>
+            <source>打开偏好设置，在“浏览”中配置图片文件夹</source>
+            <translation>開啟偏好設定，在「瀏覽」中設定圖片資料夾</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中打开第一个预设文件夹</source>
+            <translation>在檔案總管中開啟第一個預先設定的資料夾</translation>
+        </message>
+        <message>
+            <source>浏览图片、切换面板或调整窗口显示方式</source>
+            <translation>瀏覽圖片、切換面板或調整視窗顯示方式</translation>
+        </message>
+        <message>
+            <source>显示或隐藏缩略图胶片栏</source>
+            <translation>顯示或隱藏縮圖膠卷列</translation>
+        </message>
+        <message>
+            <source>放大图片时，用小地图查看当前画面的位置</source>
+            <translation>放大圖片時，使用小地圖查看目前畫面的位置</translation>
+        </message>
+        <message>
+            <source>用缩略图网格浏览当前列表</source>
+            <translation>以縮圖格狀檢視瀏覽目前的清單</translation>
+        </message>
+        <message>
+            <source>显示或隐藏当前 PSD 文件的图层面板</source>
+            <translation>顯示或隱藏目前 PSD 檔案的圖層面板</translation>
+        </message>
+        <message>
+            <source>查看动图的上一帧</source>
+            <translation>檢視動畫的上一個影格</translation>
+        </message>
+        <message>
+            <source>查看动图的下一帧</source>
+            <translation>檢視動畫的下一個影格</translation>
+        </message>
+        <message>
+            <source>并排查看两张图片，比较细节</source>
+            <translation>並排檢視兩張圖片，比較細節</translation>
+        </message>
+        <message>
+            <source>进入或退出全屏查看</source>
+            <translation>進入或離開全螢幕檢視</translation>
+        </message>
+        <message>
+            <source>切换图片时保持窗口大小不变</source>
+            <translation>切換圖片時維持視窗大小</translation>
+        </message>
+        <message>
+            <source>调整浏览方式、缩放、旋转、排序和显示效果</source>
+            <translation>調整瀏覽方式、縮放、旋轉、排序與顯示效果</translation>
+        </message>
+        <message>
+            <source>允许小图放大到适合窗口的尺寸</source>
+            <translation>允許將小圖放大至符合視窗的大小</translation>
+        </message>
+        <message>
+            <source>勾选使用深色界面，取消勾选切换到浅色</source>
+            <translation>勾選後使用深色介面，取消勾選則切換為淺色</translation>
+        </message>
+        <message>
+            <source>让顶部工具栏保持可见，移开鼠标后也不收起</source>
+            <translation>讓頂端工具列保持顯示，移開滑鼠指標後也不隱藏</translation>
+        </message>
+        <message>
+            <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
+            <translation>讓底部控制列保持顯示，移開滑鼠指標後也不隱藏</translation>
         </message>
     </context>
 </TS>

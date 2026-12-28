@@ -124,7 +124,8 @@ function(qv_try attempt)
     # Windows 上不能直接用 execute_process 拉 GUI 进程：CMake 用 SW_HIDE 启动子进程，
     # 主窗口不是活动窗口，Qt 会把 setFocus 推迟到激活时，键盘焦点用例就永远验不出来。
     # 经 PowerShell Start-Process 以正常显示状态启动即可复现真实交互环境。
-    if(CMAKE_HOST_WIN32)
+    # 显式使用 offscreen 平台时窗口和指针均为 Qt 模拟，直接启动即可，勿挪动桌面光标。
+    if(CMAKE_HOST_WIN32 AND NOT "$ENV{QT_QPA_PLATFORM}" STREQUAL "offscreen")
         set(_ps_exe "${SOLEVIEW_EXE}")
         set(_ps_image "${_open_native}")
         set(_ps_smoke "${_smoke}")

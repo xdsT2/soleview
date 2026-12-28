@@ -338,6 +338,86 @@
             <source>打印预览…</source>
             <translation>인쇄 미리보기…</translation>
         </message>
+        <message>
+            <source>按序号跳转…</source>
+            <translation>이미지 번호로 이동…</translation>
+        </message>
+        <message>
+            <source>在文件夹中显示</source>
+            <translation>폴더에 표시</translation>
+        </message>
+        <message>
+            <source>复制整张图像</source>
+            <translation>전체 이미지 복사</translation>
+        </message>
+        <message>
+            <source>复制可见画面</source>
+            <translation>보이는 영역 복사</translation>
+        </message>
+        <message>
+            <source>复制图片文件</source>
+            <translation>이미지 파일 복사</translation>
+        </message>
+        <message>
+            <source>复制完整路径</source>
+            <translation>전체 경로 복사</translation>
+        </message>
+        <message>
+            <source>复制 EXIF 信息</source>
+            <translation>EXIF 정보 복사</translation>
+        </message>
+        <message>
+            <source>复制到文件夹…</source>
+            <translation>폴더에 복사…</translation>
+        </message>
+        <message>
+            <source>最后一张</source>
+            <translation>마지막 이미지</translation>
+        </message>
+        <message>
+            <source>第一张</source>
+            <translation>첫 번째 이미지</translation>
+        </message>
+        <message>
+            <source>向后跳 10 张</source>
+            <translation>10장 앞으로 건너뛰기</translation>
+        </message>
+        <message>
+            <source>向前跳 10 张</source>
+            <translation>10장 뒤로 돌아가기</translation>
+        </message>
+        <message>
+            <source>向后随机跳转</source>
+            <translation>이후 이미지로 무작위 이동</translation>
+        </message>
+        <message>
+            <source>向前随机跳转</source>
+            <translation>이전 이미지로 무작위 이동</translation>
+        </message>
+        <message>
+            <source>按修改时间</source>
+            <translation>수정한 날짜순</translation>
+        </message>
+        <message>
+            <source>按文件大小</source>
+            <translation>파일 크기순</translation>
+        </message>
+        <message>
+            <source>优先显示 RAW</source>
+            <translation>RAW 우선 표시</translation>
+        </message>
+        <message>
+            <source>删除文件</source>
+            <translation>파일 삭제</translation>
+        </message>
+        <message>
+            <source>重置旋转和翻转</source>
+            <translation>회전 및 뒤집기 초기화</translation>
+        </message>
+        <message>
+            <source>调整 Gamma…</source>
+            <translation>감마 조정…</translation>
+        </message>
 </context>
         <context>
         <name>BatchConvertDialog</name>
@@ -2092,6 +2172,74 @@
             <source>已保留当前编辑，瓦片缓存将在下次打开时生效</source>
             <translation type="unfinished"></translation>
         </message>
+        <message>
+            <source>复制与移动</source>
+            <translation>복사 및 이동</translation>
+        </message>
+        <message>
+            <source>显示与排序</source>
+            <translation>표시 및 정렬</translation>
+        </message>
+        <message>
+            <source>管理书签…</source>
+            <translation>책갈피 관리…</translation>
+        </message>
+        <message>
+            <source>清空全部书签</source>
+            <translation>모든 책갈피 지우기</translation>
+        </message>
+        <message>
+            <source>打开偏好设置…</source>
+            <translation>환경 설정 열기…</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 1</source>
+            <translation>이미지 폴더 1에 복사</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 2</source>
+            <translation>이미지 폴더 2에 복사</translation>
+        </message>
+        <message>
+            <source>移动到图片文件夹 1</source>
+            <translation>이미지 폴더 1로 이동</translation>
+        </message>
+        <message>
+            <source>设置图片文件夹…</source>
+            <translation>이미지 폴더 설정…</translation>
+        </message>
+        <message>
+            <source>打开图片文件夹 1</source>
+            <translation>이미지 폴더 1 열기</translation>
+        </message>
+        <message>
+            <source>每张 %1 秒</source>
+            <translation>한 장당 %1초</translation>
+        </message>
+        <message>
+            <source>循环播放</source>
+            <translation>반복 재생</translation>
+        </message>
+        <message>
+            <source>随机播放</source>
+            <translation>임의 재생</translation>
+        </message>
+        <message>
+            <source>批量转换…</source>
+            <translation>일괄 변환…</translation>
+        </message>
+        <message>
+            <source>图片信息与性能</source>
+            <translation>이미지 정보 및 성능</translation>
+        </message>
+        <message>
+            <source>固定顶部工具栏</source>
+            <translation>상단 도구 모음 고정</translation>
+        </message>
+        <message>
+            <source>固定底部控制栏</source>
+            <translation>하단 컨트롤 모음 고정</translation>
+        </message>
 </context>
         <context>
         <name>MetadataPanel</name>
@@ -2703,6 +2851,18 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>一级主菜单</source>
+            <translation>기본 메뉴</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>클릭하여 펼치거나 접습니다. 명령을 여기로 끌어오면 기본 메뉴 맨 아래에 놓입니다.</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>그룹 스위치 표시</translation>
+        </message>
         <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>선택하면 즉시 인터페이스 언어가 전환되고 설정에 저장됩니다</translation>
@@ -4791,7 +4951,37 @@ https://github.com/xdsT2/soleview</translation>
 「不保存」只放弃这些草稿；浏览页与图像处理/外观页的即时项（缩放记忆 / 文件名浮层 / 动画帧号 / 悬浮提示 / 强锐化 / 缓存下一张 / 缓存大小 / 大图顶部对齐 / 插值 / 快帧策略 / 翻页效果 / GIF 底色 / 画布背景）会回到进入设置时的状态，其余即时设置保留。</source>
             <translation>저장 대기: %1\n\n"저장 안 함"은 이 초안만 버립니다. 보기 페이지와 이미지 처리/화면 구성 페이지의 즉시 항목(확대/축소 기억 / 파일 이름 오버레이 / 애니메이션 프레임 번호 / 마우스 오버 힌트 / 강한 선명화 / 다음 이미지 캐시 / 캐시 크기 / 큰 이미지 위쪽 정렬 / 보간 / 빠른 프레임 전략 / 페이지 넘김 효과 / GIF 바탕색 / 캔버스 배경)은 설정을 열었을 때 상태로 돌아가고 나머지 즉시 설정은 유지됩니다.</translation>
         </message>
-    <message><source>旋转保存</source><translation>회전 저장</translation></message><message><source>图片旋转保存方式</source><translation>회전 저장 방식</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>각도 미리보기만 하거나, 회전/반전을 원본 파일에 무손실로 다시 씁니다(압축 데이터는 변경되지 않음)</translation></message><message><source>仅预览</source><translation>미리보기만</translation></message><message><source>手动保存</source><translation>수동 저장</translation></message><message><source>自动保存</source><translation>자동 저장</translation></message><message><source>图片总览</source><translation>이미지 개요</translation></message><message><source>缩略图栏</source><translation>썸네일 표시줄</translation></message><message><source>适合 / 100%</source><translation>맞춤 / 100%</translation></message><message><source>向左旋转</source><translation>왼쪽으로 회전</translation></message><message><source>向右旋转</source><translation>오른쪽으로 회전</translation></message><message><source>无损保存</source><translation>무손실 저장</translation></message><message><source>全屏</source><translation>전체 화면</translation></message><message><source>复制图片</source><translation>이미지 복사</translation></message><message><source>另存为</source><translation>다른 이름으로 저장</translation></message><message><source>打印</source><translation>인쇄</translation></message><message><source>定位文件</source><translation>탐색기에서 표시</translation></message><message><source>调整大小</source><translation>크기 조정</translation></message><message><source>窗口置顶</source><translation>항상 위에 표시</translation></message><message><source>无边框查看</source><translation>테두리 없는 보기</translation></message><message><source>添加书签</source><translation>책갈피 추가</translation></message><message><source>用图像编辑器打开</source><translation>이미지 편집기로 열기</translation></message><message><source>分隔线</source><translation>구분선</translation></message><message><source>翻页与进度</source><translation>페이지 넘기기 / 진행률</translation></message><message><source>底栏锁</source><translation>표시줄 잠금</translation></message><message><source>工具栏按钮</source><translation>도구 모음 단추</translation></message><message><source>可用按钮</source><translation>사용 가능한 단추</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>단추를 끌어 순서를 바꾸고, 아래 사용 가능한 영역으로 다시 끌면 제거됩니다.</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>도구 모음의 단추를 클릭하면 이름이 표시됩니다. 아래 영역으로 다시 끌면 제거됩니다.</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>아래 단추를 두 번 클릭하면 추가됩니다. 페이지 넘기기, 슬라이더, 표시줄 잠금은 고정 컨트롤입니다. 무손실 저장은 회전 후에만 표시됩니다.</translation></message><message><source>底栏自定义</source><translation>표시줄 사용자 지정</translation></message><message><source>悬浮控制岛</source><translation>플로팅 아일랜드</translation></message><message><source>长胶囊</source><translation>긴 캡슐</translation></message><message><source>贴底工具条</source><translation>하단 표시줄</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>둥근 소형 아일랜드, 캔버스 아래쪽에 플로팅</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>완전히 둥근 긴 캡슐, 긴 트랙과 큰 슬라이더</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>창 하단에 붙는 플랫 바, 슬라이더가 더 김</translation></message></context>
+    <message><source>旋转保存</source><translation>회전 저장</translation></message><message><source>图片旋转保存方式</source><translation>회전 저장 방식</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>각도 미리보기만 하거나, 회전/반전을 원본 파일에 무손실로 다시 씁니다(압축 데이터는 변경되지 않음)</translation></message><message><source>仅预览</source><translation>미리보기만</translation></message><message><source>手动保存</source><translation>수동 저장</translation></message><message><source>自动保存</source><translation>자동 저장</translation></message><message><source>图片总览</source><translation>이미지 개요</translation></message><message><source>缩略图栏</source><translation>썸네일 표시줄</translation></message><message><source>适合 / 100%</source><translation>맞춤 / 100%</translation></message><message><source>向左旋转</source><translation>왼쪽으로 회전</translation></message><message><source>向右旋转</source><translation>오른쪽으로 회전</translation></message><message><source>无损保存</source><translation>무손실 저장</translation></message><message><source>全屏</source><translation>전체 화면</translation></message><message><source>复制图片</source><translation>이미지 복사</translation></message><message><source>另存为</source><translation>다른 이름으로 저장</translation></message><message><source>打印</source><translation>인쇄</translation></message><message><source>定位文件</source><translation>탐색기에서 표시</translation></message><message><source>调整大小</source><translation>크기 조정</translation></message><message><source>窗口置顶</source><translation>항상 위에 표시</translation></message><message><source>无边框查看</source><translation>테두리 없는 보기</translation></message><message><source>添加书签</source><translation>책갈피 추가</translation></message><message><source>用图像编辑器打开</source><translation>이미지 편집기로 열기</translation></message><message><source>分隔线</source><translation>구분선</translation></message><message><source>翻页与进度</source><translation>페이지 넘기기 / 진행률</translation></message><message><source>底栏锁</source><translation>표시줄 잠금</translation></message><message><source>工具栏按钮</source><translation>도구 모음 단추</translation></message><message><source>可用按钮</source><translation>사용 가능한 단추</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>단추를 끌어 순서를 바꾸고, 아래 사용 가능한 영역으로 다시 끌면 제거됩니다.</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>도구 모음의 단추를 클릭하면 이름이 표시됩니다. 아래 영역으로 다시 끌면 제거됩니다.</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>아래 단추를 두 번 클릭하면 추가됩니다. 페이지 넘기기, 슬라이더, 표시줄 잠금은 고정 컨트롤입니다. 무손실 저장은 회전 후에만 표시됩니다.</translation></message><message><source>底栏自定义</source><translation>표시줄 사용자 지정</translation></message><message><source>悬浮控制岛</source><translation>플로팅 아일랜드</translation></message><message><source>长胶囊</source><translation>긴 캡슐</translation></message><message><source>贴底工具条</source><translation>하단 표시줄</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>둥근 소형 아일랜드, 캔버스 아래쪽에 플로팅</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>완전히 둥근 긴 캡슐, 긴 트랙과 큰 슬라이더</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>창 하단에 붙는 플랫 바, 슬라이더가 더 김</translation></message>
+        <message><source>移出底栏</source><translation>제거</translation></message>
+        <message><source>点图标查看名称，左右拖动换位，拖回下方可用区移出。</source><translation>아이콘을 클릭하면 이름이 표시됩니다. 좌우로 끌어 이동하거나 아래로 끌어 제거하세요.</translation></message>
+        <message><source>「%1」固定在末端，不能移出。</source><translation>‘%1’은 끝에 고정되어 제거할 수 없습니다.</translation></message>
+        <message><source>「%1」可整组移动，不能移出。</source><translation>‘%1’은 그룹으로 이동할 수 있지만 제거할 수 없습니다.</translation></message>
+        <message><source>「%1」是最后一个功能按钮，请先添加其他按钮。</source><translation>‘%1’을 제거하기 전에 다른 버튼을 추가하세요.</translation></message>
+        <message><source>已选中「%1」，可左右拖动换位。</source><translation>‘%1’ 선택됨. 좌우로 끌어 이동하세요.</translation></message>
+        <message><source>可用按钮区</source><translation>사용 가능한 버튼</translation></message>
+        <message><source>点击或拖到上方添加，拖回此处移出</source><translation>클릭하거나 위로 끌어 추가하고 여기로 끌어 제거하세요.</translation></message>
+        <message><source>松开鼠标，移出「%1」</source><translation>놓으면 ‘%1’이 제거됩니다</translation></message>
+        <message><source>底栏样式</source><translation>하단 바 스타일</translation></message>
+        <message><source>在预览条上按 Ctrl + 左右键换位，Delete 移出，Ctrl + Z 撤销。无损保存仅在旋转后显示。</source><translation>미리 보기에서 Ctrl + ←/→로 이동하고 Delete로 제거하며 Ctrl + Z로 실행 취소합니다. 회전한 뒤에 무손실 저장이 표시됩니다.</translation></message>
+        <message><source>底栏按钮布局未能即时生效：%1（已恢复原值）</source><translation>하단 바 레이아웃을 적용하지 못해 이전 상태로 복원했습니다(%1).</translation></message>
+        <message><source>底栏与工具栏</source><translation>하단 바 및 도구 모음</translation></message>
+        <message><source>恢复本页默认</source><translation>이 페이지 초기화</translation></message>
+        <message><source>全部恢复默认</source><translation>모두 초기화</translation></message>
+        <message><source>完成</source><translation>완료</translation></message>
+        <message><source>修改即时生效</source><translation>즉시 적용</translation></message>
+        <message><source>普通设置修改后立即生效；仅热键改绑需要点击保存</source><translation>설정은 즉시 적용되며 단축키 변경만 저장이 필요합니다.</translation></message>
+        <message><source>主题与材质</source><translation>테마 및 재질</translation></message>
+        <message><source>渲染与画质</source><translation>렌더링 및 화질</translation></message>
+        <message><source>%1 格</source><translation>%1칸</translation></message>
+        <message><source>关闭</source><translation>닫기</translation></message>
+        <message><source>已切换为「%1」</source><translation>‘%1’으로 변경했습니다</translation></message>
+        <message><source>是否把「%1」页恢复为默认设置？
+只重置这一页，其它页保持不动；会立即写入配置。</source><translation>‘%1’을 기본값으로 되돌릴까요?
+이 페이지만 초기화하고 즉시 저장합니다.</translation></message>
+        <message><source>是否要初始化所有设置？
+所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>모든 설정을 초기화할까요?
+모든 페이지가 즉시 초기화되며 취소할 수 없습니다. 이 페이지만 초기화하려면 상단 버튼을 사용하세요.</translation></message>
+    </context>
         <context>
         <name>ThumbnailBrowser</name>
         <message>
@@ -5414,6 +5604,469 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>닫기</translation>
+        </message>
+    </context>
+    <context>
+        <name>MenuHints</name>
+        <message>
+            <source>选择要打开的图片或文件夹</source>
+            <translation>열려는 이미지나 폴더를 선택합니다</translation>
+        </message>
+        <message>
+            <source>输入图片序号，跳到当前列表中的那一张</source>
+            <translation>이미지 번호를 입력하여 현재 목록에서 해당 이미지로 이동합니다</translation>
+        </message>
+        <message>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>파일 탐색기에서 이미지 또는 이미지가 든 압축 파일을 선택합니다.</translation>
+        </message>
+        <message>
+            <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
+            <translation>이미지 정보, 촬영 설정 및 성능 데이터를 표시하거나 숨깁니다</translation>
+        </message>
+        <message>
+            <source>复制整张图像，动图复制当前帧</source>
+            <translation>전체 이미지를 복사합니다. 애니메이션은 현재 프레임을 복사합니다</translation>
+        </message>
+        <message>
+            <source>将图片的拍摄信息复制为文本</source>
+            <translation>이미지의 촬영 정보를 텍스트로 복사합니다</translation>
+        </message>
+        <message>
+            <source>复制完整路径，包含文件名和扩展名</source>
+            <translation>파일 이름과 확장자가 포함된 전체 경로를 복사합니다</translation>
+        </message>
+        <message>
+            <source>只复制画布上当前看得到的区域</source>
+            <translation>캔버스에서 현재 보이는 영역만 복사합니다</translation>
+        </message>
+        <message>
+            <source>复制图片文件，可直接粘贴到文件夹</source>
+            <translation>이미지 파일을 복사하여 폴더에 바로 붙여넣을 수 있습니다</translation>
+        </message>
+        <message>
+            <source>更改当前图片的文件名</source>
+            <translation>현재 이미지의 파일 이름을 변경합니다</translation>
+        </message>
+        <message>
+            <source>让查看器保持在其他窗口上方</source>
+            <translation>뷰어를 항상 다른 창 위에 표시합니다</translation>
+        </message>
+        <message>
+            <source>按位置跳转，或切换到相邻文件夹</source>
+            <translation>목록에서 원하는 위치로 이동하거나 인접한 폴더로 전환합니다</translation>
+        </message>
+        <message>
+            <source>查看列表中的下一张图片</source>
+            <translation>목록에서 다음 이미지를 봅니다</translation>
+        </message>
+        <message>
+            <source>查看列表中的上一张图片</source>
+            <translation>목록에서 이전 이미지를 봅니다</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的第一张图片</source>
+            <translation>현재 목록의 첫 번째 이미지로 이동합니다</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的最后一张图片</source>
+            <translation>현재 목록의 마지막 이미지로 이동합니다</translation>
+        </message>
+        <message>
+            <source>向列表末尾跳 10 张</source>
+            <translation>목록 끝 방향으로 10장 이동합니다</translation>
+        </message>
+        <message>
+            <source>向列表开头跳 10 张</source>
+            <translation>목록 시작 방향으로 10장 이동합니다</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之后的图片中随机选一张</source>
+            <translation>현재 위치 이후의 이미지를 우선으로 한 장을 무작위로 선택합니다</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之前的图片中随机选一张</source>
+            <translation>현재 위치 이전의 이미지를 우선으로 한 장을 무작위로 선택합니다</translation>
+        </message>
+        <message>
+            <source>切换到下一个图片文件夹</source>
+            <translation>다음 이미지 폴더로 전환합니다</translation>
+        </message>
+        <message>
+            <source>切换到上一个图片文件夹</source>
+            <translation>이전 이미지 폴더로 전환합니다</translation>
+        </message>
+        <message>
+            <source>选择图片的排列依据和顺序</source>
+            <translation>이미지 정렬 기준과 순서를 선택합니다</translation>
+        </message>
+        <message>
+            <source>按文件名排列图片</source>
+            <translation>파일 이름순으로 이미지를 정렬합니다</translation>
+        </message>
+        <message>
+            <source>按文件的最后修改时间排列</source>
+            <translation>파일을 마지막으로 수정한 날짜와 시간순으로 정렬합니다</translation>
+        </message>
+        <message>
+            <source>按文件占用的空间排列</source>
+            <translation>파일 크기순으로 정렬합니다</translation>
+        </message>
+        <message>
+            <source>按文件扩展名排列</source>
+            <translation>파일 확장자순으로 정렬합니다</translation>
+        </message>
+        <message>
+            <source>勾选后按降序排列，取消勾选恢复升序</source>
+            <translation>선택하면 내림차순으로, 선택을 취소하면 오름차순으로 정렬합니다</translation>
+        </message>
+        <message>
+            <source>选择原大、适合窗口或双页浏览</source>
+            <translation>실제 크기, 창에 맞춤 또는 두 페이지 보기 중에서 선택합니다</translation>
+        </message>
+        <message>
+            <source>以 100% 缩放查看图片</source>
+            <translation>이미지를 100% 배율로 봅니다</translation>
+        </message>
+        <message>
+            <source>等比缩放，让整张图片放进窗口</source>
+            <translation>가로세로 비율을 유지하면서 이미지 전체가 창에 들어오도록 조정합니다</translation>
+        </message>
+        <message>
+            <source>按窗口宽度缩放，长图可上下滚动查看</source>
+            <translation>창 너비에 맞춰 표시합니다. 세로로 긴 이미지는 위아래로 스크롤할 수 있습니다</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从左向右阅读</source>
+            <translation>두 페이지를 나란히 표시하고 왼쪽에서 오른쪽으로 읽습니다</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从右向左阅读</source>
+            <translation>두 페이지를 나란히 표시하고 오른쪽에서 왼쪽으로 읽습니다</translation>
+        </message>
+        <message>
+            <source>调整显示比例，或让下一张沿用当前比例</source>
+            <translation>배율을 조정하거나 다음 이미지에도 현재 배율을 유지합니다</translation>
+        </message>
+        <message>
+            <source>放大当前画面，查看细节</source>
+            <translation>화면을 확대하여 세부 정보를 확인합니다</translation>
+        </message>
+        <message>
+            <source>缩小当前画面，查看更多内容</source>
+            <translation>화면을 축소하여 더 넓은 영역을 봅니다</translation>
+        </message>
+        <message>
+            <source>切换图片时保留当前缩放比例</source>
+            <translation>이미지를 전환할 때 현재 배율을 유지합니다</translation>
+        </message>
+        <message>
+            <source>将显示比例恢复到 100%</source>
+            <translation>배율을 100%로 되돌립니다</translation>
+        </message>
+        <message>
+            <source>将缩放比例增加 1 个百分点</source>
+            <translation>배율을 1%포인트 높입니다</translation>
+        </message>
+        <message>
+            <source>将缩放比例减少 1 个百分点</source>
+            <translation>배율을 1%포인트 낮춥니다</translation>
+        </message>
+        <message>
+            <source>设置同名 RAW 和 JPG 的显示方式</source>
+            <translation>이름이 같은 RAW 파일과 JPG 파일의 표시 방법을 설정합니다</translation>
+        </message>
+        <message>
+            <source>将同名 RAW 和 JPG 合并成一个浏览项</source>
+            <translation>이름이 같은 RAW 파일과 JPG 파일을 하나의 항목으로 묶어 표시합니다</translation>
+        </message>
+        <message>
+            <source>分组时优先显示 RAW，取消勾选则优先显示 JPG</source>
+            <translation>그룹으로 묶을 때 RAW를 우선 표시합니다. 선택을 취소하면 JPG를 우선 표시합니다</translation>
+        </message>
+        <message>
+            <source>在全景查看器中环视这张图片</source>
+            <translation>파노라마 뷰어에서 이 이미지를 둘러봅니다</translation>
+        </message>
+        <message>
+            <source>播放实况照片，逐帧查看并保存选中的画面</source>
+            <translation>라이브 포토를 재생하고 프레임별로 확인하여 선택한 장면을 저장합니다</translation>
+        </message>
+        <message>
+            <source>将实况照片中的视频单独保存</source>
+            <translation>라이브 포토의 동영상을 별도 파일로 저장합니다</translation>
+        </message>
+        <message>
+            <source>选择缩放图片时的采样方式</source>
+            <translation>이미지 확대 및 축소 시 사용할 샘플링 방식을 선택합니다</translation>
+        </message>
+        <message>
+            <source>采用双线性插值，优先保证缩放流畅</source>
+            <translation>쌍선형 보간을 사용하여 부드럽게 확대하거나 축소합니다</translation>
+        </message>
+        <message>
+            <source>采用双三次插值，让缩放后的边缘更平滑</source>
+            <translation>쌍삼차 보간을 사용하여 확대하거나 축소한 이미지의 가장자리를 더 매끄럽게 합니다</translation>
+        </message>
+        <message>
+            <source>采用 Lanczos 插值，保留更多细节</source>
+            <translation>Lanczos 보간을 사용하여 세부 묘사를 더 많이 유지합니다</translation>
+        </message>
+        <message>
+            <source>调整色调、反色或翻转画面</source>
+            <translation>색조를 조정하거나 색상을 반전하거나 이미지를 뒤집습니다</translation>
+        </message>
+        <message>
+            <source>反转画面中各个像素的颜色</source>
+            <translation>이미지의 각 픽셀 색상을 반전합니다</translation>
+        </message>
+        <message>
+            <source>调整中间调的明暗</source>
+            <translation>중간 색조의 밝기를 조정합니다</translation>
+        </message>
+        <message>
+            <source>将画面上下翻转</source>
+            <translation>이미지를 상하로 뒤집습니다</translation>
+        </message>
+        <message>
+            <source>将画面左右翻转</source>
+            <translation>이미지를 좌우로 뒤집습니다</translation>
+        </message>
+        <message>
+            <source>旋转当前图片，或恢复原始方向</source>
+            <translation>현재 이미지를 회전하거나 원래 방향으로 되돌립니다</translation>
+        </message>
+        <message>
+            <source>清除旋转和翻转，恢复图片的原始方向</source>
+            <translation>회전과 뒤집기를 초기화하여 이미지를 원래 방향으로 되돌립니다</translation>
+        </message>
+        <message>
+            <source>将图片向左旋转 90°</source>
+            <translation>이미지를 왼쪽으로 90° 회전합니다</translation>
+        </message>
+        <message>
+            <source>将图片向右旋转 90°</source>
+            <translation>이미지를 오른쪽으로 90° 회전합니다</translation>
+        </message>
+        <message>
+            <source>将图片旋转半圈</source>
+            <translation>이미지를 180° 회전합니다</translation>
+        </message>
+        <message>
+            <source>选择画面的减淡或锐化效果</source>
+            <translation>이미지를 부드럽게 하거나 선명하게 하는 효과를 선택합니다</translation>
+        </message>
+        <message>
+            <source>关闭减淡和锐化效果</source>
+            <translation>이미지를 부드럽게 하거나 선명하게 하는 효과를 끕니다</translation>
+        </message>
+        <message>
+            <source>让画面颜色更淡</source>
+            <translation>이미지의 색상을 더 연하게 합니다</translation>
+        </message>
+        <message>
+            <source>减淡画面并增强边缘细节</source>
+            <translation>이미지의 색상을 연하게 하고 윤곽을 강조합니다</translation>
+        </message>
+        <message>
+            <source>复制文件、用其他程序打开或打印图片</source>
+            <translation>파일을 복사하거나 다른 앱에서 열거나 이미지를 인쇄합니다</translation>
+        </message>
+        <message>
+            <source>将当前图片设为桌面背景</source>
+            <translation>현재 이미지를 바탕 화면 배경으로 설정합니다</translation>
+        </message>
+        <message>
+            <source>选择文件的复制位置</source>
+            <translation>파일을 복사할 위치를 선택합니다</translation>
+        </message>
+        <message>
+            <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
+            <translation>대상 폴더를 선택합니다. 원본 파일은 유지되며 같은 이름의 파일을 덮어쓰지 않습니다</translation>
+        </message>
+        <message>
+            <source>选择用于打开图片的程序</source>
+            <translation>이미지를 열 앱을 선택합니다</translation>
+        </message>
+        <message>
+            <source>在图像编辑器中打开当前文件</source>
+            <translation>이미지 편집기에서 현재 파일을 엽니다</translation>
+        </message>
+        <message>
+            <source>打开打印对话框，选择打印机和打印选项</source>
+            <translation>인쇄 대화 상자를 열어 프린터와 인쇄 옵션을 선택합니다</translation>
+        </message>
+        <message>
+            <source>先查看图片在纸张上的大小和位置</source>
+            <translation>용지에 인쇄될 이미지의 크기와 위치를 미리 봅니다</translation>
+        </message>
+        <message>
+            <source>移入回收站。若失败，会先询问是否永久删除</source>
+            <translation>휴지통으로 이동합니다. 이동하지 못하면 영구적으로 삭제할지 먼저 묻습니다</translation>
+        </message>
+        <message>
+            <source>调整看图、界面、快捷键和菜单等偏好</source>
+            <translation>이미지 보기, 화면 구성, 바로 가기 키 및 메뉴 등을 설정합니다</translation>
+        </message>
+        <message>
+            <source>查看 SoleView 的版本和相关信息</source>
+            <translation>SoleView 버전과 관련 정보를 확인합니다</translation>
+        </message>
+        <message>
+            <source>关闭当前查看器窗口</source>
+            <translation>현재 뷰어 창을 닫습니다</translation>
+        </message>
+        <message>
+            <source>关闭当前 SoleView 窗口</source>
+            <translation>현재 SoleView 창을 닫습니다</translation>
+        </message>
+        <message>
+            <source>隐藏或恢复窗口边框和工具栏</source>
+            <translation>창 테두리와 도구 모음을 숨기거나 다시 표시합니다</translation>
+        </message>
+        <message>
+            <source>将图片另存到指定位置，可选择输出格式</source>
+            <translation>저장 위치와 출력 형식을 선택하여 이미지를 다른 이름으로 저장합니다</translation>
+        </message>
+        <message>
+            <source>选择每张图片的播放时长，设置循环或随机播放</source>
+            <translation>이미지 한 장당 표시 시간을 선택하고 반복 재생이나 임의 재생을 설정합니다</translation>
+        </message>
+        <message>
+            <source>停止自动切换图片，停在当前画面</source>
+            <translation>자동 이미지 전환을 중지하고 현재 이미지를 계속 표시합니다</translation>
+        </message>
+        <message>
+            <source>选择后开始播放。播放中选择可更改间隔</source>
+            <translation>선택하면 재생을 시작합니다. 재생 중에 선택하면 간격을 변경할 수 있습니다</translation>
+        </message>
+        <message>
+            <source>播到最后一张后，从第一张继续</source>
+            <translation>마지막 이미지 다음에 첫 번째 이미지부터 계속 재생합니다</translation>
+        </message>
+        <message>
+            <source>每次随机选择下一张图片</source>
+            <translation>다음에 표시할 이미지를 매번 무작위로 선택합니다</translation>
+        </message>
+        <message>
+            <source>收藏当前图片，或查看和整理已有书签</source>
+            <translation>현재 이미지를 책갈피에 추가하거나 저장된 책갈피를 확인하고 정리합니다</translation>
+        </message>
+        <message>
+            <source>把当前图片加入书签，方便下次打开</source>
+            <translation>다음에 쉽게 열 수 있도록 현재 이미지를 책갈피에 추가합니다</translation>
+        </message>
+        <message>
+            <source>移除当前书签，保留图片文件</source>
+            <translation>현재 책갈피를 제거하고 이미지 파일은 유지합니다</translation>
+        </message>
+        <message>
+            <source>打开书签列表，查看或整理收藏的图片</source>
+            <translation>책갈피 목록을 열어 저장한 이미지를 확인하거나 정리합니다</translation>
+        </message>
+        <message>
+            <source>立即清空全部书签，保留图片文件</source>
+            <translation>모든 책갈피를 즉시 지웁니다. 이미지 파일은 유지됩니다</translation>
+        </message>
+        <message>
+            <source>打开 SoleView 偏好设置</source>
+            <translation>SoleView 환경 설정을 엽니다</translation>
+        </message>
+        <message>
+            <source>调整图片尺寸、翻转画面或批量转换文件</source>
+            <translation>이미지 크기를 조정하거나 이미지를 뒤집거나 파일을 일괄 변환합니다</translation>
+        </message>
+        <message>
+            <source>输入百分比，按比例调整整张图片的尺寸</source>
+            <translation>백분율을 입력하여 가로세로 비율을 유지하면서 전체 이미지 크기를 조정합니다</translation>
+        </message>
+        <message>
+            <source>选择多张图片，统一旋转、裁剪或转换格式</source>
+            <translation>이미지 여러 장을 선택하여 한 번에 회전하거나 자르거나 형식을 변환합니다</translation>
+        </message>
+        <message>
+            <source>把当前文件复制或移动到预设文件夹</source>
+            <translation>현재 파일을 미리 설정한 폴더로 복사하거나 이동합니다</translation>
+        </message>
+        <message>
+            <source>复制到指定文件夹，原文件保留在原处</source>
+            <translation>지정한 폴더에 복사하고 원본 파일은 원래 위치에 그대로 둡니다</translation>
+        </message>
+        <message>
+            <source>移动到指定文件夹，原位置不再保留该文件</source>
+            <translation>지정한 폴더로 이동합니다. 원래 위치에는 파일이 남지 않습니다</translation>
+        </message>
+        <message>
+            <source>显示或隐藏常用图片文件夹面板</source>
+            <translation>자주 사용하는 이미지 폴더 패널을 표시하거나 숨깁니다</translation>
+        </message>
+        <message>
+            <source>打开偏好设置，在“浏览”中配置图片文件夹</source>
+            <translation>환경 설정을 열고 ‘찾아보기’에서 이미지 폴더를 설정합니다</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中打开第一个预设文件夹</source>
+            <translation>파일 탐색기에서 미리 설정한 첫 번째 폴더를 엽니다</translation>
+        </message>
+        <message>
+            <source>浏览图片、切换面板或调整窗口显示方式</source>
+            <translation>이미지를 탐색하거나 패널을 전환하거나 창 표시 방식을 조정합니다</translation>
+        </message>
+        <message>
+            <source>显示或隐藏缩略图胶片栏</source>
+            <translation>썸네일 필름 스트립을 표시하거나 숨깁니다</translation>
+        </message>
+        <message>
+            <source>放大图片时，用小地图查看当前画面的位置</source>
+            <translation>이미지를 확대할 때 미니맵에서 현재 표시 영역의 위치를 확인합니다</translation>
+        </message>
+        <message>
+            <source>用缩略图网格浏览当前列表</source>
+            <translation>현재 목록을 썸네일 격자로 봅니다</translation>
+        </message>
+        <message>
+            <source>显示或隐藏当前 PSD 文件的图层面板</source>
+            <translation>현재 PSD 파일의 레이어 패널을 표시하거나 숨깁니다</translation>
+        </message>
+        <message>
+            <source>查看动图的上一帧</source>
+            <translation>애니메이션의 이전 프레임을 봅니다</translation>
+        </message>
+        <message>
+            <source>查看动图的下一帧</source>
+            <translation>애니메이션의 다음 프레임을 봅니다</translation>
+        </message>
+        <message>
+            <source>并排查看两张图片，比较细节</source>
+            <translation>두 이미지를 나란히 놓고 세부 사항을 비교합니다</translation>
+        </message>
+        <message>
+            <source>进入或退出全屏查看</source>
+            <translation>전체 화면 보기를 시작하거나 종료합니다</translation>
+        </message>
+        <message>
+            <source>切换图片时保持窗口大小不变</source>
+            <translation>이미지를 전환할 때 창 크기를 유지합니다</translation>
+        </message>
+        <message>
+            <source>调整浏览方式、缩放、旋转、排序和显示效果</source>
+            <translation>보기 방식, 배율, 회전, 정렬 및 표시 효과를 조정합니다</translation>
+        </message>
+        <message>
+            <source>允许小图放大到适合窗口的尺寸</source>
+            <translation>작은 이미지를 창에 맞는 크기까지 확대할 수 있도록 합니다</translation>
+        </message>
+        <message>
+            <source>勾选使用深色界面，取消勾选切换到浅色</source>
+            <translation>선택하면 어두운 테마를 사용하고 선택을 취소하면 밝은 테마로 전환합니다</translation>
+        </message>
+        <message>
+            <source>让顶部工具栏保持可见，移开鼠标后也不收起</source>
+            <translation>마우스 포인터를 옮겨도 상단 도구 모음을 계속 표시합니다</translation>
+        </message>
+        <message>
+            <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
+            <translation>마우스 포인터를 옮겨도 하단 컨트롤 모음을 계속 표시합니다</translation>
         </message>
     </context>
 </TS>

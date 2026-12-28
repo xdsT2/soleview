@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.4** is now available: a maintenance release that preserves dock style and button layout changes when closing Settings (including Cancel / Esc / ✕), keeps the page slider and dock lock visible in medium and narrow tiers with unified custom layout ordering, and syncs documentation (architecture, design spec, shell-ext, and translation directory counts) after v0.9.3. See the [changelog](CHANGELOG.md) and [v0.9.4 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.4).
+> **0.9.5** adds drag-and-drop dock editing with undo, improves menu reordering, speeds up first image display and decoding of large tiled TIFFs, and updates the Windows setup wizard. See the [changelog](CHANGELOG.md) and [v0.9.5 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.5).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 

@@ -338,6 +338,86 @@
             <source>打印预览…</source>
             <translation>印刷プレビュー…</translation>
         </message>
+        <message>
+            <source>按序号跳转…</source>
+            <translation>画像番号を指定して移動…</translation>
+        </message>
+        <message>
+            <source>在文件夹中显示</source>
+            <translation>フォルダーに表示</translation>
+        </message>
+        <message>
+            <source>复制整张图像</source>
+            <translation>画像全体をコピー</translation>
+        </message>
+        <message>
+            <source>复制可见画面</source>
+            <translation>表示範囲をコピー</translation>
+        </message>
+        <message>
+            <source>复制图片文件</source>
+            <translation>画像ファイルをコピー</translation>
+        </message>
+        <message>
+            <source>复制完整路径</source>
+            <translation>フルパスをコピー</translation>
+        </message>
+        <message>
+            <source>复制 EXIF 信息</source>
+            <translation>EXIF 情報をコピー</translation>
+        </message>
+        <message>
+            <source>复制到文件夹…</source>
+            <translation>フォルダーにコピー…</translation>
+        </message>
+        <message>
+            <source>最后一张</source>
+            <translation>最後の画像</translation>
+        </message>
+        <message>
+            <source>第一张</source>
+            <translation>最初の画像</translation>
+        </message>
+        <message>
+            <source>向后跳 10 张</source>
+            <translation>10 枚進む</translation>
+        </message>
+        <message>
+            <source>向前跳 10 张</source>
+            <translation>10 枚戻る</translation>
+        </message>
+        <message>
+            <source>向后随机跳转</source>
+            <translation>後の画像にランダムに移動</translation>
+        </message>
+        <message>
+            <source>向前随机跳转</source>
+            <translation>前の画像にランダムに移動</translation>
+        </message>
+        <message>
+            <source>按修改时间</source>
+            <translation>更新日時順</translation>
+        </message>
+        <message>
+            <source>按文件大小</source>
+            <translation>ファイルサイズ順</translation>
+        </message>
+        <message>
+            <source>优先显示 RAW</source>
+            <translation>RAW を優先して表示</translation>
+        </message>
+        <message>
+            <source>删除文件</source>
+            <translation>ファイルを削除</translation>
+        </message>
+        <message>
+            <source>重置旋转和翻转</source>
+            <translation>回転と反転をリセット</translation>
+        </message>
+        <message>
+            <source>调整 Gamma…</source>
+            <translation>ガンマを調整…</translation>
+        </message>
 </context>
         <context>
         <name>BatchConvertDialog</name>
@@ -2092,6 +2172,74 @@
             <source>已保留当前编辑，瓦片缓存将在下次打开时生效</source>
             <translation type="unfinished"></translation>
         </message>
+        <message>
+            <source>复制与移动</source>
+            <translation>コピーと移動</translation>
+        </message>
+        <message>
+            <source>显示与排序</source>
+            <translation>表示と並べ替え</translation>
+        </message>
+        <message>
+            <source>管理书签…</source>
+            <translation>ブックマークの管理…</translation>
+        </message>
+        <message>
+            <source>清空全部书签</source>
+            <translation>すべてのブックマークを消去</translation>
+        </message>
+        <message>
+            <source>打开偏好设置…</source>
+            <translation>環境設定を開く…</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 1</source>
+            <translation>画像フォルダー 1 にコピー</translation>
+        </message>
+        <message>
+            <source>复制到图片文件夹 2</source>
+            <translation>画像フォルダー 2 にコピー</translation>
+        </message>
+        <message>
+            <source>移动到图片文件夹 1</source>
+            <translation>画像フォルダー 1 に移動</translation>
+        </message>
+        <message>
+            <source>设置图片文件夹…</source>
+            <translation>画像フォルダーの設定…</translation>
+        </message>
+        <message>
+            <source>打开图片文件夹 1</source>
+            <translation>画像フォルダー 1 を開く</translation>
+        </message>
+        <message>
+            <source>每张 %1 秒</source>
+            <translation>1 枚につき %1 秒</translation>
+        </message>
+        <message>
+            <source>循环播放</source>
+            <translation>繰り返し再生</translation>
+        </message>
+        <message>
+            <source>随机播放</source>
+            <translation>シャッフル再生</translation>
+        </message>
+        <message>
+            <source>批量转换…</source>
+            <translation>一括変換…</translation>
+        </message>
+        <message>
+            <source>图片信息与性能</source>
+            <translation>画像情報とパフォーマンス</translation>
+        </message>
+        <message>
+            <source>固定顶部工具栏</source>
+            <translation>上部のツールバーを固定</translation>
+        </message>
+        <message>
+            <source>固定底部控制栏</source>
+            <translation>下部の操作バーを固定</translation>
+        </message>
 </context>
         <context>
         <name>MetadataPanel</name>
@@ -2703,6 +2851,18 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>一级主菜单</source>
+            <translation>メインメニュー</translation>
+        </message>
+        <message>
+            <source>点击展开或收起，也可拖入命令将它放到一级菜单末尾</source>
+            <translation>クリックして展開または折りたたみます。コマンドをここにドラッグすると、メインメニューの末尾に移動します。</translation>
+        </message>
+        <message>
+            <source>显示分组总开关</source>
+            <translation>グループの切り替えスイッチを表示</translation>
+        </message>
         <message>
             <source>选择后立即切换界面语言并写入配置</source>
             <translation>選択するとすぐに表示言語を切り替え、設定に保存します</translation>
@@ -4791,7 +4951,37 @@ https://github.com/xdsT2/soleview</translation>
 「不保存」只放弃这些草稿；浏览页与图像处理/外观页的即时项（缩放记忆 / 文件名浮层 / 动画帧号 / 悬浮提示 / 强锐化 / 缓存下一张 / 缓存大小 / 大图顶部对齐 / 插值 / 快帧策略 / 翻页效果 / GIF 底色 / 画布背景）会回到进入设置时的状态，其余即时设置保留。</source>
             <translation>保存待ち：%1\n\n「保存しない」はこれらの下書きだけを破棄します。表示ページと画像処理／外観ページの即時項目（ズーム記憶 / ファイル名オーバーレイ / アニメーションのフレーム番号 / ホバーヒント / 強シャープ / 次の画像のキャッシュ / キャッシュサイズ / 大きな画像を上揃え / 補間 / 速いフレーム戦略 / ページ送り効果 / GIF 下地色 / キャンバス背景）は設定を開いたときの状態に戻り、その他の即時設定は保持されます。</translation>
         </message>
-    <message><source>旋转保存</source><translation>回転保存</translation></message><message><source>图片旋转保存方式</source><translation>回転保存の方式</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>角度のプレビューのみ、または回転・反転を元ファイルへロスレスで書き戻します（圧縮データは変更しません）</translation></message><message><source>仅预览</source><translation>プレビューのみ</translation></message><message><source>手动保存</source><translation>手動で保存</translation></message><message><source>自动保存</source><translation>自動で保存</translation></message><message><source>图片总览</source><translation>画像一覧</translation></message><message><source>缩略图栏</source><translation>サムネイルバー</translation></message><message><source>适合 / 100%</source><translation>全体表示 / 100%</translation></message><message><source>向左旋转</source><translation>左に回転</translation></message><message><source>向右旋转</source><translation>右に回転</translation></message><message><source>无损保存</source><translation>無劣化保存</translation></message><message><source>全屏</source><translation>全画面表示</translation></message><message><source>复制图片</source><translation>画像をコピー</translation></message><message><source>另存为</source><translation>名前を付けて保存</translation></message><message><source>打印</source><translation>印刷</translation></message><message><source>定位文件</source><translation>エクスプローラーで表示</translation></message><message><source>调整大小</source><translation>サイズ変更</translation></message><message><source>窗口置顶</source><translation>常に最前面</translation></message><message><source>无边框查看</source><translation>ボーダレス表示</translation></message><message><source>添加书签</source><translation>ブックマークを追加</translation></message><message><source>用图像编辑器打开</source><translation>画像エディターで開く</translation></message><message><source>分隔线</source><translation>区切り線</translation></message><message><source>翻页与进度</source><translation>ページ送り / 進捗</translation></message><message><source>底栏锁</source><translation>バー固定</translation></message><message><source>工具栏按钮</source><translation>ツールバーボタン</translation></message><message><source>可用按钮</source><translation>使用可能なボタン</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>ボタンをドラッグして並べ替えます。下の使用可能な領域に戻すと削除できます。</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>ツールバーのボタンをクリックすると名前が表示されます。下の領域にドラッグすると削除できます。</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>下のボタンをダブルクリックすると追加できます。ページ送り、スライダー、バー固定は固定コントロールです。無劣化保存は回転後にのみ表示されます。</translation></message><message><source>底栏自定义</source><translation>バーカスタマイズ</translation></message><message><source>悬浮控制岛</source><translation>フローティングアイランド</translation></message><message><source>长胶囊</source><translation>ロングカプセル</translation></message><message><source>贴底工具条</source><translation>下部バー</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>角丸のコンパクトなアイランド、キャンバス下縁に浮遊</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>完全な角丸の長いカプセル、長いトラックと大きなつまみ</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>ウィンドウ下縁に密着するフラットバー、スライダーが長い</translation></message></context>
+    <message><source>旋转保存</source><translation>回転保存</translation></message><message><source>图片旋转保存方式</source><translation>回転保存の方式</translation></message><message><source>仅改预览角度，或把旋转 / 翻转无损写回原文件（不改动压缩数据）</source><translation>角度のプレビューのみ、または回転・反転を元ファイルへロスレスで書き戻します（圧縮データは変更しません）</translation></message><message><source>仅预览</source><translation>プレビューのみ</translation></message><message><source>手动保存</source><translation>手動で保存</translation></message><message><source>自动保存</source><translation>自動で保存</translation></message><message><source>图片总览</source><translation>画像一覧</translation></message><message><source>缩略图栏</source><translation>サムネイルバー</translation></message><message><source>适合 / 100%</source><translation>全体表示 / 100%</translation></message><message><source>向左旋转</source><translation>左に回転</translation></message><message><source>向右旋转</source><translation>右に回転</translation></message><message><source>无损保存</source><translation>無劣化保存</translation></message><message><source>全屏</source><translation>全画面表示</translation></message><message><source>复制图片</source><translation>画像をコピー</translation></message><message><source>另存为</source><translation>名前を付けて保存</translation></message><message><source>打印</source><translation>印刷</translation></message><message><source>定位文件</source><translation>エクスプローラーで表示</translation></message><message><source>调整大小</source><translation>サイズ変更</translation></message><message><source>窗口置顶</source><translation>常に最前面</translation></message><message><source>无边框查看</source><translation>ボーダレス表示</translation></message><message><source>添加书签</source><translation>ブックマークを追加</translation></message><message><source>用图像编辑器打开</source><translation>画像エディターで開く</translation></message><message><source>分隔线</source><translation>区切り線</translation></message><message><source>翻页与进度</source><translation>ページ送り / 進捗</translation></message><message><source>底栏锁</source><translation>バー固定</translation></message><message><source>工具栏按钮</source><translation>ツールバーボタン</translation></message><message><source>可用按钮</source><translation>使用可能なボタン</translation></message><message><source>拖动按钮调整顺序；拖到下方可用区可移除。</source><translation>ボタンをドラッグして並べ替えます。下の使用可能な領域に戻すと削除できます。</translation></message><message><source>点工具栏上的按钮可查看名称；拖回下方可用区即移除。</source><translation>ツールバーのボタンをクリックすると名前が表示されます。下の領域にドラッグすると削除できます。</translation></message><message><source>双击下方按钮也可添加；翻页与滑条、底栏锁为固定控件；无损保存仅在旋转后条件显示。</source><translation>下のボタンをダブルクリックすると追加できます。ページ送り、スライダー、バー固定は固定コントロールです。無劣化保存は回転後にのみ表示されます。</translation></message><message><source>底栏自定义</source><translation>バーカスタマイズ</translation></message><message><source>悬浮控制岛</source><translation>フローティングアイランド</translation></message><message><source>长胶囊</source><translation>ロングカプセル</translation></message><message><source>贴底工具条</source><translation>下部バー</translation></message><message><source>圆角短岛，浮在画布下缘</source><translation>角丸のコンパクトなアイランド、キャンバス下縁に浮遊</translation></message><message><source>全圆角长胶囊，长轨道与大滑块</source><translation>完全な角丸の長いカプセル、長いトラックと大きなつまみ</translation></message><message><source>扁平贴住窗口下沿，滑条更长</source><translation>ウィンドウ下縁に密着するフラットバー、スライダーが長い</translation></message>
+        <message><source>移出底栏</source><translation>外す</translation></message>
+        <message><source>点图标查看名称，左右拖动换位，拖回下方可用区移出。</source><translation>アイコンをクリックして名前を表示。左右にドラッグして並べ替え、下に戻して削除します。</translation></message>
+        <message><source>「%1」固定在末端，不能移出。</source><translation>「%1」は末尾に固定されています。</translation></message>
+        <message><source>「%1」可整组移动，不能移出。</source><translation>「%1」はまとめて移動できますが、削除できません。</translation></message>
+        <message><source>「%1」是最后一个功能按钮，请先添加其他按钮。</source><translation>「%1」を外す前に、別のボタンを追加してください。</translation></message>
+        <message><source>已选中「%1」，可左右拖动换位。</source><translation>「%1」を選択中。左右にドラッグして移動します。</translation></message>
+        <message><source>可用按钮区</source><translation>追加できるボタン</translation></message>
+        <message><source>点击或拖到上方添加，拖回此处移出</source><translation>クリックまたは上にドラッグして追加。ここに戻して削除。</translation></message>
+        <message><source>松开鼠标，移出「%1」</source><translation>放して「%1」を外す</translation></message>
+        <message><source>底栏样式</source><translation>下部バーのスタイル</translation></message>
+        <message><source>在预览条上按 Ctrl + 左右键换位，Delete 移出，Ctrl + Z 撤销。无损保存仅在旋转后显示。</source><translation>プレビューでは Ctrl + ←/→ で移動、Delete で削除、Ctrl + Z で元に戻します。回転後にロスレス保存が表示されます。</translation></message>
+        <message><source>底栏按钮布局未能即时生效：%1（已恢复原值）</source><translation>下部バーの配置を適用できません（%1）。元の配置に戻しました。</translation></message>
+        <message><source>底栏与工具栏</source><translation>下部バーとツールバー</translation></message>
+        <message><source>恢复本页默认</source><translation>このページをリセット</translation></message>
+        <message><source>全部恢复默认</source><translation>すべてリセット</translation></message>
+        <message><source>完成</source><translation>完了</translation></message>
+        <message><source>修改即时生效</source><translation>すぐに反映</translation></message>
+        <message><source>普通设置修改后立即生效；仅热键改绑需要点击保存</source><translation>設定はすぐに反映されます。ショートカットの変更のみ保存が必要です。</translation></message>
+        <message><source>主题与材质</source><translation>テーマと素材</translation></message>
+        <message><source>渲染与画质</source><translation>描画と画質</translation></message>
+        <message><source>%1 格</source><translation>%1 枠</translation></message>
+        <message><source>关闭</source><translation>閉じる</translation></message>
+        <message><source>已切换为「%1」</source><translation>「%1」に切り替えました</translation></message>
+        <message><source>是否把「%1」页恢复为默认设置？
+只重置这一页，其它页保持不动；会立即写入配置。</source><translation>「%1」を初期設定に戻しますか？
+このページだけが変更され、すぐに保存されます。</translation></message>
+        <message><source>是否要初始化所有设置？
+所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>すべての設定をリセットしますか？
+すべてのページがすぐに初期状態に戻り、取り消せません。このページだけの場合は上部の「このページをリセット」を使ってください。</translation></message>
+    </context>
         <context>
         <name>ThumbnailBrowser</name>
         <message>
@@ -5414,6 +5604,469 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>閉じる</translation>
+        </message>
+    </context>
+    <context>
+        <name>MenuHints</name>
+        <message>
+            <source>选择要打开的图片或文件夹</source>
+            <translation>開く画像またはフォルダーを選択します</translation>
+        </message>
+        <message>
+            <source>输入图片序号，跳到当前列表中的那一张</source>
+            <translation>画像番号を入力して、現在の一覧の該当する画像に移動します</translation>
+        </message>
+        <message>
+            <source>在资源管理器中选中图片或其所在的压缩包</source>
+            <translation>エクスプローラーで画像または画像を含む圧縮ファイルを選択します</translation>
+        </message>
+        <message>
+            <source>显示或隐藏图片信息、拍摄参数和性能数据</source>
+            <translation>画像情報、撮影設定、パフォーマンスデータの表示と非表示を切り替えます</translation>
+        </message>
+        <message>
+            <source>复制整张图像，动图复制当前帧</source>
+            <translation>画像全体をコピーします。アニメーションの場合は現在のフレームをコピーします</translation>
+        </message>
+        <message>
+            <source>将图片的拍摄信息复制为文本</source>
+            <translation>画像の撮影情報をテキストとしてコピーします</translation>
+        </message>
+        <message>
+            <source>复制完整路径，包含文件名和扩展名</source>
+            <translation>ファイル名と拡張子を含むフルパスをコピーします</translation>
+        </message>
+        <message>
+            <source>只复制画布上当前看得到的区域</source>
+            <translation>キャンバスに現在表示されている範囲だけをコピーします</translation>
+        </message>
+        <message>
+            <source>复制图片文件，可直接粘贴到文件夹</source>
+            <translation>画像ファイルをコピーします。フォルダーに直接貼り付けられます</translation>
+        </message>
+        <message>
+            <source>更改当前图片的文件名</source>
+            <translation>現在の画像のファイル名を変更します</translation>
+        </message>
+        <message>
+            <source>让查看器保持在其他窗口上方</source>
+            <translation>ビューアーを常に他のウィンドウの手前に表示します</translation>
+        </message>
+        <message>
+            <source>按位置跳转，或切换到相邻文件夹</source>
+            <translation>一覧内の指定した位置に移動するか、前後のフォルダーに切り替えます</translation>
+        </message>
+        <message>
+            <source>查看列表中的下一张图片</source>
+            <translation>一覧の次の画像を表示します</translation>
+        </message>
+        <message>
+            <source>查看列表中的上一张图片</source>
+            <translation>一覧の前の画像を表示します</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的第一张图片</source>
+            <translation>現在の一覧の最初の画像に移動します</translation>
+        </message>
+        <message>
+            <source>跳到当前列表的最后一张图片</source>
+            <translation>現在の一覧の最後の画像に移動します</translation>
+        </message>
+        <message>
+            <source>向列表末尾跳 10 张</source>
+            <translation>一覧の末尾に向かって 10 枚進みます</translation>
+        </message>
+        <message>
+            <source>向列表开头跳 10 张</source>
+            <translation>一覧の先頭に向かって 10 枚戻ります</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之后的图片中随机选一张</source>
+            <translation>現在の位置より後の画像を優先して、ランダムに 1 枚選びます</translation>
+        </message>
+        <message>
+            <source>优先从当前位置之前的图片中随机选一张</source>
+            <translation>現在の位置より前の画像を優先して、ランダムに 1 枚選びます</translation>
+        </message>
+        <message>
+            <source>切换到下一个图片文件夹</source>
+            <translation>次の画像フォルダーに切り替えます</translation>
+        </message>
+        <message>
+            <source>切换到上一个图片文件夹</source>
+            <translation>前の画像フォルダーに切り替えます</translation>
+        </message>
+        <message>
+            <source>选择图片的排列依据和顺序</source>
+            <translation>画像の並べ替えの基準と順序を選択します</translation>
+        </message>
+        <message>
+            <source>按文件名排列图片</source>
+            <translation>画像をファイル名順に並べ替えます</translation>
+        </message>
+        <message>
+            <source>按文件的最后修改时间排列</source>
+            <translation>ファイルの最終更新日時順に並べ替えます</translation>
+        </message>
+        <message>
+            <source>按文件占用的空间排列</source>
+            <translation>ファイルサイズ順に並べ替えます</translation>
+        </message>
+        <message>
+            <source>按文件扩展名排列</source>
+            <translation>ファイルの拡張子順に並べ替えます</translation>
+        </message>
+        <message>
+            <source>勾选后按降序排列，取消勾选恢复升序</source>
+            <translation>オンにすると降順、オフにすると昇順に並べ替えます</translation>
+        </message>
+        <message>
+            <source>选择原大、适合窗口或双页浏览</source>
+            <translation>実際のサイズ、ウィンドウに合わせる、見開き表示から選択します</translation>
+        </message>
+        <message>
+            <source>以 100% 缩放查看图片</source>
+            <translation>画像を倍率 100% で表示します</translation>
+        </message>
+        <message>
+            <source>等比缩放，让整张图片放进窗口</source>
+            <translation>縦横比を保ったまま画像全体をウィンドウに収めます</translation>
+        </message>
+        <message>
+            <source>按窗口宽度缩放，长图可上下滚动查看</source>
+            <translation>ウィンドウの幅に合わせて表示します。縦長の画像は上下にスクロールできます</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从左向右阅读</source>
+            <translation>2 ページを並べて左から右に読みます</translation>
+        </message>
+        <message>
+            <source>并排显示两页，从右向左阅读</source>
+            <translation>2 ページを並べて右から左に読みます</translation>
+        </message>
+        <message>
+            <source>调整显示比例，或让下一张沿用当前比例</source>
+            <translation>表示倍率を変更するか、次の画像でも現在の倍率を維持します</translation>
+        </message>
+        <message>
+            <source>放大当前画面，查看细节</source>
+            <translation>表示を拡大して細部を確認します</translation>
+        </message>
+        <message>
+            <source>缩小当前画面，查看更多内容</source>
+            <translation>表示を縮小してより広い範囲を確認します</translation>
+        </message>
+        <message>
+            <source>切换图片时保留当前缩放比例</source>
+            <translation>画像を切り替えても現在の表示倍率を維持します</translation>
+        </message>
+        <message>
+            <source>将显示比例恢复到 100%</source>
+            <translation>表示倍率を 100% に戻します</translation>
+        </message>
+        <message>
+            <source>将缩放比例增加 1 个百分点</source>
+            <translation>表示倍率を 1 ポイント上げます</translation>
+        </message>
+        <message>
+            <source>将缩放比例减少 1 个百分点</source>
+            <translation>表示倍率を 1 ポイント下げます</translation>
+        </message>
+        <message>
+            <source>设置同名 RAW 和 JPG 的显示方式</source>
+            <translation>同名の RAW ファイルと JPG ファイルの表示方法を設定します</translation>
+        </message>
+        <message>
+            <source>将同名 RAW 和 JPG 合并成一个浏览项</source>
+            <translation>同名の RAW ファイルと JPG ファイルを 1 つの項目にまとめます</translation>
+        </message>
+        <message>
+            <source>分组时优先显示 RAW，取消勾选则优先显示 JPG</source>
+            <translation>グループ表示で RAW を優先します。オフにすると JPG を優先します</translation>
+        </message>
+        <message>
+            <source>在全景查看器中环视这张图片</source>
+            <translation>パノラマビューアーで画像を見回します</translation>
+        </message>
+        <message>
+            <source>播放实况照片，逐帧查看并保存选中的画面</source>
+            <translation>Live Photos を再生し、コマ送りで確認して選んだフレームを保存します</translation>
+        </message>
+        <message>
+            <source>将实况照片中的视频单独保存</source>
+            <translation>Live Photos の動画を別ファイルとして保存します</translation>
+        </message>
+        <message>
+            <source>选择缩放图片时的采样方式</source>
+            <translation>画像の拡大縮小に使うサンプリング方法を選択します</translation>
+        </message>
+        <message>
+            <source>采用双线性插值，优先保证缩放流畅</source>
+            <translation>バイリニア補間を使い、ズーム操作の滑らかさを優先します</translation>
+        </message>
+        <message>
+            <source>采用双三次插值，让缩放后的边缘更平滑</source>
+            <translation>バイキュービック補間を使い、拡大縮小後の輪郭を滑らかにします</translation>
+        </message>
+        <message>
+            <source>采用 Lanczos 插值，保留更多细节</source>
+            <translation>Lanczos 補間を使い、細部をより鮮明に保ちます</translation>
+        </message>
+        <message>
+            <source>调整色调、反色或翻转画面</source>
+            <translation>色調の調整、色の反転、画像の反転を行います</translation>
+        </message>
+        <message>
+            <source>反转画面中各个像素的颜色</source>
+            <translation>画像の各ピクセルの色を反転します</translation>
+        </message>
+        <message>
+            <source>调整中间调的明暗</source>
+            <translation>中間調の明るさを調整します</translation>
+        </message>
+        <message>
+            <source>将画面上下翻转</source>
+            <translation>画像を上下に反転します</translation>
+        </message>
+        <message>
+            <source>将画面左右翻转</source>
+            <translation>画像を左右に反転します</translation>
+        </message>
+        <message>
+            <source>旋转当前图片，或恢复原始方向</source>
+            <translation>現在の画像を回転するか、元の向きに戻します</translation>
+        </message>
+        <message>
+            <source>清除旋转和翻转，恢复图片的原始方向</source>
+            <translation>回転と反転をリセットして画像を元の向きに戻します</translation>
+        </message>
+        <message>
+            <source>将图片向左旋转 90°</source>
+            <translation>画像を左に 90° 回転します</translation>
+        </message>
+        <message>
+            <source>将图片向右旋转 90°</source>
+            <translation>画像を右に 90° 回転します</translation>
+        </message>
+        <message>
+            <source>将图片旋转半圈</source>
+            <translation>画像を 180° 回転します</translation>
+        </message>
+        <message>
+            <source>选择画面的减淡或锐化效果</source>
+            <translation>ソフトまたはシャープの表示エフェクトを選択します</translation>
+        </message>
+        <message>
+            <source>关闭减淡和锐化效果</source>
+            <translation>ソフトとシャープの表示エフェクトをオフにします</translation>
+        </message>
+        <message>
+            <source>让画面颜色更淡</source>
+            <translation>画像の色を淡くします</translation>
+        </message>
+        <message>
+            <source>减淡画面并增强边缘细节</source>
+            <translation>画像の色を淡くして輪郭を強調します</translation>
+        </message>
+        <message>
+            <source>复制文件、用其他程序打开或打印图片</source>
+            <translation>ファイルをコピーするか、別のアプリで開くか、画像を印刷します</translation>
+        </message>
+        <message>
+            <source>将当前图片设为桌面背景</source>
+            <translation>現在の画像をデスクトップの背景に設定します</translation>
+        </message>
+        <message>
+            <source>选择文件的复制位置</source>
+            <translation>ファイルのコピー先を選択します</translation>
+        </message>
+        <message>
+            <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
+            <translation>コピー先のフォルダーを選択します。元のファイルは残り、同名のファイルは上書きされません</translation>
+        </message>
+        <message>
+            <source>选择用于打开图片的程序</source>
+            <translation>画像を開くアプリを選択します</translation>
+        </message>
+        <message>
+            <source>在图像编辑器中打开当前文件</source>
+            <translation>現在のファイルを画像エディターで開きます</translation>
+        </message>
+        <message>
+            <source>打开打印对话框，选择打印机和打印选项</source>
+            <translation>印刷ダイアログを開き、プリンターと印刷オプションを選択します</translation>
+        </message>
+        <message>
+            <source>先查看图片在纸张上的大小和位置</source>
+            <translation>用紙上の画像のサイズと位置をプレビューします</translation>
+        </message>
+        <message>
+            <source>移入回收站。若失败，会先询问是否永久删除</source>
+            <translation>ごみ箱に移動します。移動できない場合は、完全に削除するかどうかを確認します</translation>
+        </message>
+        <message>
+            <source>调整看图、界面、快捷键和菜单等偏好</source>
+            <translation>閲覧方法、画面表示、ショートカットキー、メニューなどを設定します</translation>
+        </message>
+        <message>
+            <source>查看 SoleView 的版本和相关信息</source>
+            <translation>SoleView のバージョンと関連情報を表示します</translation>
+        </message>
+        <message>
+            <source>关闭当前查看器窗口</source>
+            <translation>現在のビューアーウィンドウを閉じます</translation>
+        </message>
+        <message>
+            <source>关闭当前 SoleView 窗口</source>
+            <translation>現在の SoleView ウィンドウを閉じます</translation>
+        </message>
+        <message>
+            <source>隐藏或恢复窗口边框和工具栏</source>
+            <translation>ウィンドウの枠とツールバーを非表示にするか、元に戻します</translation>
+        </message>
+        <message>
+            <source>将图片另存到指定位置，可选择输出格式</source>
+            <translation>画像の保存先と出力形式を指定して別名で保存します</translation>
+        </message>
+        <message>
+            <source>选择每张图片的播放时长，设置循环或随机播放</source>
+            <translation>画像ごとの表示時間を選び、繰り返し再生やシャッフル再生を設定します</translation>
+        </message>
+        <message>
+            <source>停止自动切换图片，停在当前画面</source>
+            <translation>画像の自動切り替えを停止し、現在の画像を表示したままにします</translation>
+        </message>
+        <message>
+            <source>选择后开始播放。播放中选择可更改间隔</source>
+            <translation>選択すると再生を開始します。再生中に選択すると表示間隔を変更できます</translation>
+        </message>
+        <message>
+            <source>播到最后一张后，从第一张继续</source>
+            <translation>最後の画像の後に最初の画像から再生を続けます</translation>
+        </message>
+        <message>
+            <source>每次随机选择下一张图片</source>
+            <translation>次に表示する画像を毎回ランダムに選びます</translation>
+        </message>
+        <message>
+            <source>收藏当前图片，或查看和整理已有书签</source>
+            <translation>現在の画像をブックマークするか、保存済みのブックマークを確認、整理します</translation>
+        </message>
+        <message>
+            <source>把当前图片加入书签，方便下次打开</source>
+            <translation>次回すぐに開けるように現在の画像をブックマークします</translation>
+        </message>
+        <message>
+            <source>移除当前书签，保留图片文件</source>
+            <translation>現在のブックマークを削除します。画像ファイルは残ります</translation>
+        </message>
+        <message>
+            <source>打开书签列表，查看或整理收藏的图片</source>
+            <translation>ブックマークの一覧を開き、登録した画像を確認、整理します</translation>
+        </message>
+        <message>
+            <source>立即清空全部书签，保留图片文件</source>
+            <translation>すべてのブックマークを直ちに消去します。画像ファイルは残ります</translation>
+        </message>
+        <message>
+            <source>打开 SoleView 偏好设置</source>
+            <translation>SoleView の環境設定を開きます</translation>
+        </message>
+        <message>
+            <source>调整图片尺寸、翻转画面或批量转换文件</source>
+            <translation>画像のサイズ変更や反転、ファイルの一括変換を行います</translation>
+        </message>
+        <message>
+            <source>输入百分比，按比例调整整张图片的尺寸</source>
+            <translation>倍率をパーセントで入力し、縦横比を保って画像全体のサイズを変更します</translation>
+        </message>
+        <message>
+            <source>选择多张图片，统一旋转、裁剪或转换格式</source>
+            <translation>複数の画像を選択し、回転、トリミング、形式変換を一括で行います</translation>
+        </message>
+        <message>
+            <source>把当前文件复制或移动到预设文件夹</source>
+            <translation>現在のファイルを設定済みのフォルダーにコピーまたは移動します</translation>
+        </message>
+        <message>
+            <source>复制到指定文件夹，原文件保留在原处</source>
+            <translation>指定したフォルダーにコピーします。元のファイルは元の場所に残ります</translation>
+        </message>
+        <message>
+            <source>移动到指定文件夹，原位置不再保留该文件</source>
+            <translation>指定したフォルダーに移動します。元の場所にファイルは残りません</translation>
+        </message>
+        <message>
+            <source>显示或隐藏常用图片文件夹面板</source>
+            <translation>よく使う画像フォルダーのパネルの表示と非表示を切り替えます</translation>
+        </message>
+        <message>
+            <source>打开偏好设置，在“浏览”中配置图片文件夹</source>
+            <translation>環境設定を開き、［閲覧］で画像フォルダーを設定します</translation>
+        </message>
+        <message>
+            <source>在文件资源管理器中打开第一个预设文件夹</source>
+            <translation>設定済みの最初のフォルダーをエクスプローラーで開きます</translation>
+        </message>
+        <message>
+            <source>浏览图片、切换面板或调整窗口显示方式</source>
+            <translation>画像の閲覧、パネルの切り替え、ウィンドウの表示方法の変更を行います</translation>
+        </message>
+        <message>
+            <source>显示或隐藏缩略图胶片栏</source>
+            <translation>サムネイルのフィルムストリップの表示と非表示を切り替えます</translation>
+        </message>
+        <message>
+            <source>放大图片时，用小地图查看当前画面的位置</source>
+            <translation>画像の拡大時にミニマップで現在の表示位置を確認します</translation>
+        </message>
+        <message>
+            <source>用缩略图网格浏览当前列表</source>
+            <translation>現在の一覧をサムネイルのグリッドで表示します</translation>
+        </message>
+        <message>
+            <source>显示或隐藏当前 PSD 文件的图层面板</source>
+            <translation>現在の PSD ファイルのレイヤーパネルの表示と非表示を切り替えます</translation>
+        </message>
+        <message>
+            <source>查看动图的上一帧</source>
+            <translation>アニメーションの前のフレームを表示します</translation>
+        </message>
+        <message>
+            <source>查看动图的下一帧</source>
+            <translation>アニメーションの次のフレームを表示します</translation>
+        </message>
+        <message>
+            <source>并排查看两张图片，比较细节</source>
+            <translation>2 枚の画像を並べて細部を比較します</translation>
+        </message>
+        <message>
+            <source>进入或退出全屏查看</source>
+            <translation>全画面表示を開始または終了します</translation>
+        </message>
+        <message>
+            <source>切换图片时保持窗口大小不变</source>
+            <translation>画像を切り替えてもウィンドウのサイズを維持します</translation>
+        </message>
+        <message>
+            <source>调整浏览方式、缩放、旋转、排序和显示效果</source>
+            <translation>閲覧方法、ズーム、回転、並べ替え、表示エフェクトを調整します</translation>
+        </message>
+        <message>
+            <source>允许小图放大到适合窗口的尺寸</source>
+            <translation>小さな画像をウィンドウに収まる大きさまで拡大できるようにします</translation>
+        </message>
+        <message>
+            <source>勾选使用深色界面，取消勾选切换到浅色</source>
+            <translation>オンにするとダークモード、オフにするとライトモードに切り替えます</translation>
+        </message>
+        <message>
+            <source>让顶部工具栏保持可见，移开鼠标后也不收起</source>
+            <translation>マウスポインターを離しても上部のツールバーを表示したままにします</translation>
+        </message>
+        <message>
+            <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
+            <translation>マウスポインターを離しても下部の操作バーを表示したままにします</translation>
         </message>
     </context>
 </TS>

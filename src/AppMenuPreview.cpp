@@ -409,6 +409,25 @@ void AppMenuPreview::setLocalizeOutlineFn(std::function<void(const QString &)> f
     m_localizeOutline = std::move(fn);
 }
 
+QStringList AppMenuPreview::probeItems(const QString &container) const
+{
+    // 读实际渲染模型，探针不能重新推算一份“预期”顺序。
+    QStringList ids;
+    if (container == QLatin1String("main") || container == QLatin1String("quick")) {
+        const bool quick = container == QLatin1String("quick");
+        for (const auto &row : m_rows)
+            if (!row.separator && row.quick == quick)
+                ids.append(row.id);
+    } else {
+        const auto found = m_children.constFind(container);
+        if (found != m_children.cend())
+            for (const auto &row : *found)
+                if (!row.separator)
+                    ids.append(row.id);
+    }
+    return ids;
+}
+
 QRect AppMenuPreview::probeRowRect(const QString &id)
 {
     rebuildGeometry();

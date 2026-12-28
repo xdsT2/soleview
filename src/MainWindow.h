@@ -371,14 +371,6 @@ private:
     // 浏览与显示 / 参数 / 窗口与应用）。每次弹出重建，勾选态取真实运行态。
     QMenu *buildHamburgerMenu();
 
-    // 冒烟探针专用：把 MainWindow.cpp 匿名命名空间里的菜单辅助函数转出一层，
-    // 供 MainWindow.Smoke.cpp 调用（一行转发，无逻辑）。
-    StyledMenu *smokeMakeHamburgerMenu(QWidget *parent, int minWidth, bool nested);
-    void smokeMarkTopBarMenu(QMenu *menu);
-    bool smokeIsTopBarPopup(QWidget *popup);
-    QMenu *smokeFindSubmenuDeep(const QList<QAction *> &acts,
-                                const std::function<bool(QMenu *)> &match);
-
     void applyRuntimeSettings();
     void setupPsdDocument(const QString &path);
     void clearPsdDocument();
@@ -567,9 +559,11 @@ private:
                            int duration, bool animate);
     void toggleTopLock();
     void toggleDockLock();
-    // 底栏「更多」：当前档位收起的命令弹成 Fluent 菜单。内容取自
-    // ControlBar::hiddenActionIds()，动作与快捷键沿用命令注册表，勾选/禁用态同源。
+    // MainWindow.DockMenu.cpp — 默认与自定义布局共用一次弹层生命周期。
     void showDockMoreMenu(const QPoint &globalPos);
+    void populateDefaultDockMenu(StyledMenu *menu);
+    void addDockButton(StyledMenu *menu, const QString &key);
+    void addDockCommand(StyledMenu *menu, const char *id, const char *icon);
     // #9 自定义布局里的普通命令按钮：key → 已有命令（不新增命令体系）。
     void onDockCommand(const QString &key);
     void updateChromeProximity();
@@ -608,6 +602,8 @@ private:
     // 打开设置时把运行态（有图、勾选、互斥当前值、可用性）一次性推给
     // 「查看器右键菜单」的常驻预览，避免设置页自己维护第二份动作真源。
     void pushAppMenuRunState(SettingsDialog *dlg);
+    bool hasLivePhotoForMenu() const;
+    QHash<QString, QString> appMenuShortcutOverrides() const;
 
     QAction *actSettings = nullptr;
     QAction *actFavorite = nullptr;

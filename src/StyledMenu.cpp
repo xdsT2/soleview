@@ -5,11 +5,13 @@
 #include "StyledMenu.h"
 
 #include "MenuIcons.h"
+#include "MenuHints.h"
 #include "UiStyle.h"
 #include "HudShell.h"
 
 #include <QActionGroup>
 #include <QGuiApplication>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -18,6 +20,7 @@
 #include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
+#include <QTextLayout>
 #include <QToolTip>
 
 namespace {
@@ -136,9 +139,30 @@ void StyledMenu::setStyleExtra(const QString &extra)
     setStyleSheet(merged);
 }
 
-void StyledMenu::setActionIcon(const QAction *action, const char *iconId)
+void StyledMenu::setActionIcon(const QAction *action, const char *iconId, const char *hintId)
 {
-    m_actionIcons.insert(action, QString::fromLatin1(iconId));
+    m_items[action].icon = QString::fromLatin1(iconId);
+    if (hintId)
+        setHintId(action, hintId);
+}
+
+void StyledMenu::setActionLabel(const QAction *action, const QString &label)
+{
+    m_items[action].label = label;
+}
+
+void StyledMenu::setHintId(const QAction *action, const char *hintId)
+{
+    m_items[action].hintId = QString::fromLatin1(hintId);
+}
+
+QString StyledMenu::itemHint(const QAction *action) const
+{
+    if (!action || action->isSeparator())
+        return {};
+    const auto found = m_items.constFind(action);
+    return MenuHints::forCommand(found == m_items.cend() || found->hintId.isEmpty()
+                                   ? propText(action, kIdProp) : found->hintId);
 }
 
 bool StyledMenu::isNonBodyAction(const QAction *) const
@@ -148,12 +172,30 @@ bool StyledMenu::isNonBodyAction(const QAction *) const
 
 QString StyledMenu::displayLabel(const QAction *action) const
 {
+    const auto item = m_items.constFind(action);
+    if (item != m_items.cend() && !item->label.isEmpty())
+        return item->label;
     if (m_presentation == Presentation::ContextMenu) {
         const QString label = propText(action, kLabelProp);
         if (!label.isEmpty())
             return label;
     }
-    return action->text().section(QLatin1Char('\t'), 0, 0);
+    QString label = action->text().section(QLatin1Char('\t'), 0, 0);
+    // 复用菜单栏动作时去掉自绘菜单不会解析的助记符，保留真实文件名中的 &。
+    if (action->parent() != this && !action->menu()) {
+        const qsizetype marker = label.lastIndexOf(QLatin1String("(&"));
+        if (marker >= 0 && marker + 3 < label.size()
+            && (label.at(marker + 2).isLetterOrNumber() || label.at(marker + 2) == u'+'
+                || label.at(marker + 2) == u'-')
+            && label.at(marker + 3) == u')') {
+            label.remove(marker, 4);
+            label = label.trimmed();
+        }
+        if (label.startsWith(u'&') && !label.startsWith(QLatin1String("&&")))
+            label.remove(0, 1);
+        label.replace(QLatin1String("&&"), QLatin1String("&"));
+    }
+    return label;
 }
 
 QString StyledMenu::displayShortcut(const QAction *action) const
@@ -223,8 +265,8 @@ QString StyledMenu::actionToolTip(const QAction *a, const QRect &row,
                                          : shortcutRight - (mark ? kCheckColW : 6);
     const int labelAvail = qMax(0, int(labelRight - x));
     const int scAvail = hasShortcut ? qMax(0, int(shortcutRight - shortcutLeft)) : 0;
-    const bool labelTrunc = labelAvail > 0
-        && fmL.elidedText(label, Qt::ElideRight, labelAvail) != label;
+    const bool labelTrunc = !label.isEmpty() && (labelAvail == 0
+        || fmL.elidedText(label, Qt::ElideRight, labelAvail) != label);
     const bool scTrunc = hasShortcut
         && fmS.elidedText(shortcut, Qt::ElideRight, scAvail) != shortcut;
 
@@ -235,6 +277,9 @@ QString StyledMenu::actionToolTip(const QAction *a, const QRect &row,
     if (scTrunc) {
         tip = tip.isEmpty() ? shortcut : tip + QStringLiteral("\n") + shortcut;
     }
+    const QString description = itemHint(a);
+    if (!description.isEmpty() && description != tip)
+        tip = tip.isEmpty() ? description : tip + u'\n' + description;
     return tip;
 }
 
@@ -305,12 +350,60 @@ void StyledMenu::refreshToolTips()
     const bool shortcutCol = hasShortcutColumn(acts);
     const bool arrowCol = hasArrowColumn(acts);
     for (QAction *a : acts) {
-        if (a->isSeparator() || isNonBodyAction(a)) {
+        // 主窗 QAction 可能还在别处显示。菜单的宽度、语言与提示不得改写共享动作。
+        if (a->parent() != this || a->isSeparator() || isNonBodyAction(a)) {
             continue;
         }
         const QRect row = actionGeometry(a);
         a->setToolTip(actionToolTip(a, row, shortcutCol, arrowCol, fmL, fmS));
     }
+}
+
+void StyledMenu::showMenuTip(QHelpEvent *event, const QString &text, const QRect &area)
+{
+    if (text.isEmpty() || !toolTipsVisible()) {
+        QToolTip::hideText();
+        event->ignore();
+        return;
+    }
+    // 控制说明行宽，长文件名和多语言长句都按实际字体断行。
+    QStringList lines;
+    for (const auto &part : text.split(u'\n')) {
+        QTextLayout layout(part, QToolTip::font());
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        for (;;) {
+            auto line = layout.createLine();
+            if (!line.isValid())
+                break;
+            line.setLineWidth(324);
+            lines.append(part.mid(line.textStart(), line.textLength()).trimmed());
+        }
+        layout.endLayout();
+    }
+    QToolTip::showText(event->globalPos(), lines.join(u'\n'), this, area);
+    event->accept();
+}
+
+bool StyledMenu::event(QEvent *event)
+{
+    if (event->type() != QEvent::ToolTip)
+        return QMenu::event(event);
+    auto *help = static_cast<QHelpEvent *>(event);
+    auto *a = actionAt(help->pos());
+    if (!a || a->isSeparator() || isNonBodyAction(a)) {
+        showMenuTip(help, {}, {});
+        return true;
+    }
+    const auto acts = actions();
+    const QRect row = actionGeometry(a);
+    const QString text = actionToolTip(a, row, hasShortcutColumn(acts), hasArrowColumn(acts),
+                                       QFontMetrics(UiStyle::font(labelFontPx())),
+                                       QFontMetrics(UiStyle::font(shortcutFontPx())));
+    showMenuTip(help, text, row);
+    return true;
 }
 
 void StyledMenu::showEvent(QShowEvent *event)
@@ -454,7 +547,7 @@ void StyledMenu::paintRows(QPainter &p)
         const QRectF capsule(rowX, row.top(), rowW, row.height());
         const bool enabled = a->isEnabled();
         const bool context = m_presentation == Presentation::ContextMenu;
-        const QString iconId = context ? propText(a, kIconProp) : m_actionIcons.value(a);
+        const QString iconId = context ? propText(a, kIconProp) : m_items.value(a).icon;
         const bool danger = hasFlag(a, kDangerProp)
                             || (!context && (iconId == QLatin1String("trash")
                                              || iconId == QLatin1String("delete")));

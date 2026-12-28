@@ -3,7 +3,8 @@
 // 三档不超可用宽，保留轨道，均不常驻页码。
 // #44：翻页两键相邻且统一排在进度区左侧（宽/中/窄三档都要断言）。
 // 离屏 QApplication，不依赖真实光标。
-#include "Chrome.h"
+#include "ControlBar.h"
+#include "DockLayout.h"
 
 #include <QApplication>
 #include <QRect>
@@ -44,7 +45,7 @@ static bool hasHidden(const QVector<int> &ids, int id)
 static QVector<Item> parseItems(const QString &dump)
 {
     QVector<Item> out;
-    QRegularExpression re(QStringLiteral(R"((\d+):(-?\d+),(-?\d+),(-?\d+),(-?\d+))"));
+    static const QRegularExpression re(QStringLiteral(R"((\d+):(-?\d+),(-?\d+),(-?\d+),(-?\d+))"));
     auto it = re.globalMatch(dump);
     while (it.hasNext()) {
         const auto m = it.next();
@@ -76,6 +77,64 @@ static void checkNavAdjacent(const QVector<Item> &items)
     const int gap = next->rect.left() - prev->rect.right() - 1;
     CHECK(gap >= 1 && gap <= 8);
     CHECK(next->rect.left() >= prev->rect.right() + 1);
+}
+
+static void verifyCustomFit(Style style, bool pending)
+{
+    Chrome::ControlBar bar;
+    bar.setStyle(style);
+    bar.setSavePending(pending);
+    QStringList full = DockLayout::availablePalette({});
+    full.insert(2, QStringLiteral("sep"));
+    full.insert(7, QStringLiteral("pager")); // 翻页组可以放在中间
+    full.insert(10, QStringLiteral("sep"));
+    full.append(QStringLiteral("lock"));
+    bar.setButtonLayout(full);
+
+    int previousHidden = full.size();
+    for (int width = 160; width <= 1200; width += 3) {
+        bar.setAvailableWidth(width);
+        // 先取 hiddenKeys，不能依赖先绘制或先访问 layoutDump。
+        const auto hidden = bar.hiddenKeys();
+        const auto items = parseItems(bar.layoutDump());
+        CHECK(bar.buttonLayout() == full);
+        CHECK(bar.width() <= width && (style != Style::Edge || bar.width() == width));
+        CHECK(hidden.size() <= previousHidden);
+        previousHidden = hidden.size();
+        CHECK(hidden.isEmpty() == bar.moreButtonRect().isEmpty());
+        CHECK(bar.itemRectFor("save_lossless").isValid() == pending);
+        CHECK(!hidden.contains("save_lossless"));
+        CHECK(findItem(items, ActLock) && items.last().act == ActLock);
+        CHECK(findItem(items, ActSlider));
+        CHECK(bar.progressRect().width() == bar.trackWidth());
+        if (width >= 238)
+            CHECK(bar.trackWidth() >= 48);
+        checkNavAdjacent(items);
+        int end = -1;
+        for (const auto &item : items) {
+            CHECK(item.rect.isValid() && item.rect.left() > end);
+            CHECK(bar.rect().contains(item.rect));
+            end = item.rect.right();
+        }
+        // 有效动作恰好出现一次。普通按钮优先保留左端，更多也保持自定义顺序。
+        QStringList expectedHidden;
+        for (const QString &key : full) {
+            if (DockLayout::kindOf(key) != DockLayout::Kind::Action || key == "save_lossless")
+                continue;
+            if (bar.itemRectFor(key).isEmpty())
+                expectedHidden.append(key);
+            else
+                CHECK(expectedHidden.isEmpty());
+        }
+        CHECK(hidden == expectedHidden);
+        if (width == 580)
+            CHECK(!hidden.isEmpty() && !bar.itemRectFor("open").isEmpty());
+    }
+    CHECK(bar.hiddenKeys().isEmpty());
+    bar.setAvailableWidth(360);
+    CHECK(!bar.hiddenKeys().isEmpty() && !bar.itemRectFor("open").isEmpty());
+    bar.setAvailableWidth(1250);
+    CHECK(bar.hiddenKeys().isEmpty() && bar.buttonLayout() == full);
 }
 
 int main(int argc, char **argv)
@@ -241,6 +300,11 @@ int main(int argc, char **argv)
         bar.setPage(1, 500);
         bar.setAvailableWidth(1600);
         CHECK(bar.trackWidth() > 0);
+    }
+
+    for (Style style : { Style::Floating, Style::Capsule, Style::Edge }) {
+        verifyCustomFit(style, false);
+        verifyCustomFit(style, true);
     }
 
     if (g_failures != 0) {

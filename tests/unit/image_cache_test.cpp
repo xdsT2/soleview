@@ -16,10 +16,14 @@
 #include "PerfProbe.h"
 #include "RawImageLoader.h"
 #include "TileRowPump.h"
+#include "OverviewProbeChecks.h"
 
 #include <QApplication>
 #include <QColorSpace>
+#include <QDateTime>
 #include <QDir>
+#include <QSemaphore>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -358,6 +362,117 @@ QString writeMultiPageTiff(const QTemporaryDir &dir, const QString &name)
     return path;
 }
 
+// 启动预解码与顺序翻页的交界。独立运行以免共享缓存和先前测试的配置。
+int checkOpenPipeline(const QTemporaryDir &tmp)
+{
+    const auto first = writePng(tmp, "first.png", {72, 48}, Qt::blue);
+    const auto second = writePng(tmp, "second.png", {87, 54}, Qt::red);
+    const auto expected = BootPreloader::optionsFromConfig();
+    QImage frame;
+
+    // 修改时间只差 300 ms，文件长度相同。即使解码尚未完成，也不能复用旧快照。
+    auto stamp = [&](qint64 ms) {
+        QFile f(first);
+        CHECK(f.open(QIODevice::ReadWrite));
+        CHECK(f.setFileTime(QDateTime::fromMSecsSinceEpoch(ms), QFileDevice::FileModificationTime));
+        f.close();
+        return QFileInfo(first).lastModified().toMSecsSinceEpoch();
+    };
+    const auto a = stamp(1700000000100LL);
+    BootPreloader::start(first);
+    const auto b = stamp(1700000000400LL);
+    if (a != b)
+        CHECK(!BootPreloader::takeBlocking(first, &frame, 3000, expected));
+    BootPreloader::reset();
+
+    {
+        ImageCache cache;
+        cache.requestFull(first, {}, true);
+        CHECK(waitUntil(cache, [&]() { return cache.cacheFresh(first); }));
+        const auto c = stamp(1700000000700LL);
+        if (c != b)
+            CHECK(cache.cachedFull(first).isNull());
+    }
+
+    // A 仍在解码，另一个消费者在等 A，此时 B 取代 A。旧消费者及迟到的
+    // A 完成信号都不能清掉 B。刻意加一段可控的解码延迟覆盖交错顺序。
+    qputenv("SOLEVIEW_BOOT_PRELOAD_DELAY_MS", "400");
+    BootPreloader::start(first);
+    QSemaphore entered;
+    auto oldConsumer = QtConcurrent::run([&]() {
+        QImage old;
+        entered.release();
+        return BootPreloader::takeBlocking(first, &old, 2500, expected);
+    });
+    CHECK(entered.tryAcquire(1, 3000));
+    pump(70);
+    BootPreloader::start(second);
+    CHECK(!oldConsumer.result());
+    CHECK(BootPreloader::takeBlocking(second, &frame, 3000, expected));
+    CHECK(frame.size() == QSize(87, 54));
+    CHECK(!BootPreloader::take(second, &frame));
+    qputenv("SOLEVIEW_BOOT_PRELOAD_DELAY_MS", "");
+    BootPreloader::reset();
+
+    // 视口大于原图时，快帧不应把几十像素的小图放大到整窗。
+    // 顺序翻页即使选择了仅预览，也必须回到原始尺寸，全图不能丢。
+    const auto tiny = tmp.filePath("tiny.jpg");
+    QImage src(36, 24, QImage::Format_RGB32);
+    src.fill(Qt::green);
+    CHECK(src.save(tiny, "JPEG"));
+    Config::instance().settings().setValue("config/decode/viewport_scaled", true);
+    ImageCache cache;
+    cache.setPreviewModeLive(true, true);
+    Collector collector;
+    collector.attach(cache);
+    QSize preview;
+    QObject::connect(&cache, &ImageCache::previewReady, &cache,
+                     [&](const QString &, const QImage &img) { preview = img.size(); });
+    cache.requestFull(tiny, QSize(1080, 720), false, true);
+    CHECK(waitUntil(cache, [&]() { return !collector.fullSizes.isEmpty() || preview.isValid(); }));
+    CHECK(!preview.isValid());
+    CHECK(collector.fullSizes.value(0) == src.size());
+
+    // Orientation 6 需要先交换缩放尺寸，解码后才能得到竖向视口预览。
+    const auto portrait = tmp.filePath("rotated.jpg");
+    QImage landscape(360, 240, QImage::Format_RGB32);
+    landscape.fill(Qt::blue);
+    CHECK(landscape.save(portrait, "JPEG"));
+    QFile f(portrait);
+    CHECK(f.open(QIODevice::ReadOnly));
+    QByteArray bytes = f.readAll();
+    f.close();
+    bytes.insert(2, QByteArray::fromHex(
+        "ffe10022" "457869660000" "49492a0008000000" "0100"
+        "120103000100000006000000" "00000000"));
+    CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    CHECK(f.write(bytes) == bytes.size());
+    f.close();
+    CHECK(QImageReader(portrait).transformation() == QImageIOHandler::TransformationRotate90);
+    preview = {};
+    collector.fullSizes.clear();
+    cache.requestFull(portrait, QSize(160, 120), true, true);
+    CHECK(waitUntil(cache, [&]() { return preview.isValid() || !collector.fullSizes.isEmpty(); }));
+    CHECK(preview == QSize(80, 120));
+
+    // 就绪帧略大于最小缓存上限。缓存可以拒收，但当前目标不应重解。
+    {
+        const QSize dimensions(4128, 4096);
+        const auto uncached = writePng(tmp, "large-frame.png", dimensions, Qt::cyan);
+        ImageCache smallCache;
+        smallCache.setFullCacheLimit(64);
+        Collector one;
+        one.attach(smallCache);
+        BootPreloader::start(uncached);
+        CHECK(DecodeService::instance().pool()->waitForDone(8000));
+        smallCache.requestFull(uncached, {}, true);
+        CHECK(one.fullSizes.size() == 1 && one.fullSizes.first() == dimensions);
+        CHECK(smallCache.fullCacheBytes() == 0 && !smallCache.cacheFresh(uncached));
+        CHECK(smallCache.isIdle());
+    }
+    return g_failures ? 1 : 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -373,6 +488,10 @@ int main(int argc, char **argv)
     qputenv("SOLEVIEW_PERF_LOG", perfLog.toLocal8Bit());
 
     QApplication app(argc, argv);
+    if (app.arguments().contains(QStringLiteral("--open-pipeline")))
+        return checkOpenPipeline(tmp);
+    if (app.arguments().contains(QStringLiteral("--overview-probe")))
+        return OverviewProbeChecks::run(tmp);
 
     // —— 用例 1：异步交付（路径/尺寸正确）+ 命中/未命中计数 + pending/idle 读数 ——
     {

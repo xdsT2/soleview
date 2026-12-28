@@ -10,7 +10,7 @@
 // 影响成帧的选项」全部一致，直接复用结果，不再做第二次全量解码。
 //
 // 边界（本版刻意不做）：
-//   · 只覆盖命令行传入的单图；空启动、恢复会话、多文件、包内条目一律不预解码；
+//   · 只覆盖命令行明确打开的首张本地图；UNC、空启动、恢复会话和包内条目跳过；
 //   · RAW / PSD / SVG / 依赖视口尺寸的 WMF/EMF 跳过，交给既有加载路径；
 //   · 超 DecodeLimits 门限的文件不预解码（防止后台 OOM），仍走原拒绝路径；
 //   · 结果只在 take()/takeBlocking() 时消费一次；过期、选项变化、路径不符、
@@ -35,7 +35,8 @@ void start(const QString &path);
 // 命中则把结果写进 *out 并消费掉；路径/图源/选项任一不符返回 false（并作废）。
 bool take(const QString &path, QImage *out);
 
-// 供解码 worker（非 GUI 线程）使用：同一路径的预解码还在飞时，最多等 timeoutMs。
+// 供解码 worker 使用：同一路径的预解码还在飞时，最多等 timeoutMs。
+// 只消费或取消本次认领的请求，不会影响等待期间替换进来的新任务。
 // 命中返回 true 并消费结果；超时/不符返回 false，调用方走自己的解码路径。
 // expected 必须由主线程在提交任务时快照好传入——worker 不读 QSettings。
 bool takeBlocking(const QString &path, QImage *out, int timeoutMs,

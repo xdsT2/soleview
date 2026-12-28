@@ -1,19 +1,77 @@
 # SoleView 架构
 
-> 当前版本 **0.9.4**（2026-12-21 发布，tag `v0.9.4`；全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView）。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
+> 当前版本 **0.9.5**（2026-12-28 发布，tag `v0.9.5`）。全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
+
+## 打开图片和首次绘制
+
+| 现象 | 从这里读起 | 回归 |
+|---|---|---|
+| 首次显示前的字体匹配 | [UiFont.h](src/UiFont.h) 用界面语言选择主字体，缺字体时保留候选列表 | `uifont.pure` |
+| 从资源管理器启动、连续改选文件 | [BootPreloader.cpp](src/BootPreloader.cpp) 管预读和取消，[ImageSourceStamp.h](src/ImageSourceStamp.h) 用毫秒时间与文件长度验证复用 | `open-pipeline.pure` |
+| 小图迟迟不出、旋转预览尺寸、原图缓存 | [ImageCache.Preview.cpp](src/ImageCache.Preview.cpp) 处理预览，[ImageCache.Frames.cpp](src/ImageCache.Frames.cpp) 保存像素与文件信息，[ImageCache.cpp](src/ImageCache.cpp) 调度解码和交付 | `open-pipeline.pure` |
+| 大型分块 TIFF 整图解码 | [TiffFullFrame.cpp](src/TiffFullFrame.cpp) 检查布局与 ICC，借用空闲解码线程。准入条件和验证方式见[图像管线](docs/IMAGE-PIPELINE.md) | `tiled-parallel.pure` |
+| 大文件夹的概览排序、分组、选中项 | [OverviewPanel.cpp](src/OverviewPanel.cpp) 按需取元数据和分批重排，[ImageProbe.cpp](src/ImageProbe.cpp) 读文件头 | `overview-probe.widgets` |
+
+启用 `SOLEVIEW_PERF_LOG` 时，`first-paint` 记录带图的首次绘制开始。比较两版时让进程逐个运行，固定界面语言、文件、缩放和视图模式，交替新旧顺序。先预热再看中位数，另看 `show-preview` 与 `show-full` 区分预览和全图。屏幕实际显示时间及系统重启后的冷盘延迟需要单独测量。
+
+## 设置和底栏
+
+从 [SettingsDialog.Navigation.cpp](src/SettingsDialog.Navigation.cpp) 的 `registerPages` 查页名和构建函数。通用页随窗口创建，其他页面首次进入时构建。搜索会补建未加载的页面。测试可用 `--smoke settingspage:dock` 一类稳定页名，数字页码仅为兼容保留。
+
+| 需求 | 从这里读起 | 回归 |
+|---|---|---|
+| 通用、浏览、主题、画面信息 | [GeneralPage](src/SettingsDialog.GeneralPage.cpp)、[ViewPage](src/SettingsDialog.ViewPage.cpp)、[ThemePage](src/SettingsDialog.ThemePage.cpp)、[PicturePage](src/SettingsDialog.PicturePage.cpp) | `settings-navigation.widgets` |
+| 渲染、缓存、键盘、鼠标 | [ImagePages](src/SettingsDialog.ImagePages.cpp)、[KeyboardPage](src/SettingsDialog.KeyboardPage.cpp)、[MousePage](src/SettingsDialog.MousePage.cpp)。快捷键捕获见 [SettingsKeyCapture.h](src/SettingsKeyCapture.h) | `settings-navigation.widgets` |
+| Windows 集成、扩展、关于 | [WindowsPage](src/SettingsDialog.WindowsPage.cpp)、[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp)、[AboutPage](src/SettingsDialog.AboutPage.cpp) | `settings-navigation.widgets` |
+| 恢复本页默认、全部重置、导入导出 | [Reset](src/SettingsDialog.Reset.cpp)、[Transfer](src/SettingsDialog.Transfer.cpp)。普通绑定自动归集键，专用控件在所属页调用 `registerPageKey`。本页重置只更新本页的取消回滚值，保留其他页的热键草稿 | `settings-reset.pages` |
+| 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h)、[DockLabels.h](src/DockLabels.h)。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
+| 可以放在哪里、固定项、重复与移除 | [DockEdit](src/DockEdit.cpp) 计算结果，[DockLayout](src/DockLayout.cpp) 处理已存顺序及兼容 | `dock-edit.pure`、`docklayout.pure` |
+| 拖动反馈、边缘滚动、候选按钮 | [DockDragController](src/DockDragController.cpp)、[DockPreviewBar](src/DockPreviewBar.cpp)、[DockPalette](src/DockPalette.cpp)。底栏和右键菜单共用 [SettingsDrag.h](src/SettingsDrag.h) 的起拖与取消逻辑 | `dock-editor.widgets`、`ctxmenu-drag.widgets` |
+| 查看器底栏排布、绘制、点击 | [布局](src/ControlBar.Layout.cpp)、[度量](src/ControlBarMetrics.h)、[绘制](src/ControlBar.Paint.cpp)、[交互](src/ControlBar.cpp)。绘制和命中使用同一份几何结果 | `docklayout.pure`、`dock-savepending.pure` |
+| 变窄后收入「更多」的项目和弹窗焦点 | [MainWindow.DockMenu.cpp](src/MainWindow.DockMenu.cpp) 按当前溢出列表生成 | `dock-more.popup` |
+
+仅改变按钮样式时，从绘制或样式卡开始。新增命令时，联查布局、编辑器文案、实际动作和「更多」菜单，并补齐翻译。运行 `ctest --test-dir build -R "^(dock|settings-)" --output-on-failure` 检查设置和底栏。
+
+## 右键菜单和汉堡菜单
+
+按需求从下表的一行开始。普通拖动调参不必通读主窗口、解码或整个设置窗。跨分组、增删命令和配置兼容需联查对应接口。下列路径均在 `src/`。
+
+| 改动 | 实现入口 | 首选回归 |
+|---|---|---|
+| 起拖距离、拖影、Esc、失去捕获 | [MenuDragController.h](src/MenuDragController.h) | `ctxmenu-drag.widgets` |
+| 同组排序、跨组、一级菜单、禁止落点 | [MenuOutlineDrop.h](src/MenuOutlineDrop.h) 的 `outlineDrop`，目录约束见 [MenuCatalog.h](src/MenuCatalog.h) | `ctxmenu-quick.pure` |
+| 插入线、分组高亮、边缘滚动 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 的 `OutlineScroll` | `ctxmenu-drag.widgets` |
+| 快捷格命中、插入或替换 | [MenuQuickStrip.h](src/MenuQuickStrip.h) 的 `release` 根据松手位置恢复悬停，移除按钮与绘制共用同一格的命中结果 | `ctxmenu-drag.widgets`、`ctxmenu-drag.settings` |
+| 设置窗口拖边和拖角 | [SettingsWindowGeometry.h](src/SettingsWindowGeometry.h) 的 `resizeEdges` 区分直边与圆角，[SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `nativeEvent` 处理 Windows 命中结果 | `chromelayout.pure` |
+| 查找、滚动恢复、开关状态 | [MenuOutlineState.h](src/MenuOutlineState.h) | `ctxmenu-drag.settings` |
+| 一级菜单和分组折叠 | [MenuOutlineState.h](src/MenuOutlineState.h) 的 `OutlineMainButton`、`OutlineChevron` 和 `refresh`。查找时临时展开匹配路径 | `ctxmenu-drag.settings` |
+| 全部收起后查找框与快捷栏的位置 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 中 `leftLay` 将剩余高度交给列表视口，`bodyLay` 把空白留在行下方 | `ctxmenu-drag.settings` 的 `foldall` 场景 |
+| 四个折叠标题的高度和间距 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 中 `kOutlineHeaderHeight`、`kOutlineCardGap` 和 `drawOutlineCard`。首个间距还要考虑一级标题是否可见 | `ctxmenu-drag.settings` 中的 `headers` 坐标检查 |
+| 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`，以及 [SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
+| 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
+| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、[MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
+| 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)，动作和弹窗共用 [ViewerMenuActions.h](src/ViewerMenuActions.h)、[ViewerPopup.h](src/ViewerPopup.h) | `chrome_popup.*` |
+| 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure` |
+| 快捷键提示随改绑或停用更新 | `MainWindow::applyShortcutConfig` 安装按键，[MainWindow.MenuShortcuts.cpp](src/MainWindow.MenuShortcuts.cpp) 读取绑定。菜单和设置预览只读取显示值 | `ctxmenu-hints.settings` |
+
+悬停和释放共用一次落点判断规则。拖动期间不落盘，成功释放后只提交一次。快捷项回正文时，移出快捷格与新位置一起保存。设置页重建后用命令 ID 找回原行。
+
+在固定的 `build/` 完成编译后，运行 `ctest --test-dir build -R "^ctxmenu-" --output-on-failure`。控件测试使用 Qt 事件，设置页测试用隔离配置重启进程。完整回归入口仍是 `ctest --test-dir build --output-on-failure`。
+
+在明确设置 `QT_QPA_PLATFORM=offscreen` 的测试环境里，`--smoke menuhints` 向 `SOLEVIEW_PROBE_OUT` 指定的文件写入各层菜单项和提示。`--smoke menuhintshots` 另存控件截图及行坐标，不触发被检查的命令。示例和隔离配置见 [menu_hints.cmake](tests/menu_hints.cmake)。
 
 ## 模块划分
 
-`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,661 行（`.cpp` 77,881 + `.h` 14,780），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-21 实测快照，以文件实际内容为准）。
+2026-12-21 的统计快照中，`src/` 共 94 个 `.cpp` + 108 个 `.h`，合计 202 个文件、92,661 行（`.cpp` 77,881 + `.h` 14,780），其中 `src/pano/` 与 `src/live/` 分别属于独立可执行目标（见「子项目」）。按职责分五层（表内行数为 2026-12-21 实测快照，以文件实际内容为准）。
 
 **入口与外壳**
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
 | `main.cpp` | 572 | 入口、单实例双管道并行探测（共用 300ms 截止）、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
-| `MainWindow` | 12024+4819+488 + 1011 | 主窗口核心已拆分：`MainWindow.cpp`（主逻辑/交互/调度）、`MainWindow.Smoke.cpp`（无头冒烟入口）、`MainWindow.Probe.cpp`（探针/状态导出） |
-| `Chrome` | 3690 + 631 (+85) | 界面外壳：v0.9.3 Apple HIG 沉浸式顶栏（38px，含 HDR 入口）、三档底栏（悬浮 / 长胶囊凹槽轨道+白圆滑块 / 贴边；宽/中/窄自适应 + 拖拽排序按钮 + 「更多」菜单；v0.9.4 中窄档统一保留翻页滑条与底栏锁并规范自定义布局顺序）、GIF/动图播放条、信息浮层；顶底栏布局常量与显隐几何收口到 `ChromeLayoutMath.h` |
+| `MainWindow` | 12024+4819+488 + 1011 | 主窗口生命周期、看图调度和交互。右键菜单、汉堡菜单、顶栏和底栏菜单各有独立的 `MainWindow.*.cpp`。`MainWindow.Smoke.cpp` 和 `MainWindow.Probe.cpp` 用于验收 |
+| `Chrome` | 3690 + 631 (+85) | 沉浸式顶栏、动画播放条和信息浮层。`ChromePaint` 共享绘制工具，`ChromeLayoutMath.h` 定义显隐几何。三种底栏样式由 `ControlBar` 负责 |
 | `PillToggle` | 234 + 63 | Apple HIG 38×22 蓝开关（滑块 18、内边距 2、无轨道描边） |
 | `PanoChip` | 102 + 28 | 主窗「360° 查看」胶囊：高 30 / 半径 15 / 12px DemiBold、`Qt::NoFocus`、悬停提亮；只在**完整球形全景图**上出现，居中贴底岛上沿 10px |
 
@@ -56,7 +114,7 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `SettingsDialog` | 9545+3658 + 756+1649 | v0.9.3 Apple HIG **13 页设置**重做（线标侧栏、分组卡片、搜索高亮、查看器右键菜单自由布局；支持每页独立「恢复本页默认」与非首屏懒构建；v0.9.4 底栏样式与按钮布局关闭设置即保留、不进取消回滚基线），已按页拆分为 `SettingsDialog.cpp`、`SettingsDialog.Pages.cpp`、`SettingsDialog.WindowsPage.cpp`、`SettingsDialog.DockPage.cpp`、`SettingsDialog.KeyboardPage.cpp`、`SettingsDialog.Probe.cpp` 与 `SettingsDialogWidgets.h` |
+| `SettingsDialog` | 9545+3658 + 756+1649 | 13 页设置，按页构建。导航、样式、重置、导入导出和验收探针分别维护。底栏布局和样式关闭即保留。详见[设置和底栏](#设置和底栏) |
 | `MetadataPanel` | 1845 + 203 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
 | `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
 | `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |

@@ -11,6 +11,13 @@
 #include "ITileSource.h"
 #include "PyramidEngine.h"
 #include "TileRowPump.h"
+#include "DecodeLimits.h"
+#include "DecodeService.h"
+#include "TiffFullFrame.h"
+
+#include <QColorSpace>
+#include <QElapsedTimer>
+#include <QImageReader>
 
 #include <QDir>
 #include <QFile>
@@ -73,7 +80,8 @@ TIFF *openWriter(QFile *file, const QString &path, QByteArray *cname)
 // 写一张分块 RGB8 TIFF，像素是 (tx,ty) 相关的确定性图案，
 // 这样任意一块都能与期望逐字节比对。
 QString writeTiledTiff(const QString &dir, const QString &name, int w, int h,
-                       int tileW, int tileH)
+                       int tileW, int tileH, const QByteArray &profile = {},
+                       uint16_t orientation = ORIENTATION_TOPLEFT)
 {
     const QString path = dir + QLatin1Char('/') + name;
     QFile file(path);
@@ -91,7 +99,14 @@ QString writeTiledTiff(const QString &dir, const QString &name, int w, int h,
     TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, uint16_t(3));
     TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, uint16_t(PHOTOMETRIC_RGB));
     TIFFSetField(tif, TIFFTAG_PLANARCONFIG, uint16_t(PLANARCONFIG_CONTIG));
-    TIFFSetField(tif, TIFFTAG_COMPRESSION, uint16_t(COMPRESSION_NONE));
+    TIFFSetField(tif, TIFFTAG_COMPRESSION, uint16_t(profile.isEmpty() ? COMPRESSION_NONE : COMPRESSION_LZW));
+    if (!profile.isEmpty()) {
+        TIFFSetField(tif, TIFFTAG_ICCPROFILE, uint32_t(profile.size()), profile.constData());
+        TIFFSetField(tif, TIFFTAG_ORIENTATION, orientation);
+        TIFFSetField(tif, TIFFTAG_RESOLUTIONUNIT, RESUNIT_INCH);
+        TIFFSetField(tif, TIFFTAG_XRESOLUTION, 72.0);
+        TIFFSetField(tif, TIFFTAG_YRESOLUTION, 300.0);
+    }
     TIFFSetField(tif, TIFFTAG_TILEWIDTH, uint32_t(tileW));
     TIFFSetField(tif, TIFFTAG_TILELENGTH, uint32_t(tileH));
     TIFFSetField(tif, TIFFTAG_SAMPLEFORMAT, uint16_t(SAMPLEFORMAT_UINT));
@@ -180,17 +195,107 @@ bool samePixels(const QImage &a, const QImage &b)
     return true;
 }
 
+// 用 Qt 插件输出作参照。合成图和命令行传入的真实 TIFF 走同一组全像素检查。
+void verifyFullFrame(const QString &path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (size.isEmpty() || DecodeLimits::exceeds(size)) {
+        std::fprintf(stderr, "Invalid or oversized TIFF (%d x %d): %s\n",
+                     size.width(), size.height(), qPrintable(reader.errorString()));
+        CHECK(false);
+        return;
+    }
+    // 比较时会同时持有原图、参考帧和色彩转换缓冲，预检失败时给出重测依据。
+    const auto memory = DecodeLimits::estimateMemory(size, 12);
+    if (memory.short_) {
+        std::fprintf(stderr, "Insufficient memory for comparison: need %llu MiB, "
+                     "available %llu MiB (60%% limit)\n",
+                     static_cast<unsigned long long>(memory.needBytes >> 20),
+                     static_cast<unsigned long long>(memory.availBytes >> 20));
+        CHECK(false);
+        return;
+    }
+    QElapsedTimer timer;
+    timer.start();
+    QImage reference = reader.read();
+    const auto baseline = timer.restart();
+    CHECK(!reference.isNull() && reference.format() == QImage::Format_RGB32);
+    CHECK(reference.colorSpace().isValid());
+
+    auto &service = DecodeService::instance();
+    const auto reserved = service.ledger().inFlightBytes();
+    const std::atomic_bool cancel{false};
+    QImage image = service.submit(DecodeService::Lane::Heavy, [&]() {
+        return TiffFullFrame::read(path, size, cancel);
+    }).result();
+    const auto elapsed = timer.elapsed();
+    CHECK(service.ledger().inFlightBytes() == reserved);
+    CHECK(image.size() == size && image.format() == QImage::Format_RGB32);
+    CHECK(image.dotsPerMeterX() == reference.dotsPerMeterX());
+    CHECK(image.dotsPerMeterY() == reference.dotsPerMeterY());
+    CHECK(image.colorSpace().iccProfile() == reference.colorSpace().iccProfile());
+    const bool raw = samePixels(reference, image);
+    CHECK(raw);
+    reference.convertToColorSpace(QColorSpace::SRgb);
+    image.convertToColorSpace(QColorSpace::SRgb);
+    const bool srgb = samePixels(reference, image);
+    CHECK(srgb);
+    std::printf("full-frame %dx%d plugin_ms=%lld tiled_ms=%lld raw_equal=%d srgb_equal=%d\n",
+                size.width(), size.height(), static_cast<long long>(baseline),
+                static_cast<long long>(elapsed), int(raw), int(srgb));
+}
+
+void testFullFrame(const QString &dir)
+{
+    const auto icc = QColorSpace(QColorSpace::AdobeRgb).iccProfile();
+    const QSize size(789, 637);   // 两个方向都留下不完整的边缘块
+    auto make = [&](const QString &name, const QByteArray &profile, uint16_t orientation) {
+        return writeTiledTiff(dir, name, size.width(), size.height(), 128, 64, profile, orientation);
+    };
+    const QString good = make(QStringLiteral("分块-ICC.tif"), icc, ORIENTATION_TOPLEFT);
+    verifyFullFrame(good);
+    const std::atomic_bool run{false}, cancel{true};
+    // 其它重任务已占满所有名额时，解码者必须自己读完，不允许排队等自己。
+    auto &service = DecodeService::instance();
+    using Lane = DecodeService::Lane;
+    int held = 0;
+    while (service.tryAcquire(Lane::Heavy))
+        ++held;
+    const auto serial = TiffFullFrame::read(good, size, run);
+    for (int i = 0; i < held; ++i)
+        service.release(Lane::Heavy);
+    CHECK(samePixels(serial, QImageReader(good).read()));
+    CHECK(TiffFullFrame::read(good, size, cancel).isNull());
+    CHECK(TiffFullFrame::read(good, QSize(800, 600), run).isNull());
+    CHECK(TiffFullFrame::read(good, QSize(65536, 65536), run).isNull());
+    const auto rotated = make("rotated.tif", icc, ORIENTATION_RIGHTTOP);
+    CHECK(TiffFullFrame::read(rotated, size, run).isNull());
+    const auto invalid = make("invalid-icc.tif", "invalid profile", ORIENTATION_TOPLEFT);
+    CHECK(TiffFullFrame::read(invalid, size, run).isNull());
+    const auto plain = make("plain.tif", {}, ORIENTATION_TOPLEFT);
+    CHECK(TiffFullFrame::read(plain, size, run).isNull());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
+    QImageReader::setAllocationLimit(DecodeLimits::kAllocationLimitMb);
+    if (app.arguments().value(1) == "--compare-icc" && app.arguments().size() == 3) {
+        verifyFullFrame(app.arguments().at(2));
+        return g_failures ? 1 : 0;
+    }
     QTemporaryDir tmp;
     CHECK(tmp.isValid());
     if (!tmp.isValid()) {
         std::printf("RESULT: FAILED (no temp dir)\n");
         return 1;
     }
+
+    testFullFrame(tmp.path());
 
     // 1024×1024 / 256 分块 = 4×4 = 16 块，足够并发压测又不至于太慢。
     const int W = 1024, H = 1024, TW = 256, TH = 256;

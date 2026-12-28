@@ -1,113 +1,33 @@
 // 设置页「Windows 集成」实现与 Shell 注册探针（从 SettingsDialog.cpp 原样搬出）。
 
-#include "PopupComboBox.h"
 #include "SettingsDialog.h"
-#include "SettingsDialogWidgets.h"
-
-#include "AppMenuPreview.h"
-#include "Chrome.h"
-#include "CommandCatalog.h"
-#include "DecodeService.h"
-#include "DockLayout.h"
+#include "Config.h"
 #include "DirectoryLoader.h"
-#include "LanguageRuntime.h"
-#include "PanoExtension.h"
-#include "LivePhotoExtension.h"
-#include "PerfBudget.h"
-#include "TileStore.h"
-
+#include "PillToggle.h"
+#include "SettingsDialogWidgets.h"
+#include "UiStyle.h"
 #include "sole_config_keys.h"
 
-#include <QAbstractButton>
-#include <QApplication>
-#include <QCheckBox>
-#include <QClipboard>
-#include <QColorDialog>
-#include <QComboBox>
 #include <QCoreApplication>
-#include <QDesktopServices>
+#include <QCheckBox>
 #include <QDir>
-#include <QFile>
-#include <QFileDialog>
-#include <QFutureWatcher>
 #include <QFileInfo>
-#include <QTextStream>
-#include <QToolTip>
-#include <QCursor>
-#include <QDateTime>
-#include <QTime>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
-#include <QFontMetrics>
-#include <QFrame>
-#include <QGridLayout>
-#include <QElapsedTimer>
-
-#include <cstdio>
-#include <functional>
 #include <QHBoxLayout>
-#include <QKeyEvent>
-#include <QKeySequenceEdit>
 #include <QLabel>
-#include <QLineEdit>
-#include <QPointer>
 #include <QMessageBox>
-#include <QMouseEvent>
-#include <QDrag>
-#include <QMimeData>
-#include <QToolButton>
-#include <QPalette>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPaintEvent>
-#include <QProgressBar>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QScrollBar>
-#include <QScreen>
-#include <QSet>
-#include <QSizePolicy>
-#include <QShowEvent>
-#include <QSpinBox>
-#include <QStackedWidget>
-#include <QStandardItemModel>
-#include <QStyledItemDelegate>
-#include <QAbstractItemView>
-#include <QFont>
+#include <QSettings>
+#include <QSignalBlocker>
 #include <QStyle>
-#include <QStyleHints>
-#include <QStyleOptionButton>
-#include <QStylePainter>
-#include <QTimer>
-#include <QUrl>
 #include <QVersionNumber>
-#include <QVBoxLayout>
-#include <QWidget>
-#include <QWheelEvent>
-#include <functional>
-#include <algorithm>
-#include <memory>
-#include <cmath>
-#include <shobjidl.h>
+
 #ifdef Q_OS_WIN
 #  ifndef NOMINMAX
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#  include <shellapi.h>
 #endif
-
-#include "Config.h"
-#include "MainWindow.h"
-#include "MenuCatalog.h"
-#include "MenuIcons.h"
-#include "PillToggle.h"
-#include "Theme.h"
-#include "UpdateChecker.h"
-#include "UiStyle.h"
-#include "AppIcon.h"
-
-#include <QOperatingSystemVersion>
 
 // 右键命令处理器与 WebP/PSD/PSB 缩略图分开检查；核对 InprocServer32 的完整
 // DLL 路径（不再只比文件名），区分 未安装 / 未注册 / 指向其他安装 / 当前
@@ -668,4 +588,3 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
 // 当前生效的那份 ini：SOLEVIEW_CONFIG_PATH → 程序目录 config.ini → 系统配置目录，
 // 判定顺序与 Config::defaultConfigPath 完全一致，这里只读 QSettings 已解析出的
 // 实际文件名，天然跟随便携模式与冒烟隔离路径，绝不写死 %APPDATA%。
-

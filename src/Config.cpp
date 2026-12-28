@@ -382,16 +382,11 @@ QString Config::dockStyle() const
 
 QStringList Config::dockButtons() const
 {
-    // 空 = 出厂布局（渲染走现行分支）；与出厂序相同的串也按未自定义处理。
-    const QString raw = m_settings.value(QStringLiteral("config/dock/buttons")).toString();
-    if (raw.trimmed().isEmpty())
-        return QStringList();
-    const QStringList clean = DockLayout::sanitize(raw);
-    // 只剩「翻页组 + 锁」的骨架按未自定义处理：这是旧版把空表直接 sanitize 后
-    // 落盘的坏值，若原样返回，启动时底栏会被抹成只有翻页和锁（#4 验收问题）。
-    if (!DockLayout::hasAnyAction(clean))
-        return QStringList();
-    return DockLayout::isDefault(clean) ? QStringList() : clean;
+    const QVariant value = m_settings.value(QStringLiteral("config/dock/buttons"));
+    // QSettings 将手写的未加引号逗号串解析成 QStringList。
+    return DockLayout::customOrder(value.metaType().id() == QMetaType::QStringList
+                                       ? value.toStringList()
+                                       : value.toString().split(QLatin1Char(','), Qt::SkipEmptyParts));
 }
 
 bool Config::dockLocked() const
@@ -1079,6 +1074,11 @@ bool Config::setAppMenuQuickActions(const QStringList &ids)
 
 bool Config::appMenuQuickVisible(const QString &id) const
 {
+    return appMenuQuickVisible(id, appMenuLayout());
+}
+
+bool Config::appMenuQuickVisible(const QString &id, const AppMenu::Layout &layout) const
+{
     // 设置… 是防呆关键入口：任何配置下快捷格都在。
     if (AppMenu::isCriticalEntry(id)) {
         return true;
@@ -1093,14 +1093,18 @@ bool Config::appMenuQuickVisible(const QString &id) const
     }
     // 祖先：分组 / 根组总开关照旧生效；Parent 是「正文二级菜单入口」的开关
     // （如「图像旋转」出厂关闭），不该拦用户显式放进快捷区的旋转命令。
-    for (QString p = AppMenu::parentOf(id); !p.isEmpty(); p = AppMenu::parentOf(p)) {
+    // 跟随布局里的有效祖先，提升后原分组的开关不再隐藏新快捷格。
+    QSet<QString> seen;
+    QString p = AppMenu::effectiveParent(*node, layout);
+    while (!p.isEmpty() && p != QLatin1String("main")) {
         const AppMenu::Node *parent = AppMenu::find(p);
-        if (parent && parent->kind == AppMenu::Parent) {
-            continue;
-        }
-        if (!appMenuOwnVisible(p)) {
+        if (!parent || seen.contains(p))
+            return false;
+        if (parent->kind != AppMenu::Parent && !appMenuOwnVisible(p)) {
             return false;
         }
+        seen.insert(p);
+        p = AppMenu::effectiveParent(*parent, layout);
     }
     return true;
 }

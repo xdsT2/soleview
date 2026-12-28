@@ -10,10 +10,14 @@
 //   5) 正文去重规则与 settings 必可达（快捷区 / 正文原位必居其一）。
 #include "Config.h"
 #include "MenuCatalog.h"
+#include "MenuHints.h"
+#include "MenuOutlineDrop.h"
+#include "MenuPresentation.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QSettings>
+#include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
 
@@ -53,11 +57,99 @@ bool singleCommand(AppMenu::Kind kind)
     return kind == AppMenu::Single || kind == AppMenu::Fixed || kind == AppMenu::Leaf;
 }
 
+void checkMenuHints()
+{
+    QSet<QString> seen;
+    bool unique = true, complete = true;
+    for (const auto &entry : MenuHints::kEntries) {
+        const QString id = QString::fromLatin1(entry.id);
+        unique &= !id.isEmpty() && !seen.contains(id);
+        seen.insert(id);
+    }
+    for (const auto &node : AppMenu::kNodes) {
+        const QString id = QString::fromLatin1(node.id);
+        if (AppMenu::isStructuralNode(node) && id != QLatin1String("group_file"))
+            continue;
+        if (MenuHints::forCommand(id).trimmed().isEmpty()) {
+            std::fprintf(stderr, "Missing command hint: %s\n", node.id);
+            complete = false;
+        }
+    }
+    check(unique && MenuHints::forCommand("unknown_action").isEmpty(),
+          "菜单提示按稳定 ID 唯一索引，未知动作不显示其它项的提示");
+    check(complete, "所有可显示的右键命令和子菜单均有说明");
+    QSet<QString> copies;
+    for (const char *id : {"copy_clipboard", "copy_file", "copy_visible", "copy_path", "copy_exif"})
+        copies.insert(MenuHints::forCommand(QString::fromLatin1(id)));
+    check(copies.size() == 5, "整图、文件、画面、路径、EXIF 分别说明复制结果");
+}
+
+void checkOutlineDrops()
+{
+    using namespace AppMenu;
+    const Layout initial = parseLayout({}, {});
+    const auto children = [](const Layout &layout, const QString &container) {
+        QStringList ids;
+        for (const Node *node : sortedChildren(container, layout))
+            ids.append(QLatin1String(node->id));
+        return ids;
+    };
+
+    const auto appended = outlineDrop(initial, "locate_file", {}, false);
+    check(appended && children(*appended, "main").endsWith("locate_file")
+              && !outlineDrop(*appended, "locate_file", {}, true),
+          "一级项拖到主标题追加至末尾，再拖一次无变化");
+    const auto promoted = outlineDrop(initial, "sort_name", "quit", false);
+    const auto mainRows = promoted ? children(*promoted, "main") : QStringList{};
+    check(promoted && isPromotedToMain("sort_name", *promoted)
+              && mainRows.mid(mainRows.size() - 2) == list({"sort_name", "quit"})
+              && !children(*promoted, "parent_sort").contains("sort_name"),
+          "末级排序命令拖到退出前，离开原子菜单并提升至指定位置");
+    const auto reordered = outlineDrop(initial, "parent_sort", "parent_view", true);
+    check(reordered && children(*reordered, "group_browse").mid(1, 2)
+                           == list({"parent_view", "parent_sort"}),
+          "同组子菜单可拖到另一行之后");
+    check(!outlineDrop(initial, "parent_sort", "group_file", true)
+              && !outlineDrop(initial, "settings", "group_browse", true)
+              && !outlineDrop(initial, "group_file", {}, true),
+          "拒绝子菜单跨组、设置降级和分组本身拖动");
+    check(!outlineDrop(initial, "quit", "stale_target", false)
+              && !outlineDrop(initial, "print", "print", true)
+              && !outlineDrop(initial, "print", "print_preview", false),
+          "过期目标、原行和同组原位置均不产生新布局");
+    const auto unpin = outlineDrop(initial, "open_image", "open_image", true, true);
+    check(unpin && unpin->order == initial.order && unpin->parents == initial.parents,
+          "快捷项回到原位只摘掉快捷格，不重排正文");
+    check(!availableInBody("view_live_play", true, false)
+              && !availableInBody("view_live_export", true, false)
+              && availableInBody("view_live_play", true, true)
+              && !availableInBody("copy_clipboard", false, true)
+              && availableInBody("copy_path", false, false),
+          "预览与查看器按实况状态、复制开关过滤命令");
+    check(insertBorderlessBefore("always_on_top", true)
+              && !insertBorderlessBefore("always_on_top", false)
+              && !insertBorderlessBefore("quit", true),
+          "无边框只在可用时随置顶项插入");
+
+    const Node *file = find("group_file");
+    const Node *quit = find("quit");
+    check(file && isTopLevelEntry(*file, initial) && topLevelSection(*file, initial) == "group_task",
+          "文件操作保留顶层子菜单，归属任务区");
+    check(quit && isTopLevelEntry(*quit, initial) && topLevelSection(*quit, initial) == "group_app",
+          "退出默认位于应用区顶层");
+    const auto moved = outlineDrop(initial, "quit", "group_file", false);
+    check(moved && children(*moved, "group_file").endsWith("quit")
+              && quit && !isTopLevelEntry(*quit, *moved) && topLevelSection(*quit, *moved) == "group_task",
+          "退出拖入文件操作标题追加至组末，从顶层移除并改属任务区");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    checkOutlineDrops();
+    checkMenuHints();
 
     // ------------------------------------------------------------------
     // 1. 出厂五项与上限
@@ -287,6 +379,12 @@ int main(int argc, char **argv)
         cfg.settings().sync();
         check(!cfg.appMenuQuickVisible(QStringLiteral("rot_left")),
               "图像处理总开关关掉后旋转不能进快捷格");
+        const auto detached = AppMenu::outlineDrop(cfg.appMenuLayout(), "rot_left", {}, true);
+        check(detached && cfg.appMenuQuickVisible("rot_left", *detached),
+              "提升至一级的旋转快捷项不再受出厂图像处理分组限制");
+        const auto attached = AppMenu::outlineDrop(cfg.appMenuLayout(), "print", "group_image", false);
+        check(attached && !cfg.appMenuQuickVisible("print", *attached),
+              "移动进图像处理的打印快捷项跟随新分组总开关");
 
         // settings 关键入口：即使配置把它写成 false，快捷格仍可用。
         cfg.resetAppMenuVisibility();
