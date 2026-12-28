@@ -531,6 +531,44 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.5",
+      version: "0.9.5",
+      title: "SoleView 0.9.5",
+      subtitle: "积木底栏、图片打开提速与安装引导",
+      date: "2026-12-28",
+      url: REPO_URL + "/releases/tag/v0.9.5",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.5-setup.exe", size: 34548280, url: REPO_URL + "/releases/download/v0.9.5/SoleView-0.9.5-setup.exe" },
+        { name: "soleview-0.9.5-win64.zip", size: 48863677, url: REPO_URL + "/releases/download/v0.9.5/soleview-0.9.5-win64.zip" },
+        { name: "soleview-live-0.9.5.zip", size: 252216, url: REPO_URL + "/releases/download/v0.9.5/soleview-live-0.9.5.zip" },
+        { name: "soleview-pano-0.9.5.zip", size: 212199, url: REPO_URL + "/releases/download/v0.9.5/soleview-pano-0.9.5.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.5/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 在设置中拖动按钮就能重新排列底栏。图片打开更快，安装向导也会在确认位置前列出可选功能。",
+        "",
+        "### 底栏和菜单",
+        "",
+        "- 在「设置 → 底栏与工具栏」中拖入按钮或分隔线，蓝色指示线显示插入位置。拖出可移除，按 Esc 可取消，Ctrl+Z 和 Ctrl+Y 可撤销和重做。",
+        "- 窗口变窄后，多出的命令会收入「更多」。修复了再次打开菜单时可能崩溃的问题，并完善键盘焦点和快捷键提示。",
+        "- 修复右键菜单设置全部折叠后标题错位、拖动排序落点不准，以及调整设置窗口大小时左侧导航不齐的问题。主窗口右键和汉堡菜单的各级提示也已统一。",
+        "- 重置当前设置页时，其他页面尚未保存的修改会保留。",
+        "",
+        "### 打开图片",
+        "",
+        "- 减少首次显示时的字体匹配开销。大文件夹按需在后台读取概览信息，连续切图时更快放弃过期任务。",
+        "- 修复小图预览等待、旋转照片的预览尺寸以及文件替换后仍显示旧缓存的问题。",
+        "- 符合条件的大型分块 TIFF 可并行解码整图，保留 ICC 色彩处理、复制和另存功能。",
+        "",
+        "### 安装和升级",
+        "",
+        "- 安装时先选择功能，再确认位置。交互升级会优先沿用原目录和已安装组件。取消勾选仅跳过本次安装，已有组件仍保留。",
+        "- 覆盖前会检查主程序和所选组件是否被占用。安装完成后提供打开图片和设置默认应用的提示，默认不以管理员权限启动查看器。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.4",
       version: "0.9.4",
       title: "SoleView 0.9.4",

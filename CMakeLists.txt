@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(SoleView VERSION 0.9.4 LANGUAGES CXX)
+project(SoleView VERSION 0.9.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -1215,6 +1215,28 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-migration-test PRIVATE Qt6::Gui)
     add_test(NAME migration.pure COMMAND soleview-migration-test)
     soleview_reset_integrity_label(soleview-migration-test)
+    # 迁移测试在临时目录启动副本，子进程只从原测试 exe 旁查找 platforms。
+    # 显式准备测试插件，避免依赖开发机曾经在 build/ 跑过 windeployqt。
+    # 正式安装包仍由 tools/package.sh 独立部署 Qt。
+    if(WIN32)
+        foreach(_platform IN ITEMS qoffscreen.dll qwindows.dll)
+            unset(_platform_path CACHE)
+            find_file(_platform_path NAMES "${_platform}"
+                PATHS "${SOLEVIEW_QT_PREFIX}/plugins/platforms"
+                      "${SOLEVIEW_QT_PREFIX}/share/qt6/plugins/platforms"
+                      "${SOLEVIEW_COMPILER_PREFIX}/share/qt6/plugins/platforms"
+                NO_DEFAULT_PATH)
+            if(_platform_path)
+                add_custom_command(TARGET soleview-migration-test POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:soleview-migration-test>/platforms"
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_platform_path}"
+                            "$<TARGET_FILE_DIR:soleview-migration-test>/platforms/${_platform}"
+                    VERBATIM)
+            else()
+                message(WARNING "Qt test platform missing: ${_platform}")
+            endif()
+        endforeach()
+    endif()
 
     # BUG-20261129-03（#49）：便携包标记与配置归属判定（纯函数，不碰真实 AppData）。
     add_executable(soleview-portable-config-test
