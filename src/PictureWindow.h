@@ -7,13 +7,8 @@
 // 只用于窗口化无边框。坐标一律用 Qt 逻辑像素，允许副屏位于负坐标。
 namespace PictureWindow {
 
-inline QRect workArea(const QWidget *window, const QPoint &point)
-{
-    QScreen *host = QGuiApplication::screenAt(point);
-    if (!host)
-        host = window->screen();
-    return host ? host->availableGeometry() : QRect();
-}
+QRect workArea(const QWidget *window, const QPoint &point);
+void present(QWidget *host, QWidget *canvas, QWidget *badge, const QRect &frame);
 
 inline QRect confined(QRect frame, const QRect &work)
 {

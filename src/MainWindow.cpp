@@ -721,21 +721,20 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
 
     // 画布缩放联动：左下角浮标 + 浏览方式图标降级（胶囊滑杆已是翻页进度，不再跟随缩放）
     connect(m_canvas, &ImageCanvas::zoomChanged, this, [this](qreal z) {
-        if (m_pictureBorderless && !m_zoomSaveGuard && !m_canvas->isFitToWindow()
-            && !m_canvas->isFitToWidth()) {
-            const QSize pixels = m_canvas->imageViewportRect().size();
-            if (!pixels.isEmpty()) {
-                const QRect frame = m_pictureBorderless->placement.forImage(this, pixels);
-                if (geometry() != frame)
-                    setGeometry(frame);
-            }
-        }
-        // SET-03 即时预览：设置页会话内以运行态覆盖值为准（不写配置）。
+        // 先更新浮标，分层窗口的新画面需同时包含当帧的缩放百分比。
         const bool showZoom = m_liveZoomControlOverrideSet
                                   ? m_liveZoomControlOverride
                                   : Config::instance().showZoomControl();
         if (m_zoomBadge && !m_currentImage.isNull() && showZoom) {
             refreshZoomBadge(z);
+        }
+        if (m_pictureBorderless && !m_zoomSaveGuard && !m_canvas->isFitToWindow()
+            && !m_canvas->isFitToWidth()) {
+            const QSize pixels = m_canvas->imageViewportRect().size();
+            if (!pixels.isEmpty()) {
+                const QRect frame = m_pictureBorderless->placement.forImage(this, pixels);
+                PictureWindow::present(this, m_canvas, m_zoomBadge, frame);
+            }
         }
         // S1.5：放大到 ≥95% 时若屏上还是视口档，立刻补全分辨率（100% 标尺必须逐像素）。
         // #73：全览帧不算「预览帧」——它走 fullReady(preview=false)，下面那句
@@ -1964,11 +1963,8 @@ void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageC
         return;
 
     QRect next = target;
-    QScreen *host = QGuiApplication::screenAt(target.center());
-    if (!host)
-        host = screen();
-    if (host) {
-        const QRect available = host->availableGeometry();
+    const QRect available = PictureWindow::workArea(this, target.center());
+    if (available.isValid()) {
         next.setSize(target.size().boundedTo(available.size()).expandedTo(minimumSize()));
         next.moveCenter(target.center());
         next = PictureWindow::confined(next, available);
