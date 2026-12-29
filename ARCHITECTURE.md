@@ -10,7 +10,7 @@
 | 首次显示前的字体匹配 | [UiFont.h](src/UiFont.h) 用界面语言选择主字体，缺字体时保留候选列表 | `uifont.pure` |
 | 从资源管理器启动、连续改选文件 | [BootPreloader.cpp](src/BootPreloader.cpp) 管预读和取消，[ImageSourceStamp.h](src/ImageSourceStamp.h) 用毫秒时间与文件长度验证复用 | `open-pipeline.pure` |
 | 小图迟迟不出、旋转预览尺寸、原图缓存 | [ImageCache.Preview.cpp](src/ImageCache.Preview.cpp) 处理预览，[ImageCache.Frames.cpp](src/ImageCache.Frames.cpp) 保存像素与文件信息，[ImageCache.cpp](src/ImageCache.cpp) 调度解码和交付 | `open-pipeline.pure` |
-| 长按方向键跳图、反向和停手升清 | [RepeatNavigation.h](src/RepeatNavigation.h) 只保留最新待加载目标，MainWindow 的 loadPageStep 处理方向与松手，ImageProbe::jpegThumbnail 仅在连按时提供临时预览 | `imagecache.pure` |
+| 长按方向键跳图、反向和停手升清 | [RepeatNavigation.h](src/RepeatNavigation.h) 只保留最新待加载目标，MainWindow 的 loadPageStep 处理方向与松手，ImageProbe::jpegThumbnail 仅在连按时提供临时预览 | `imagecache.pure`、[实窗翻图与无边框倍率](tests/tools/verify_repeat_navigation.py) |
 | 大型分块 TIFF 整图解码 | [TiffFullFrame.cpp](src/TiffFullFrame.cpp) 检查布局与 ICC，借用空闲解码线程。准入条件和验证方式见[图像管线](docs/IMAGE-PIPELINE.md) | `tiled-parallel.pure` |
 | 大文件夹的概览排序、分组、选中项 | [OverviewPanel.cpp](src/OverviewPanel.cpp) 按需取元数据和分批重排，[ImageProbe.cpp](src/ImageProbe.cpp) 读文件头 | `overview-probe.widgets` |
 

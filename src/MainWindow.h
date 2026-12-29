@@ -953,6 +953,8 @@ private:
     bool m_startupFastPreview = false;   // 当前目标支持 ScaledSize 快预览（冷开暂停重绘用）
     // S1.5 视口档：当前画布上是「预览档」而非全量的路径；空 = 已是全量。
     QString m_previewOnlyPath;
+    // 无边框翻页时，画布的临时预览倍率换算到上一张原图的倍率。随下一张全图清空。
+    qreal m_picturePreviewScale = 0.0;
     // 瓦片冷开：从开始建层到 installPngTile 装源之间，画布上的早帧/2048 总览
     // 都不是全分辨率；此路径非空时像素动作必须走 guardPreviewPixels()。
     QString m_tilePreviewPath;

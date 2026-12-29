@@ -2018,6 +2018,7 @@ void MainWindow::leavePictureBorderless()
     if (!m_pictureBorderless)
         return;
 
+    m_picturePreviewScale = 0.0;
     const QScopedValueRollback<bool> zoomGuard(m_zoomSaveGuard, true);
     const PictureBorderlessState previous = *m_pictureBorderless;
     m_pictureBorderless.reset();
@@ -5247,8 +5248,8 @@ void MainWindow::onFullReady(const QString &path, const QImage &image, bool prev
     // 连按/长按时每张都按序上屏（快帧先到先显示，全图到了替换）。
     // #73：同一张图的降采样版被全分辨率替换 → 标记给 showImage，按「屏上显示
     // 尺寸不变」换算缩放（像素尺寸变了 15 倍，比例照抄会让画面炸开）。
-    m_pendingPixelUpgrade = (path == m_displayedPath) && m_lastShownPixelSize.isValid()
-                            && m_lastShownPixelSize != image.size();
+    m_pendingPixelUpgrade = m_picturePreviewScale <= 0 && path == m_displayedPath
+                            && m_lastShownPixelSize.isValid() && m_lastShownPixelSize != image.size();
     showImage(image, path, preview, true, hdr);
     m_pendingPixelUpgrade = false;
     if (m_repeat.waiting() && path == m_currentPath) {
@@ -5723,6 +5724,9 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     m_zoomSaveGuard = true;
     // 连按中途的快帧：只换画布与标题顶住体感。源图/效果/元数据/动图等簿记
     // 等全图到了走完整流程，避免快帧（缩放解码的小图）污染旋转/Gamma 基准。
+    // 无边框按原图倍率调整窗口。快帧会被临时放大到视口，不能把这个倍率直接套在
+    // 数千万像素的原图上。连续预览共用一个基准，也保留期间用户的相对缩放。
+    const qreal pageZoom = m_canvas->zoom() * (m_picturePreviewScale > 0 ? m_picturePreviewScale : 1.0);
     if (preview) {
         // 快帧一上屏就撤掉上一张的全景入口：这张预览很可能就是普通的下一张图，
         // 旧图的「360° 查看」不允许留在新画面上（派单识别矩阵最后一条）。
@@ -5745,6 +5749,8 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
                             /*fitAllowUpscale=*/true);
         if (byWidth)
             m_canvas->fitToWidth();
+        if (m_pictureBorderless && m_canvas->zoom() > 0)
+            m_picturePreviewScale = pageZoom / m_canvas->zoom();
         setWindowTitle(ArchiveStore::displayName(path) + QStringLiteral(" - ") + QGuiApplication::applicationDisplayName());
         m_topBar->setTitle(ArchiveStore::displayName(path));
         m_previewOnlyPath = path;
@@ -5895,7 +5901,8 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     if (actEffectNone) {
         actEffectNone->setChecked(true);
     }
-    const qreal prevZoom = m_canvas->zoom();
+    const qreal prevZoom = m_picturePreviewScale > 0 ? pageZoom : m_canvas->zoom();
+    m_picturePreviewScale = 0.0;
     const bool upgradeWidth = m_pendingPixelUpgrade && m_canvas->isFitToWidth();
     const QPointF upgradeCenter = m_pendingPixelUpgrade ? m_canvas->viewCenterNormalized()
                                                        : QPointF(0.5, 0.5);
