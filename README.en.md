@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.6** lets you play Live Photos and GIFs once in the viewer. The controls collapse when playback ends. You can reopen recent images and revisit the last six slider positions. This update also fixes fit-to-width, submenus and update checks. See the [changelog](CHANGELOG.md) and [v0.9.6 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.6).
+> **0.9.7** adds native HDR output on Windows and improves exposure previews. The info panel now stays in place when the toolbar appears, and each tab copies its own data. The installer is about 19% smaller. See the [changelog](CHANGELOG.md) and [v0.9.7 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.7).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 
@@ -62,7 +62,7 @@ full size.
 **Formats & color** (110 supported extensions)
 
 - Standard & pro: PNG / JPEG / BMP / GIF / WebP / TIFF / ICO / PSD / PSB / SVG / SVGZ / QOI / JXL / Netpbm / XBM / XPM and more
-- HDR & color management: **Ultra HDR JPEG (gain map)**, Radiance `.hdr`, OpenEXR `.exr` (mid-gray auto-exposure + AgX / ACES Fitted / Khronos PBR Neutral / Reinhard curves), display ICC transform (ACM-aware)
+- HDR & color management: native Windows HDR output, SDR previews, **Ultra HDR JPEG (gain map)**, Radiance `.hdr`, OpenEXR `.exr` (mid-gray auto-exposure + AgX / ACES Fitted / Khronos PBR Neutral / Reinhard curves), display ICC transform (ACM-aware)
 - RAW & modern: 39 camera RAW extensions (`libraw`) with RAW+JPG pairing; HEIC / AVIF (`libheif`)
 - Giant-image pipeline: disk tile pyramid (`tiles/v2`–`v3`), on-demand streaming decode, and 4-tier performance budgets
 

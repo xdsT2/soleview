@@ -10,7 +10,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 > **Windows x64 下载** · 到[最新发布页](https://github.com/xdsT2/soleview/releases/latest)选择安装版或便携 ZIP。便携版解压即可运行，无需另装 Qt。
 > **官方网站**：[https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ 交流群**：`1134122173`
 
-> **0.9.6** 已发布。实况照片和 GIF 在主窗口点播一遍，播完自动收回。新增浏览记录和进度条回跳，修复适合宽度、子菜单和联网检查更新的问题。详见[更新日志](CHANGELOG.md)与 [v0.9.6 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.6)。
+> **0.9.7** 已发布。新增 Windows 原生 HDR 显示，改进曝光预览，修复信息面板跳动和性能页复制错误。安装包体积减少约 19%。详见[更新日志](CHANGELOG.md)与 [v0.9.7 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.7)。
 
 ![SoleView 主窗口：顶部栏与底部控制胶囊浮在照片上](docs/screenshots/01-main.webp)
 
@@ -54,7 +54,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 
 **格式与色彩**（支持 110 种扩展名）
 - 常规与专业：PNG / JPEG / BMP / GIF / WebP / TIFF / ICO / PSD / PSB / SVG / SVGZ / QOI / JXL / Netpbm / XBM / XPM 等
-- HDR 与广色域：**Ultra HDR JPEG（增益图）**、Radiance `.hdr`、OpenEXR `.exr`（中灰锚定自动曝光 + AgX / ACES Fitted / Khronos PBR Neutral / Reinhard 四曲线）、显示器 ICC（SDR 转换与 ACM 感知）
+- HDR 与广色域：Windows 原生 HDR 与 SDR 预览、**Ultra HDR JPEG（增益图）**、Radiance `.hdr`、OpenEXR `.exr`（中灰锚定自动曝光 + AgX / ACES Fitted / Khronos PBR Neutral / Reinhard 四曲线）、显示器 ICC（SDR 转换与 ACM 感知）
 - RAW 与现代静态：39 种相机 RAW（`libraw`）及 RAW+JPG 分组；HEIC / AVIF（`libheif`）
 - 超大图引擎：磁盘瓦片金字塔（`tiles/v2`–`v3`）、按需流式解码与四档性能预算
 
