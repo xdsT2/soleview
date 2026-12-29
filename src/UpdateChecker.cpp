@@ -11,6 +11,7 @@
 #include <QEvent>
 #include <QFontMetrics>
 #include <QHash>
+#include <QLayout>
 #include <QList>
 #include <QMouseEvent>
 #include <QNetworkAccessManager>
@@ -22,6 +23,8 @@
 #include <QTimer>
 #include <QUrl>
 #include <QWidget>
+
+#include <algorithm>
 
 // ===========================================================================
 // 顶部更新提示条几何（唯一真源，头文件里给单测/探针共用）
@@ -103,13 +106,16 @@ ParsedVersion parseVersion(QString v)
 class UpdateToast : public QWidget
 {
 public:
-    UpdateToast(QWidget *anchor, const QString &text, const QString &url)
+    UpdateToast(QWidget *anchor, const QString &text, const QString &url, const QString &version = {})
         : QWidget(anchor)
         , m_text(text)
+        , m_version(version)
         , m_url(url)
         , m_hasTopBar(anchorHasTopBar(anchor))
     {
         setObjectName(QStringLiteral("updateToast"));
+        setAccessibleName(text);
+        connect(&UpdateChecker::instance(), &UpdateChecker::channelChanged, this, &QWidget::close);
         setAttribute(Qt::WA_DeleteOnClose);
         setAttribute(Qt::WA_NoSystemBackground);
         setFocusPolicy(Qt::NoFocus);
@@ -126,6 +132,13 @@ public:
 
         if (anchor) {
             anchor->installEventFilter(this);
+            if (!m_hasTopBar) {
+                auto *bar = anchor->findChild<QWidget *>(QStringLiteral("pageTopBar"));
+                if (bar && bar->window() == anchor) {
+                    m_settingsBar = bar;
+                    bar->installEventFilter(this);
+                }
+            }
         }
         reposition();
         show();
@@ -138,7 +151,9 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched == parentWidget() && event->type() == QEvent::Resize) {
+        if ((watched == parentWidget() && event->type() == QEvent::Resize)
+            || (watched == m_settingsBar && (event->type() == QEvent::Resize
+                || event->type() == QEvent::LayoutRequest))) {
             // 锚点窗口尺寸变了（最大化 / 拖宽 / 顶栏状态变化）→ 重新居中并抬到最上层。
             reposition();
             raise();
@@ -164,10 +179,10 @@ protected:
         const qreal baseline = r.center().y() + (fm.ascent() - fm.descent()) / 2.0;
         const qreal textX = r.left() + 17;
         const QString linkText = linkTextFor();
-        const int gap = linkText.isEmpty() ? 0 : kLinkGap;
+        const int gap = linkText.isEmpty() ? 0 : m_compact ? 8 : kLinkGap;
         const int linkW = linkText.isEmpty() ? 0 : fm.horizontalAdvance(linkText);
         // 窄锚点（窗口极窄）时胶囊会被 rectFor 钳窄：正文按余量省略，右侧链接不被挤掉。
-        QString shown = m_text;
+        QString shown = m_compact && !m_version.isEmpty() ? m_version : m_text;
         const int textAvail = int(r.width()) - 34 - gap - linkW;
         if (textAvail > 0 && fm.horizontalAdvance(shown) > textAvail) {
             shown = fm.elidedText(shown, Qt::ElideRight, textAvail);
@@ -236,7 +251,7 @@ private:
 
     QString linkTextFor() const
     {
-        return m_url.isEmpty() ? QString() : tr("前往下载");
+        return m_url.isEmpty() ? QString() : QObject::tr("前往下载");
     }
 
     // 胶囊宽度按内容算（与 paintEvent 同一套字体度量）。
@@ -257,16 +272,37 @@ private:
         if (!anchor) {
             return;
         }
-        const QRect plate = UpdateToastGeometry::rectFor(anchor->size(), plateWidth(),
-                                                         m_hasTopBar);
+        const int fullWidth = plateWidth();
+        QRect plate = UpdateToastGeometry::rectFor(anchor->size(), fullWidth, m_hasTopBar);
+        if (m_settingsBar && m_settingsBar->layout()) {
+            // 设置页左侧有导航，页头还有模式标记与恢复默认按钮。只使用中间的弹性空位。
+            const auto *layout = m_settingsBar->layout();
+            const QPoint origin = m_settingsBar->mapTo(anchor, QPoint());
+            plate = UpdateToastGeometry::rectFor(m_settingsBar->size(), fullWidth, false);
+            plate.translate(origin.x(), origin.y() + m_settingsBar->height() - 4);
+            for (int i = 0; i < layout->count(); ++i) {
+                const auto *space = layout->itemAt(i)->spacerItem();
+                if (space && space->geometry().width() >= qMin(plate.width(), 190) + 8) {
+                    plate.setWidth(qMin(plate.width(), space->geometry().width() - 8));
+                    plate.moveCenter(origin + QPoint(space->geometry().center().x(),
+                                                     m_settingsBar->height() / 2));
+                    break;
+                }
+            }
+        }
+        m_compact = plate.width() < fullWidth;
+        setToolTip(m_compact ? m_text : QString());
         // 外框 + 1px 边框余量：控件只包住胶囊，不再吞掉整条顶部热区。
         setGeometry(plate.adjusted(-1, -1, 1, 1));
     }
 
     QString m_text;
+    QString m_version;
     QString m_url;
     QRect m_linkRect;
+    QPointer<QWidget> m_settingsBar;
     bool m_hasTopBar = false;
+    bool m_compact = false;
 };
 
 QHash<QWidget *, QPointer<UpdateToast>> &UpdateToast::liveToasts()
@@ -285,6 +321,7 @@ UpdateChecker::UpdateChecker(QObject *parent)
     : QObject(parent)
     , m_nam(new QNetworkAccessManager(this))
     , m_timeout(new QTimer(this))
+    , m_prerelease(Config::instance().prereleaseUpdates())
 {
     // 默认跟随系统代理（本机由「Internet 选项」配置为 127.0.0.1:7890）。
     // 不设应用级代理：没有系统代理的环境自然直连。
@@ -319,32 +356,57 @@ UpdateChecker &UpdateChecker::instance()
     return inst;
 }
 
+void UpdateChecker::syncChannel()
+{
+    const bool prerelease = Config::instance().prereleaseUpdates();
+    if (m_prerelease == prerelease)
+        return;
+    m_prerelease = prerelease;
+    if (QNetworkReply *stale = m_reply) {
+        // abort() 可同步发 finished。先解除所有权，旧响应不能写新通道的时间戳或发提示。
+        m_reply = nullptr;
+        m_timeout->stop();
+        stale->abort();
+        stale->deleteLater();
+        emit finished(m_mode == Mode::Manual);
+    }
+    emit channelChanged(m_prerelease);
+}
+
 bool UpdateChecker::check(Mode mode)
 {
     if (!m_nam)
         return false;
-    const bool manual = mode == Mode::Manual;
+    syncChannel();
     if (m_reply) {
         // 用户点按钮时后台请求可能已经在途。共用这次结果，失败时也给出提示。
-        if (manual)
-            m_manual = true;
-        return manual;
+        if (mode != Mode::Manual || m_mode == Mode::List)
+            return false;
+        if (m_mode != Mode::Manual) {
+            m_mode = Mode::Manual;
+            emit started(m_mode);
+        }
+        return true;
     }
     const Config &cfg = Config::instance();
-    if (!manual && !UpdateSource::due(QDateTime::currentSecsSinceEpoch(),
-                                      cfg.lastUpdateCheck(), cfg.lastUpdateFailure()))
+    if (mode == Mode::Automatic && (!cfg.checkUpdatesOnStartup()
+        || !UpdateSource::due(QDateTime::currentSecsSinceEpoch(),
+                              cfg.lastUpdateCheck(), cfg.lastUpdateFailure())))
         return false;
 
-    m_manual = manual;
+    m_mode = mode;
     m_timedOut = false;
     m_timeout->start();   // 两个来源共用一次检查的 8s 总预算
     QByteArray custom = qgetenv("SOLEVIEW_UPDATE_URL");
     if (custom.isEmpty())
         custom = qgetenv("QUIKVIEW_UPDATE_URL");
-    if (custom.isEmpty())
-        request(Source::Web, UpdateSource::latest());
-    else
+    if (!custom.isEmpty())
         request(Source::Custom, QUrl(QString::fromUtf8(custom)));
+    else if (m_prerelease || mode == Mode::List)
+        request(Source::Api, UpdateSource::recent());
+    else
+        request(Source::Web, UpdateSource::latest());
+    emit started(mode);
     return true;
 }
 
@@ -356,10 +418,12 @@ void UpdateChecker::request(Source source, const QUrl &url)
                   QStringLiteral("SoleView/%1").arg(QStringLiteral(SOLEVIEW_VERSION)));
     req.setRawHeader("Accept", source == Source::Web ? "application/json" : "application/vnd.github+json");
     req.setTransferTimeout(source == Source::Web ? 5000 : kTimeoutMs);
+    req.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    req.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      source == Source::Custom ? QNetworkRequest::NoLessSafeRedirectPolicy
                                               : QNetworkRequest::ManualRedirectPolicy);
-    qDebug() << "[update] request ->" << url.host() << (m_manual ? "(manual)" : "(auto)");
+    qDebug() << "[update] request ->" << url.host() << (m_prerelease ? "prerelease" : "stable");
     m_reply = m_nam->get(req);
     connect(m_reply, &QNetworkReply::readyRead, this, [this, reply = m_reply] {
         if (reply == m_reply && reply->bytesAvailable() > kMaxUpdateBodyBytes)
@@ -378,21 +442,37 @@ void UpdateChecker::onTimeout()
 
 void UpdateChecker::onReplyFinished()
 {
+    syncChannel();
     if (!m_reply)
         return;
     QNetworkReply *reply = m_reply;
     m_reply = nullptr;
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const auto err = reply->error();
-    UpdateSource::Release release;
+    UpdateSource::ReleaseList releases;
     if (!m_timedOut && err == QNetworkReply::NoError
         && reply->bytesAvailable() <= kMaxUpdateBodyBytes) {
         const QUrl location = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
-        release = UpdateSource::parse(status, location, reply->readAll(), m_source == Source::Custom);
+        const auto body = reply->readAll();
+        const bool custom = m_source == Source::Custom;
+        if (m_prerelease || m_mode == Mode::List || (custom && body.trimmed().startsWith('['))) {
+            releases = UpdateSource::parseList(status, body, m_prerelease, custom);
+            auto &items = releases.items;
+            std::stable_sort(items.begin(), items.end(), [](const auto &a, const auto &b) {
+                return isNewer(a.tag, b.tag);
+            });
+            items.erase(std::unique(items.begin(), items.end(), [](const auto &a, const auto &b) {
+                return compareVersions(a.tag, b.tag) == 0;
+            }), items.end());
+        } else {
+            const auto release = UpdateSource::parse(status, location, body, custom);
+            if (!release.tag.isEmpty())
+                releases = {true, {release}};
+        }
     }
     reply->deleteLater();
 
-    if (release.tag.isEmpty()) {
+    if (!releases.valid) {
         qDebug() << "[update] no verified version, status" << status << "error" << err;
         if (m_source == Source::Web && !m_timedOut && m_timeout->remainingTime() > 0) {
             request(Source::Api, UpdateSource::api());
@@ -401,11 +481,20 @@ void UpdateChecker::onReplyFinished()
     }
 
     m_timeout->stop();
-    const bool manual = m_manual;
-    Config::instance().recordUpdateCheck(!release.tag.isEmpty(), QDateTime::currentSecsSinceEpoch());
-    if (release.tag.isEmpty()) {
+    // 手动浏览版本不影响启动检查频率，也不产生下载通知。
+    if (m_mode == Mode::List) {
+        emit listReady(releases);
+        emit finished(false);
+        return;
+    }
+    const bool manual = m_mode == Mode::Manual;
+    Config::instance().recordUpdateCheck(releases.valid, QDateTime::currentSecsSinceEpoch());
+    if (!releases.valid) {
         emit checkFailed(manual);
+    } else if (releases.items.isEmpty()) {
+        emit upToDate(manual);
     } else {
+        const auto &release = releases.items.constFirst();
         const bool newer = isNewer(release.tag, QStringLiteral(SOLEVIEW_VERSION));
         qDebug() << "[update] latest tag =" << release.tag << "newer =" << newer;
         if (newer)
@@ -432,8 +521,29 @@ int UpdateChecker::compareVersions(const QString &a, const QString &b)
     // 核心号相同：正式版 > 预发布版（0.4.0-dev < 0.4.0）
     if (pa.pre.isEmpty() != pb.pre.isEmpty())
         return pa.pre.isEmpty() ? 1 : -1;
-    const int c = QString::compare(pa.pre, pb.pre);
-    return c < 0 ? -1 : (c > 0 ? 1 : 0);
+    // 预发布段遵循 SemVer 的数字优先级，rc.10 比 rc.2 更新。
+    const auto left = pa.pre.split(QLatin1Char('.'));
+    const auto right = pb.pre.split(QLatin1Char('.'));
+    for (int i = 0; i < qMin(left.size(), right.size()); ++i) {
+        auto x = QStringView(left.at(i)), y = QStringView(right.at(i));
+        if (x == y)
+            continue;
+        const auto numeric = [](QStringView s) {
+            return !s.isEmpty() && std::all_of(s.begin(), s.end(), [](QChar c) { return c.isDigit(); });
+        };
+        const bool nx = numeric(x), ny = numeric(y);
+        if (nx != ny)
+            return nx ? -1 : 1;
+        if (nx) {
+            while (x.size() > 1 && x.front() == QLatin1Char('0')) x = x.sliced(1);
+            while (y.size() > 1 && y.front() == QLatin1Char('0')) y = y.sliced(1);
+            if (x.size() != y.size())
+                return x.size() < y.size() ? -1 : 1;
+        }
+        if (x != y)
+            return x < y ? -1 : 1;
+    }
+    return left.size() == right.size() ? 0 : left.size() < right.size() ? -1 : 1;
 }
 
 bool UpdateChecker::isNewer(const QString &candidate, const QString &current)
@@ -453,14 +563,20 @@ UpdateNotifier::UpdateNotifier(QWidget *fallbackAnchor, QObject *parent)
 
     connect(&checker, &UpdateChecker::updateAvailable, this,
             [this](const QString &version, const QString &url, bool) {
-                if (QWidget *anchor = targetAnchor())
-                    new UpdateToast(anchor, tr("发现新版本 %1").arg(version), url);
+                if (QWidget *anchor = targetAnchor()) {
+                    const QString text = UpdateChecker::instance().isPrerelease()
+                        ? tr("发现预发布版 %1") : tr("发现新版本 %1");
+                    new UpdateToast(anchor, text.arg(version), url, version);
+                }
             });
     connect(&checker, &UpdateChecker::upToDate, this, [this](bool manual) {
         if (!manual)
             return;
-        if (QWidget *anchor = targetAnchor())
-            new UpdateToast(anchor, tr("已是最新版本"), QString());
+        if (QWidget *anchor = targetAnchor()) {
+            const QString text = UpdateChecker::instance().isPrerelease()
+                ? tr("暂无更新的预发布版") : tr("已是最新版本");
+            new UpdateToast(anchor, text, QString());
+        }
     });
     connect(&checker, &UpdateChecker::checkFailed, this, [this](bool manual) {
         if (!manual)

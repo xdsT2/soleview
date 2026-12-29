@@ -3536,6 +3536,66 @@
             <translation>Действует со следующего уведомления</translation>
         </message>
         <message>
+            <source>手动检查更新</source>
+            <translation>Проверить вручную</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>Текущая версия v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>Получать тестовые версии</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>Искать только тестовые версии. Новые функции могут работать нестабильно.</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>Выберите версию, чтобы узнать об изменениях</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>Последние стабильные версии</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>Последние тестовые версии</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>Показать список</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>После отключения проверяются только стабильные версии. Автоматического отката нет. Для возврата сохраните копию настроек и установите стабильную версию вручную.</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>Загружается список версий…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>Не удалось загрузить список. Повторите попытку позже.</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>В этом канале пока нет доступных версий</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>Уведомления и внешние инструменты</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>Открыть страницу выпусков SoleView в браузере для загрузки языкового пакета</translation>
+        </message>
+        <message>
             <source>检查更新</source>
             <translation>Проверить обновления</translation>
         </message>
@@ -5396,6 +5456,14 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>检查失败，请检查网络</source>
             <translation>Проверка не удалась — проверьте сеть</translation>
+        </message>
+        <message>
+            <source>发现预发布版 %1</source>
+            <translation>Доступна тестовая версия %1</translation>
+        </message>
+        <message>
+            <source>暂无更新的预发布版</source>
+            <translation>Более новых тестовых версий нет</translation>
         </message>
     </context>
         <context>

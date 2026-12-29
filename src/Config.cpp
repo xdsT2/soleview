@@ -1260,26 +1260,44 @@ bool Config::checkUpdatesOnStartup() const
     return m_settings.value(QStringLiteral("config/check_updates"), true).toBool();
 }
 
+bool Config::prereleaseUpdates() const
+{
+    return m_settings.value(QStringLiteral("config/prerelease_updates"), false).toBool();
+}
+
+namespace {
+struct UpdateKeys { QString check, failure; };
+
+UpdateKeys updateKeys(bool prerelease)
+{
+    return prerelease
+        ? UpdateKeys{QStringLiteral("etc/last_prerelease_check"), QStringLiteral("etc/last_prerelease_failure")}
+        : UpdateKeys{QStringLiteral("etc/last_update_check"), QStringLiteral("etc/last_update_failure")};
+}
+}
+
 qint64 Config::lastUpdateCheck() const
 {
+    const auto keys = updateKeys(prereleaseUpdates());
     // 旧版发起请求就写入 last_update_check，无法证明成功。升级后首次重新核实。
-    if (!m_settings.contains(QStringLiteral("etc/last_update_failure")))
+    if (!m_settings.contains(keys.failure))
         return 0;
-    return m_settings.value(QStringLiteral("etc/last_update_check"), 0).toLongLong();
+    return m_settings.value(keys.check, 0).toLongLong();
 }
 
 qint64 Config::lastUpdateFailure() const
 {
-    return m_settings.value(QStringLiteral("etc/last_update_failure"), 0).toLongLong();
+    return m_settings.value(updateKeys(prereleaseUpdates()).failure, 0).toLongLong();
 }
 
 void Config::recordUpdateCheck(bool success, qint64 secsSinceEpoch)
 {
+    const auto keys = updateKeys(prereleaseUpdates());
     if (success)
-        m_settings.setValue(QStringLiteral("etc/last_update_check"), secsSinceEpoch);
-    else if (!m_settings.contains(QStringLiteral("etc/last_update_failure")))
-        m_settings.remove(QStringLiteral("etc/last_update_check")); // 清理旧版未核实的时间戳
-    m_settings.setValue(QStringLiteral("etc/last_update_failure"), success ? 0 : secsSinceEpoch);
+        m_settings.setValue(keys.check, secsSinceEpoch);
+    else if (!m_settings.contains(keys.failure))
+        m_settings.remove(keys.check); // 清理旧版未核实的时间戳
+    m_settings.setValue(keys.failure, success ? 0 : secsSinceEpoch);
 }
 
 QStringList Config::favorites() const

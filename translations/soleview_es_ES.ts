@@ -3536,6 +3536,66 @@
             <translation>Se aplica desde la siguiente notificación</translation>
         </message>
         <message>
+            <source>手动检查更新</source>
+            <translation>Comprobación manual</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>Versión actual v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>Recibir versiones preliminares</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>Buscar solo versiones preliminares. Las funciones en prueba pueden ser inestables.</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>Elige una versión para leer las notas de publicación</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>Versiones estables recientes</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>Versiones preliminares recientes</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>Ver lista</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>Actualizar</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>Al desactivar esta opción solo se buscarán versiones estables. Para volver atrás, guarda una copia de los ajustes e instala manualmente una versión estable.</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>Cargando versiones…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>No se pudo cargar la lista. Inténtalo más tarde.</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>Aún no hay versiones en este canal</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>Avisos y herramientas externas</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>Abre las versiones de SoleView en el navegador para obtener el paquete de idioma más reciente</translation>
+        </message>
+        <message>
             <source>检查更新</source>
             <translation>Buscar actualizaciones</translation>
         </message>
@@ -5396,6 +5456,14 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
         <message>
             <source>检查失败，请检查网络</source>
             <translation>Comprobación fallida, comprueba la red</translation>
+        </message>
+        <message>
+            <source>发现预发布版 %1</source>
+            <translation>Versión preliminar %1 disponible</translation>
+        </message>
+        <message>
+            <source>暂无更新的预发布版</source>
+            <translation>No hay versiones preliminares más recientes</translation>
         </message>
     </context>
         <context>

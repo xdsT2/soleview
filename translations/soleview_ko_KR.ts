@@ -3536,6 +3536,66 @@
             <translation>다음 알림부터 적용</translation>
         </message>
         <message>
+            <source>手动检查更新</source>
+            <translation>수동 업데이트 확인</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>현재 버전 v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>사전 출시 버전 업데이트 받기</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>켜면 사전 출시 버전만 확인합니다. 실험 기능은 불안정할 수 있습니다.</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>버전을 선택하여 릴리스 정보 보기</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>최근 정식 버전</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>최근 사전 출시 버전</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>목록 보기</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>목록 새로 고침</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>끄면 정식 버전만 확인하며 자동으로 다운그레이드하지 않습니다. 이전 버전으로 돌아가려면 설정을 백업한 후 정식 버전을 직접 설치하세요.</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>버전 목록을 불러오는 중…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>버전 목록을 불러올 수 없습니다. 나중에 다시 시도하세요.</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>이 채널에는 아직 출시된 버전이 없습니다</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>동작 피드백 및 외부 도구</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>브라우저에서 SoleView 릴리스 페이지를 열어 최신 언어 팩 받기</translation>
+        </message>
+        <message>
             <source>检查更新</source>
             <translation>업데이트 확인</translation>
         </message>
@@ -5396,6 +5456,14 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>检查失败，请检查网络</source>
             <translation>확인 실패, 네트워크를 확인하세요</translation>
+        </message>
+        <message>
+            <source>发现预发布版 %1</source>
+            <translation>사전 출시 버전 %1 사용 가능</translation>
+        </message>
+        <message>
+            <source>暂无更新的预发布版</source>
+            <translation>더 최신 사전 출시 버전이 없습니다</translation>
         </message>
     </context>
         <context>

@@ -17,6 +17,7 @@
 #include "SettingsWindowGeometry.h"
 #include "Theme.h"
 #include "UiStyle.h"
+#include "UpdateChecker.h"
 
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
@@ -727,7 +728,7 @@ void SettingsDialog::updateContentColumnWidth(bool fullLayout)
     if (!m_contentLay || !m_navRail || !m_footer)
         return;
     // 内容列：宽度封顶到 kGenContentMaxW，靠 QBoxLayout 的居中把多出来的
-    // 空间均分到两侧（align=AlignHCenter 已在外壳上设好）。窗口继续拉宽时
+    // 空间均分到两侧（外壳两端等量伸缩）。窗口继续拉宽时
     // 卡片不变宽，只有两侧留白变大；窗口变窄时列跟着收，不再叠第二层内边距。
     const bool outline = m_appMenuPageIndex >= 0 && m_stack->currentIndex() == m_appMenuPageIndex;
     // 13 个导航项在最小窗仍能完整显示。换肤可能重设按钮的最小高度，
@@ -1824,6 +1825,8 @@ void SettingsDialog::loadPageWidgets(QWidget *page)
         return w && (!page || page == w || page->isAncestorOf(w));
     };
     m_loading = true;
+    if (owns(m_checkUpdateBtn))
+        UpdateChecker::instance().syncChannel();
     if (owns(m_cacheSize))
         m_cacheSize->setValue(iGet("imageproc/cache_size_mb", 300));
     if (owns(m_maxBookmarks)) {
@@ -2079,6 +2082,8 @@ void SettingsDialog::connectInstantSignals(int chkFrom, int comboFrom, int keyFr
         connect(b.cb, &QCheckBox::toggled, this, [this, b](bool on) {
             applyInstantValue(QString::fromLatin1(b.key),
                               b.inverted ? !on : on);
+            if (QLatin1String(b.key) == QLatin1String("prerelease_updates"))
+                UpdateChecker::instance().syncChannel();
             updatePendingNote();
         });
     }

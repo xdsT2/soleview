@@ -1371,7 +1371,7 @@ if(BUILD_TESTING)
     soleview_reset_integrity_label(soleview-dock-layout-test)
 
     # 更新提示条几何：顶栏避让（0..38 之下）/ 水平居中 / 超长与极小锚点不出界。
-    # 只编译 UpdateChecker 的几何真源，不联网、不弹窗口、不构造真实 Toast。
+    # 离屏构造真实提示条并切换更新通道，不请求网络。
     add_executable(soleview-update-toast-test
         tests/unit/update_toast_test.cpp
         src/UpdateChecker.cpp

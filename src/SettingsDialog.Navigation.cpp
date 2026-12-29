@@ -93,7 +93,11 @@ QWidget *SettingsDialog::addPage(const char *id, const QString &title, NavGlyph 
     v->setSpacing(0);
     // 宽度由 updateContentColumnWidth() 按窗口逐页固定到 colW（标准 660），
     // 多出来的空间均分到两侧；窗口继续拉宽时卡片不变宽，只有两侧留白变大。
-    hostLay->addWidget(page, 0, Qt::AlignHCenter);
+    // 让布局按列的实际宽度计算换行高度。AlignHCenter 会把两侧留白也计入可用
+    // 宽度，窄窗或长翻译下滚动区因此少算一行，更新说明和后面的设置会重叠。
+    hostLay->addStretch(1);
+    hostLay->addWidget(page);
+    hostLay->addStretch(1);
     m_stack->addWidget(scroll);
 
     m_pages.append(page);
