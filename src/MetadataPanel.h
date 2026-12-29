@@ -22,6 +22,7 @@ class QPushButton;
 class QVBoxLayout;
 class QHBoxLayout;
 class QFrame;
+class QScrollArea;
 class QTimer;
 
 class HistogramView;
@@ -56,8 +57,7 @@ public:
                    qint64 knownBytes = -1, const QDateTime &knownModified = QDateTime(),
                    const QSize &declaredSize = QSize());
 
-    // 与信息浮层同源的键值文本（多行，组间空行）；供「复制 EXIF 数据」使用，
-    // 口径与浮层「复制全部」按钮完全一致，不另搞一套字段。
+    // 右键「复制 EXIF 数据」始终取信息页。面板按钮只复制当前页。
     QString copyText();
 
     // #53：内容代次失效（目录监视事件 / 外部覆盖）。丢掉已缓存的元数据并推进代次，
@@ -73,8 +73,7 @@ public:
     // 背板采样源（画布视口）：磨砂开时对它做区域渲染 + 模糊
     void setBackdropSource(QWidget *canvasViewport);
 
-    // 可用宽度约束（MainWindow 按「窗口宽 - 左边距 - 右侧余量」下发）
-    void setAvailableWidth(int w);
+    void setAvailableSize(int w, int h);
 
     // 显隐语义（Tab/关闭按钮/Esc 统一走这三条路径）：
     //   showHud()  显示并播 110ms 开启动效（减少动效时直接显示）
@@ -119,7 +118,7 @@ public:
 
 signals:
     void closed();
-    void copied();   // 复制全部参数成功（MainWindow 负责 toast 反馈）
+    void copied(bool performance);
     // 单行单击复制：值为复制到剪贴板的单项参数值（Wave 2 可接轻量提示）。
     void valueCopied(const QString &value);
     void heightChanged();   // 直方图折叠/展开改了内容高度（MainWindow 重排浮层几何）
@@ -157,7 +156,8 @@ private:
     void renderHistogram(const QImage &image);
     void updateFocusProperty(QObject *watched, QEvent *event);
     QString panelQss() const;
-    void flashCopied();
+    QString performanceText() const;
+    void updateCopyButton(bool copied = false);
 
     QStringList m_copyLines;     // 与界面行序一致的「键: 值」文本（组间为空行）
     QList<int> m_cardHeights;    // 当前信息页动态卡片高度（确定性总高用）
@@ -165,6 +165,7 @@ private:
     QWidget *m_body = nullptr;
     QVBoxLayout *m_bodyLayout = nullptr;
     QWidget *m_pageHost = nullptr;
+    QScrollArea *m_scroller = nullptr;
     QWidget *m_header = nullptr;
     QWidget *m_infoPage = nullptr;
     QWidget *m_perfPage = nullptr;
@@ -206,6 +207,7 @@ private:
     int m_contentWidth = PanelWidth;
     int m_fixedHeight = 200;      // 与 updateHeights 的确定性总高同源（sizeHint 用）
     int m_availW = 0;            // MainWindow 下发的窗口可用宽约束（0 = 不约束）
+    int m_availH = 0;
     bool m_smallFont = false;    // 键值行字号档位（false=12px，true=10px）
     bool m_contentPending = false;
     QString m_lastPath;          // 最近一次 showImage 的入参（字号切换时重建用）

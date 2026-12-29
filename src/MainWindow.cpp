@@ -968,7 +968,7 @@ void MainWindow::applyChromeLayout()
     const int w = width() - 2 * fw;
     const int h = height() - 2 * fw;
 
-    m_topBar->setGeometry(x, y, w, 38);
+    m_topBar->setGeometry(x, y, w, ChromeLayoutMath::kTopBarHeight);
     m_canvas->setGeometry(x, y, w, h);
     updateCanvasInsets();
 
@@ -1015,7 +1015,6 @@ void MainWindow::applyChromeLayout()
         m_zoomBadge->move(x + 12, y + h - m_zoomBadge->height() - 34);
         m_zoomBadge->raise();
     }
-    const bool topShown = topChromeShown();
 
     // GIF 播放控制栏：贴底栏上方居中；底栏收起时与浏览器同为 16px 底边距。
     // 几何并入本套重排，不另起一套定位。
@@ -1034,28 +1033,22 @@ void MainWindow::applyChromeLayout()
     }
     layoutMediaControls();
 
-    // 图片信息 HUD：设计定稿锚点左上——窗口态左 16；顶栏常显时在顶栏(38)下缘 14，
-    // 顶栏收起时本体上缘距内容区上缘 16。全屏保持既有 14 不动。折叠/切图只改高度，锚点不动。
+    // 顶栏显隐期间保持控件命中位置稳定。矮窗口只滚动内容，页签留在原位。
+    const int panelY = y + ChromeLayoutMath::kPanelTop;
     if (m_metadata && m_metadata->isVisible()) {
         const int left = 16;
-        const int top = full ? 14 : (topShown ? 52 : 16);
-        // HUD 宽度受窗口可用宽约束（极窄窗不画出界），约束变了要重排再取 hint
-        if (m_metaMoveAnim)
-            m_metaMoveAnim->stop();
-        m_metadata->setAvailableWidth(w - left - 8);
+        const int bottom = m_control ? m_control->y() - 8 : y + h - 14;
+        m_metadata->setAvailableSize(w - left - 8, bottom - panelY);
         const QSize hint = m_metadata->sizeHint();
-        m_metadata->setGeometry(x + left, y + top, hint.width(), hint.height());
+        m_metadata->setGeometry(x + left, panelY, hint.width(), hint.height());
         m_metadata->raise();
     }
     if (m_layerPanel && m_layerPanel->isVisible()) {
         const int pw = m_layerPanel->width();
-        const int top = full ? 10 : (topShown ? 52 : 16);
         // 控制栏淡入时会升到最上层。始终给它留空间，避免图层列表随显隐跳动。
         const int bottom = m_control ? m_control->y() - 8 : y + h - 14;
-        const int ph = qMin(m_layerPanel->preferredHeight(), bottom - (y + top));
-        if (m_layerMoveAnim)
-            m_layerMoveAnim->stop();
-        m_layerPanel->setGeometry(x + w - pw - 14, y + top, pw, ph);
+        const int ph = qMin(m_layerPanel->preferredHeight(), qMax(1, bottom - panelY));
+        m_layerPanel->setGeometry(x + w - pw - 14, panelY, pw, ph);
         m_layerPanel->raise();
     }
 
@@ -1100,11 +1093,6 @@ void MainWindow::updateCanvasInsets()
     m_canvas->setContentMargins(margins);
 }
 
-bool MainWindow::topChromeShown() const
-{
-    return m_topPhase == ChromePhase::Visible || m_topPhase == ChromePhase::Showing;
-}
-
 bool MainWindow::dockChromeShown() const
 {
     return m_dockPhase == ChromePhase::Visible || m_dockPhase == ChromePhase::Showing;
@@ -1136,27 +1124,6 @@ void MainWindow::startPanelPosAnim(QPropertyAnimation *&anim, QWidget *w,
     anim->setDuration(duration);
     anim->setEasingCurve(QEasingCurve::OutCubic);
     anim->start();
-}
-
-// 顶栏显隐联动：信息浮层 / 图层浮层上缘跟随顶栏实际可见状态。窗口态锚点：常显 52
-// （顶栏 38 + 14 间隙），收起 16；全屏保持既有 14/10，不参与本联动。
-void MainWindow::relocateTopPanels(bool shown, bool animate)
-{
-    const bool full = isFullScreen();
-    const int fw = full || m_pictureBorderless ? 0 : 1;
-    const int x = fw;
-    const int y = fw;
-    const int w = width() - 2 * fw;
-    if (m_metadata && m_metadata->isVisible()) {
-        const int top = full ? 14 : (shown ? 52 : 16);
-        startPanelPosAnim(m_metaMoveAnim, m_metadata, QPoint(x + 16, y + top), 180, animate);
-    }
-    if (m_layerPanel && m_layerPanel->isVisible()) {
-        const int pw = m_layerPanel->width();
-        const int top = full ? 10 : (shown ? 52 : 16);
-        startPanelPosAnim(m_layerMoveAnim, m_layerPanel,
-                          QPoint(x + w - pw - 14, y + top), 180, animate);
-    }
 }
 
 // 底栏显隐联动：胶片栏下缘跟随胶囊实际可见状态。常显避让胶囊 8px；收起时本体下缘
@@ -1455,8 +1422,6 @@ void MainWindow::setTopChromeVisible(bool visible, bool animate)
         }
     };
     apply(m_topBar, m_captionOpacity, m_captionFade);
-    // 顶栏目标状态变了，已打开的信息/图层浮层跟着搬到对应锚点（未打开的等下次开屏落位）。
-    relocateTopPanels(visible, animate);
 }
 
 void MainWindow::setDockVisible(bool visible, bool animate)
@@ -1554,9 +1519,7 @@ void MainWindow::updateChromeProximity()
     updateDockProximity();
 }
 
-// 顶部两条：进入窗口上方 44px 显示，退到 56px 以下才隐藏（12px 滞回）。
-// 44px 仅比顶栏自身高 38px 多 6px：信息 HUD 贴顶时「性能」页签约在 y≈72，
-// 收窄后不再落入热区，避免鼠标上移点页签时误唤出顶栏、把面板联动下移而点空。
+// 顶栏热区带 12px 滞回，已打开的浮层优先接收指针。
 void MainWindow::updateTopProximity()
 {
     if (!m_topBar) {
@@ -1583,9 +1546,14 @@ void MainWindow::updateTopProximity()
     // 滞回带外收起。顶栏菜单弹出 / 键盘焦点在顶栏时保持可见（避免菜单悬空）。
     const int reveal = ChromeLayoutMath::kTopRevealZone;
     const int edgeY = shown ? reveal + 12 : reveal;
+    const auto over = [&local](QWidget *panel) {
+        return panel && panel->isVisible() && panel->geometry().contains(local);
+    };
     const bool want = ViewerPopup::isTopBarPopup(QApplication::activePopupWidget())
+                      || (m_hdrPanel && m_hdrPanel->isVisible())
                       || m_topBar->hasFocus()
-                      || (inside && local.y() <= (m_pictureBorderless
+                      || (inside && !over(m_metadata) && !over(m_layerPanel)
+                          && local.y() <= (m_pictureBorderless
                               ? qMin(height() / 3, shown ? reveal + 12 : reveal)
                               : edgeY));
 
@@ -2227,8 +2195,9 @@ void MainWindow::createActions()
     connect(m_metadata, &MetadataPanel::closed, this, [this]() {
         actToggleMeta->setChecked(false);
     });
-    connect(m_metadata, &MetadataPanel::copied, this, [this]() {
-        m_toast->showMessage(tr("已复制图片信息参数"), Chrome::Toast::Tone::Success);
+    connect(m_metadata, &MetadataPanel::copied, this, [this](bool performance) {
+        m_toast->showMessage(performance ? tr("已复制性能数据") : tr("已复制图片信息参数"),
+                             Chrome::Toast::Tone::Success);
     });
     // #115：单行静默复制 → 轻量 toast 反馈（不打断当前卡片 / 画布交互）。
     connect(m_metadata, &MetadataPanel::valueCopied, this, [this](const QString &value) {

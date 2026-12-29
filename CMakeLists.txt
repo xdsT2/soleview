@@ -1650,6 +1650,12 @@ if(BUILD_TESTING)
             -P ${CMAKE_SOURCE_DIR}/tests/gif_inline.cmake)
     set_tests_properties(gif-inline.smoke PROPERTIES TIMEOUT 35 SKIP_REGULAR_EXPRESSION "SKIP:")
 
+    add_test(NAME metadata-panel.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR}
+            -P ${CMAKE_SOURCE_DIR}/tests/metadata_panel.cmake)
+    set_tests_properties(metadata-panel.smoke PROPERTIES TIMEOUT 40)
+
     # Issue #56：SVG intrinsic size / 栅格硬上限 / 缩放落点防抖纯逻辑（无窗口）。
     add_executable(soleview-svg-intrinsic-test
         tests/unit/svg_intrinsic_test.cpp

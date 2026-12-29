@@ -3545,11 +3545,18 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c == QLatin1String("tab")) {
         onTabPressed();
     }
-    // 验收探针：点击 HUD「复制参数」按钮（与鼠标点击同一 clicked 链路），
-    // 配合退出后读系统剪贴板验证真实复制内容
-    else if (c == QLatin1String("hudcopy")) {
+    // 仅离屏用例取回本次按钮写入的内容，不读取桌面剪贴板。
+    else if (c == QLatin1String("hudcopy") || c == QLatin1String("hudcopycheck")) {
         if (m_metadata && m_metadata->m_copyBtn) {
+            const bool verify = c == QLatin1String("hudcopycheck");
+            if (verify && QGuiApplication::platformName() != QLatin1String("offscreen"))
+                return;
             m_metadata->m_copyBtn->click();
+            if (verify) {
+                QFile f(QStringLiteral("Temp/hud-copy-%1.txt").arg(m_metadata->page()));
+                if (f.open(QIODevice::WriteOnly))
+                    f.write(QGuiApplication::clipboard()->text().toUtf8());
+            }
         }
     }
     // 验收探针：把 HUD 键值全文（与「复制参数」同源，含数据行）写盘。

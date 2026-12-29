@@ -24,6 +24,8 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStyle>
 #include <QTextStream>
 #include <QTimer>
@@ -124,7 +126,7 @@ const struct { const char *key; } kPerfLabelSources[] = {
     { QT_TRANSLATE_NOOP("MetadataPanel", "渲染上屏") },
     { QT_TRANSLATE_NOOP("MetadataPanel", "资源占用") },
     { QT_TRANSLATE_NOOP("MetadataPanel", "主缓存池") },
-    { QT_TRANSLATE_NOOP("MetadataPanel", "GPU 纹理显存") },
+    { QT_TRANSLATE_NOOP("MetadataPanel", "图像内存") },
     { QT_TRANSLATE_NOOP("MetadataPanel", "像素缓冲") },
     { QT_TRANSLATE_NOOP("MetadataPanel", "加载峰值") },
     { QT_TRANSLATE_NOOP("MetadataPanel", "进程占用") },
@@ -730,12 +732,16 @@ void MetadataPanel::buildUi()
     m_segments->installEventFilter(this);
     hl->addWidget(m_segments, 1);
 
-    m_copyBtn = new HudToolButton(HudToolButton::Copy, tr("复制全部图片参数"), m_header);
+    m_copyBtn = new HudToolButton(HudToolButton::Copy, QString(), m_header);
+    updateCopyButton();
     connect(m_copyBtn, &QPushButton::clicked, this, [this]() {
-        ensureContent();
-        QApplication::clipboard()->setText(m_copyLines.join(QLatin1Char('\n')));
-        emit copied();
-        flashCopied();
+        const bool perf = m_page == 1;
+        const QString text = perf ? performanceText() : copyText();
+        if (text.isEmpty())
+            return;
+        QApplication::clipboard()->setText(text);
+        updateCopyButton(true);
+        emit copied(perf);
     });
     m_copyBtn->installEventFilter(this);
     hl->addWidget(m_copyBtn);
@@ -745,26 +751,37 @@ void MetadataPanel::buildUi()
     hl->addWidget(closeBtn);
     m_bodyLayout->addWidget(m_header);
 
-    m_pageHost = new QWidget(m_body);
+    m_scroller = new QScrollArea(m_body);
+    m_scroller->setFrameShape(QFrame::NoFrame);
+    m_scroller->setFocusPolicy(Qt::NoFocus);
+    m_scroller->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroller->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_scroller->setStyleSheet(QStringLiteral(
+        "QScrollArea{background:transparent;border:none;}"
+        "QScrollBar:vertical{background:transparent;width:5px;margin:6px 0;}"
+        "QScrollBar::handle:vertical{background:rgba(128,128,128,130);border-radius:2px;min-height:22px;}"
+        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
+        "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}"));
+    m_scroller->viewport()->setAutoFillBackground(false);
+    m_pageHost = new QWidget;
+    m_scroller->setWidget(m_pageHost);
+    m_pageHost->setAutoFillBackground(false);
     auto *ph = new QVBoxLayout(m_pageHost);
     ph->setContentsMargins(0, 0, 0, 0);
     ph->setSpacing(0);
-    m_bodyLayout->addWidget(m_pageHost, 1);
+    m_bodyLayout->addWidget(m_scroller, 1);
 
     buildInfoPage();
     buildPerfPage();
     ph->addWidget(m_infoPage);
     ph->addWidget(m_perfPage);
-    m_perfPage->hide();
+    syncPageVisibility();
 
     m_copyFlashTimer = new QTimer(this);
     m_copyFlashTimer->setSingleShot(true);
     m_copyFlashTimer->setInterval(1200);
     connect(m_copyFlashTimer, &QTimer::timeout, this, [this]() {
-        if (m_copyBtn) {
-            static_cast<HudToolButton *>(m_copyBtn)->setGlyph(HudToolButton::Copy);
-            m_copyBtn->setToolTip(tr("复制全部图片参数"));
-        }
+        updateCopyButton();
     });
 
     m_effect = new HudEffect(this);
@@ -1047,7 +1064,7 @@ void MetadataPanel::buildPerfPage()
     }
     root->addWidget(card3);
 
-    // —— 卡片 4：资源占用（主缓存池 / GPU 纹理显存 + 进程资源）——
+    // —— 卡片 4：资源占用（主缓存池 / 图像内存 + 进程资源）——
     auto *card4 = new HudCard(m_perfPage);
     card4->setFixedHeight(16 + kSectionH + 6 + 5 + 6 + 5 * 20);
     auto *c4 = new QVBoxLayout(card4);
@@ -1078,7 +1095,7 @@ void MetadataPanel::buildPerfPage()
         c4->addWidget(row.first);
     }
     {
-        auto row = makeKeyValueRow(card4, tr("GPU 纹理显存"), 20, "perfVal");
+        auto row = makeKeyValueRow(card4, tr("图像内存"), 20, "perfVal");
         m_perfResVal[0] = row.second;
         c4->addWidget(row.first);
     }
@@ -1177,16 +1194,21 @@ QPushButton#hudActionBtn[kbdFocus="true"] { border-color: %6; }
              cssColor(HudStyle::hover()), cssColor(HudStyle::press()));
 }
 
-void MetadataPanel::flashCopied()
+void MetadataPanel::updateCopyButton(bool copied)
 {
-    if (!m_copyBtn) {
+    if (!m_copyBtn)
         return;
-    }
     auto *btn = static_cast<HudToolButton *>(m_copyBtn);
-    btn->setGlyph(HudToolButton::Check);
-    btn->setToolTip(tr("已复制全部参数"));
+    const bool perf = m_page == 1;
+    const QString action = perf ? tr("复制性能数据") : tr("复制全部图片参数");
+    btn->setAccessibleName(action);
+    btn->setGlyph(copied ? HudToolButton::Check : HudToolButton::Copy);
+    btn->setToolTip(copied ? (perf ? tr("已复制性能数据") : tr("已复制全部参数")) : action);
     if (m_copyFlashTimer) {
-        m_copyFlashTimer->start();
+        if (copied)
+            m_copyFlashTimer->start();
+        else
+            m_copyFlashTimer->stop();
     }
 }
 
@@ -1199,9 +1221,6 @@ void MetadataPanel::syncPageVisibility()
     if (m_perfPage) {
         m_perfPage->setVisible(perf);
     }
-    if (m_mapBtn && perf) {
-        m_mapBtn->hide();
-    }
 }
 
 void MetadataPanel::setPage(int index)
@@ -1211,6 +1230,9 @@ void MetadataPanel::setPage(int index)
         return;
     }
     m_page = index;
+    updateCopyButton();
+    if (m_scroller)
+        m_scroller->verticalScrollBar()->setValue(0);
     if (m_segments) {
         m_segments->setCurrent(index);
     }
@@ -1367,6 +1389,33 @@ void MetadataPanel::renderPerformance()
             emit heightChanged();
         }
     }
+}
+
+QString MetadataPanel::performanceText() const
+{
+    // 复用性能页格式化后的同一份读数。概览里可能省略的两项取完整值。
+    QStringList lines;
+    const auto add = [&lines](const QString &key, const QString &value) {
+        lines << key + QStringLiteral(": ") + value;
+    };
+    lines << tr("性能检测") << m_perfStatus->text() << QString();
+    add(tr("链路耗时分布"), m_perfTotalVal->text());
+    add(tr("信息探测"), m_perfLinkVal[0]->text());
+    add(tr("图像解码"), m_perfLinkVal[2]->text());
+    add(tr("色彩转换"), m_perfLinkVal[3]->text());
+    add(tr("渲染上屏"), m_perfLinkVal[4]->text());
+    lines << QString() << tr("概览");
+    add(tr("缓存状态"), m_perfCacheVal->toolTip());
+    add(tr("加载路径"), m_perfRouteVal->toolTip());
+    add(tr("首帧预览"), m_perfLinkVal[1]->text());
+    lines << QString();
+    add(tr("资源占用"), m_perfMemTotal->text());
+    add(tr("主缓存池"), m_perfCachePoolVal->text());
+    add(tr("图像内存"), m_perfResVal[0]->text());
+    add(tr("加载峰值"), m_perfResVal[1]->text());
+    add(tr("进程占用"), m_perfResVal[2]->text());
+    add(tr("CPU 占用"), m_perfResVal[3]->text());
+    return lines.join(QLatin1Char('\n'));
 }
 
 QString MetadataPanel::perfProbeText() const
@@ -1772,12 +1821,13 @@ void MetadataPanel::setBackdropSource(QWidget *canvasViewport)
     }
 }
 
-void MetadataPanel::setAvailableWidth(int w)
+void MetadataPanel::setAvailableSize(int w, int h)
 {
-    if (m_availW == w) {
+    if (m_availW == w && m_availH == h) {
         return;
     }
     m_availW = w;
+    m_availH = h;
     finishLayout();
 }
 
@@ -1838,7 +1888,13 @@ void MetadataPanel::updateHeights()
         m_perfPage->setFixedHeight(perfH);
     }
     const int pageH = (m_page == 1) ? perfH : infoH;
-    m_fixedHeight = kHeaderH + pageH;
+    const int visibleH = m_availH > 0 ? qMin(pageH, qMax(48, m_availH - kHeaderH)) : pageH;
+    const int bodyWidth = m_contentWidth - (visibleH < pageH ? m_scroller->verticalScrollBar()->sizeHint().width() : 0);
+    m_infoPage->setFixedWidth(bodyWidth);
+    m_perfPage->setFixedWidth(bodyWidth);
+    m_pageHost->setFixedSize(bodyWidth, pageH);
+    m_scroller->setFixedHeight(visibleH);
+    m_fixedHeight = kHeaderH + visibleH;
     setFixedHeight(m_fixedHeight);
     if (layout()) {
         layout()->invalidate();

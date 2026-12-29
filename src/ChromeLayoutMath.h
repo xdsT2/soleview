@@ -21,6 +21,8 @@ inline constexpr int kStatusBottomFloating = 5; // 悬浮 / 长胶囊可见时�
 inline constexpr int kStatusBottomEdge = 50;    // 贴底工具条可见时底角文字距底 50px
 inline constexpr int kStatusBottomHidden = 8;   // 底栏收起时底角文字距底 8px
 inline constexpr int kTopRevealZone = 54;       // 顶栏边缘热区高度
+// 显隐只改变顶栏本身。页签、复制与关闭按钮始终位于热区下方。
+inline constexpr int kPanelTop = kTopBarHeight + 14;
 inline constexpr int kBottomRevealZone = 84;    // 底栏边缘热区高度
 inline constexpr int kTopNarrowBreakpoint = 540; // 窄档：折叠顶栏文字、窗控收窄
 inline constexpr int kTopMediumBreakpoint = 780; // 中档参考断点（原型 max-width）
