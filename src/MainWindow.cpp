@@ -743,7 +743,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         const int overviewSrcW =
             m_currentImage.text(QStringLiteral("soleview/sourceWidth")).toInt();
         const bool overviewOnScreen = overviewSrcW > 0 && m_currentImage.width() < overviewSrcW;
-        if (z >= 0.95 && !m_zoomSaveGuard && m_cache
+        if (sourceZoom(z) >= 0.95 && !m_zoomSaveGuard && m_cache
             && (previewOnScreen || overviewOnScreen)
             && !(m_pngCancel || m_pngBuilding)
             && m_tilePreviewPath != m_currentPath) {
@@ -3004,6 +3004,12 @@ void MainWindow::applyRuntimeSettings()
 #endif
 }
 
+// 无边框连翻时，快帧可能已被放大数倍。标尺和高清请求以原图倍率为准。
+qreal MainWindow::sourceZoom(qreal canvasZoom) const
+{
+    return m_picturePreviewScale > 0 ? canvasZoom * m_picturePreviewScale : canvasZoom;
+}
+
 void MainWindow::refreshZoomBadge(qreal z)
 {
     if (!m_zoomBadge || m_currentImage.isNull())
@@ -3014,7 +3020,7 @@ void MainWindow::refreshZoomBadge(qreal z)
     } else if (m_canvas->isFitToWidth()) {
         txt = tr("适合宽度");
     } else {
-        txt = QStringLiteral("%1%").arg(qRound(z * 100));
+        txt = QStringLiteral("%1%").arg(qRound(sourceZoom(z) * 100));
     }
     m_zoomBadge->showText(txt);
 }
@@ -5761,7 +5767,9 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     // 等全图到了走完整流程，避免快帧（缩放解码的小图）污染旋转/Gamma 基准。
     // 无边框按原图倍率调整窗口。快帧会被临时放大到视口，不能把这个倍率直接套在
     // 数千万像素的原图上。连续预览共用一个基准，也保留期间用户的相对缩放。
-    const qreal pageZoom = m_canvas->zoom() * (m_picturePreviewScale > 0 ? m_picturePreviewScale : 1.0);
+    // setPixmap 会中止正在播放的缩放动画。换帧时沿用整格滚轮的目标值，
+    // 避免慢一帧或快一帧的解码结果改变用户最终得到的倍率。
+    const qreal pageZoom = sourceZoom(m_canvas->targetZoom());
     if (preview) {
         // 快帧一上屏就撤掉上一张的全景入口：这张预览很可能就是普通的下一张图，
         // 旧图的「360° 查看」不允许留在新画面上（派单识别矩阵最后一条）。
@@ -5936,7 +5944,7 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     if (actEffectNone) {
         actEffectNone->setChecked(true);
     }
-    const qreal prevZoom = m_picturePreviewScale > 0 ? pageZoom : m_canvas->zoom();
+    const qreal prevZoom = m_pictureBorderless ? pageZoom : m_canvas->zoom();
     m_picturePreviewScale = 0.0;
     const bool upgradeWidth = m_pendingPixelUpgrade && m_canvas->isFitToWidth();
     const QPointF upgradeCenter = m_pendingPixelUpgrade ? m_canvas->viewCenterNormalized()
@@ -6602,7 +6610,7 @@ void MainWindow::syncZoomCapsule()
     if (!m_control || !m_canvas) {
         return;
     }
-    const qreal z = m_canvas->zoom();
+    const qreal z = sourceZoom(m_canvas->zoom());
     if (m_canvas->isFitToWindow()) {
         m_control->setZoomState(tr("适合"), 2);
     } else if (!m_canvas->isFitToWidth() && qFuzzyCompare(z, 1.0)) {

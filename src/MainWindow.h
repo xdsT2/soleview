@@ -503,6 +503,7 @@ private:
     void updatePageCounter();                 // 目录刷新后重算「n / total」（不重解码画面）
     QString m_pendingCounter;
     void toggleAlwaysOnTop();
+    qreal sourceZoom(qreal canvasZoom) const;
     void refreshZoomBadge(qreal z);           // 缩放浮标文案：当前缩放方式/百分比
     void syncZoomCapsule();                   // 底岛缩放胶囊：按画布真实状态同步文案与语义
     void syncOverviewZoomCapsule();           // 总览态胶囊：显示缩略图档位，不误报画布倍率

@@ -13,6 +13,7 @@ import tempfile
 import time
 import uuid
 
+import win32api
 import win32con as win
 import win32event
 import win32gui as gui
@@ -34,7 +35,7 @@ def until(deadline):
         time.sleep(min(0.002, max(0, deadline - time.monotonic())))
 
 
-def check(exe, photos, root, desktop, name, count, borderless):
+def check(exe, photos, root, desktop, name, count, borderless, wheel=0):
     config, log = root / "test.ini", root / "events.csv"
     config.write_text("[config]\ncheck_updates=false\nallow_multiple_instances=true\n")
     log.write_bytes(b"")
@@ -70,6 +71,19 @@ def check(exe, photos, root, desktop, name, count, borderless):
         time.sleep(0.017)
         gui.PostMessage(hwnd, win.WM_KEYUP, win.VK_RIGHT, ctypes.c_int(key | 0xc0000000).value)
         release = round((time.monotonic() - first) * 1000)
+        if wheel:
+            # 末张快帧刚出现时滚一格。高清帧可能在缩放动画结束前抵达。
+            deadline = time.monotonic() + 1
+            while True:
+                _, match, rows = log.read_bytes().partition(b"0005.jpg")
+                if match and b",show-preview," in rows:
+                    assert b",show-full," not in rows, "missed the preview interval"
+                    break
+                assert time.monotonic() < deadline, "no final preview frame"
+                time.sleep(.002)
+            anchor = gui.ClientToScreen(hwnd, (105, 145))
+            gui.PostMessage(hwnd, win.WM_MOUSEWHEEL, win32api.MAKELONG(0, (wheel*120) & 0xffff),
+                            win32api.MAKELONG(*anchor))
         time.sleep(1.9)
         events = [row.split(",", 3) for row in log.read_text("utf-8").splitlines()
                   if row.count(",") >= 3]
@@ -83,7 +97,7 @@ def check(exe, photos, root, desktop, name, count, borderless):
 
         paints = timeline("first-paint")
         full = timeline("show-full")
-        print("borderless", borderless, "paint (index, ms)", paints, "release", release,
+        print("borderless", borderless, "wheel", wheel, "paint (index, ms)", paints, "release", release,
               "full", full[-1:], "frame", initial, "->", gui.GetWindowRect(hwnd))
         order = [n for n, _ in paints]
         assert order == sorted(set(order)) and order[0] == 1 and order[-1] == count
@@ -94,7 +108,9 @@ def check(exe, photos, root, desktop, name, count, borderless):
             # 0001 为 3648×5472，0005 为 5472×3648。升清后保持中心与原图倍率。
             x, y, r, b = initial
             left, top, right, bottom = gui.GetWindowRect(hwnd)
-            assert abs((right - left) - (b - y)) <= 2 and abs((bottom - top) - (r - x)) <= 2
+            factor = 1.25 ** wheel
+            assert abs((right - left) - (b - y) * factor) <= 2
+            assert abs((bottom - top) - (r - x) * factor) <= 2
             assert abs(left + right - x - r) <= 4 and abs(top + bottom - y - b) <= 4
     finally:
         hwnd = window(desktop, thread)
@@ -118,8 +134,9 @@ if __name__ == "__main__":
         "S:(ML;;NW;;;LW)", win32security.SDDL_REVISION_1)
     private = win32service.CreateDesktop(name, 0, 0x1ff, security)
     try:
-        for length, frameless in [(5, False), (20, False), (5, True)]:
+        for length, frameless, wheel in [(5, False, 0), (20, False, 0), (5, True, 0),
+                                         (5, True, 1), (5, True, -1)]:
             with tempfile.TemporaryDirectory(dir=binary.parent) as temp:
-                check(binary, folder, Path(temp), private, name, length, frameless)
+                check(binary, folder, Path(temp), private, name, length, frameless, wheel)
     finally:
         private.CloseDesktop()
