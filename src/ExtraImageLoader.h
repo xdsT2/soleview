@@ -44,7 +44,7 @@ bool hasMultipleFrames(const QString &path);
 QImage load(const QString &path, const QSize &viewportHint = QSize(),
             QString *errorOut = nullptr, LoadErrorCategory *categoryOut = nullptr,
             bool toneMapSdr = false, float hdrExposureEv = 0.0f,
-            int hdrDecodeThreads = 0);
+            int hdrDecodeThreads = 0, QImage *linearHdr = nullptr);
 
 // 解码完整动画帧与每帧时长（毫秒）。支持 Animated WebP、APNG（.apng/.png）、
 // ANI 动标、Animated AVIF/HEICS（T3）、Animated JXL（T3）。

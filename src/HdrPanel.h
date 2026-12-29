@@ -1,31 +1,23 @@
 #pragma once
 
 #include <QWidget>
+#include "HdrFrame.h"
 
 class QAbstractButton;
 class QPushButton;
 class QSlider;
-class QTimer;
 
-// 顶栏 HDR 浮层（需求池 H1-8 / Issue #4；#115 2026-12-16 Apple HIG 重绘）。
-//
-// 三档显示模式 + 曝光 EV，数据口径不变：三档只决定「请求什么输出」，本版没有
-// 原生 HDR 输出路径，三种模式最终都走 SDR 预览，底部一行把原因写清。
-// 视觉：256px 卡片（13px 圆角、深/浅双色毛玻璃与发丝描边）；标题「HDR 色调映射」
-//       + 右侧 HDR/SDR 状态；Apple 分段控件（自动检测｜开启｜关闭）；曝光行
-//       （标签 + 当前 EV + 重置）；Apple 蓝进度滑条与 -3/0/+3 标尺；「自动识别
-//       HDR 元数据」开关（预留接口：当前无后端数据口，Wave 2 可接）。
-// 防误关约束：内部点击分段 / 拖动滑条 / 点击重置与元数据开关时弹层保持打开；
-//       仅点击弹层外部区域（Qt::Popup 原生）或按 Esc 才隐藏，并在 closed() 中
-//       让宿主把焦点交回画布。
+// 配置、文件类型、显示器能力、实际呈现状态分别传入。只有提交成功才显示 HDR 输出。
 class HdrPanel : public QWidget
 {
     Q_OBJECT
 public:
     explicit HdrPanel(QWidget *parent = nullptr);
 
-    // mode：0 自动检测 / 1 开启 / 2 关闭。hdrImage：当前图是否 HDR/EXR（决定滑块可用）。
-    void setState(int mode, double ev, bool hdrImage);
+    void setState(int mode, double ev, HdrFrame::Kind kind, bool screenHdr,
+                  bool presenting, bool pending);
+    QString statusText() const;
+    QAbstractButton *metadataSwitch() const { return m_autoSwitch; }
     int mode() const { return m_mode; }
     double ev() const { return m_ev; }
     // 段位命中区（控件坐标）：冒烟探针按它发真实点击，不靠硬编码像素。
@@ -33,8 +25,8 @@ public:
     // 曝光滑条（探针发双击用）。
     QSlider *exposureSlider() const { return m_slider; }
 
-    // #115 预留：自动识别 HDR 元数据开关（无后端数据口，Wave 2 可接此 API）。
     void setAutoMetadata(bool on);
+    void setTriggerRect(const QRect &globalRect) { m_triggerRect = globalRect; }
     bool autoMetadata() const { return m_autoMeta; }
 
 signals:
@@ -58,14 +50,17 @@ protected:
 private:
     QRect segmentRect(int index) const;
     int segmentAt(const QPoint &pos) const;
-    QString statusText() const;
     void resetExposure();
     void syncControlStyle();
 
     QPushButton *m_resetButton = nullptr;
     QSlider *m_slider = nullptr;
     QAbstractButton *m_autoSwitch = nullptr;
-    QTimer *m_stateTimer = nullptr;
+    HdrFrame::Kind m_kind = HdrFrame::Kind::None;
+    bool m_screenHdr = false;
+    bool m_presenting = false;
+    bool m_pending = false;
+    QRect m_triggerRect;
 
     int m_mode = 0;
     double m_ev = 0.0;

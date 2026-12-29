@@ -269,16 +269,6 @@ QImage decodeQoi(const QByteArray &data, QString *errOut, LoadErrorCategory *cat
 }
 
 // ===========================================================================
-// 2. Radiance HDR (.hdr, .pic)
-// ===========================================================================
-QImage decodeRadianceHdr(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                         float hdrExposureEv, int hdrDecodeThreads)
-{
-    // 解码与 SDR 预览曲线抽到 HdrExrDecode：全景组件共用同一份实现（I3-2）。
-    return HdrExrDecode::decodeRadiance(data, errOut, catOut, hdrExposureEv, hdrDecodeThreads);
-}
-
-// ===========================================================================
 // 3. Windows WIC（JPEG XR .jxr/.wdp/.hdp + DDS BC6H/BC7 回退）
 // ===========================================================================
 #ifdef Q_OS_WIN
@@ -2738,16 +2728,6 @@ bool decodeJxlFrames(const QByteArray &data, bool onlyFirst, QVector<QImage> &fr
 }
 #endif
 
-#ifdef HAS_OPENEXR
-
-
-QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                 float hdrExposureEv, int hdrDecodeThreads)
-{
-    return HdrExrDecode::decodeExr(data, errOut, catOut, hdrExposureEv, hdrDecodeThreads);
-}
-#endif
-
 // .livp（Apple 实况图）：从 ZIP 里内存取出主静图（HEIC/JPEG/PNG 均可），再走
 // 各自的现有解码链路。不落盘、不重编码；ZIP 条目损坏 / 没有静图都按损坏处理。
 QImage decodeLivpStill(const QString &path, QString *errOut, LoadErrorCategory *catOut)
@@ -2882,7 +2862,7 @@ bool hasMultipleFrames(const QString &path)
 
 QImage load(const QString &path, const QSize &viewportHint, QString *errorOut,
             LoadErrorCategory *categoryOut, bool toneMapSdr, float hdrExposureEv,
-            int hdrDecodeThreads)
+            int hdrDecodeThreads, QImage *linearHdr)
 {
     Q_UNUSED(toneMapSdr);
     if (errorOut) errorOut->clear();
@@ -2918,7 +2898,8 @@ QImage load(const QString &path, const QSize &viewportHint, QString *errorOut,
     const QByteArray &data = file.bytes();
 
     if (s == QLatin1String("qoi")) return decodeQoi(data, errorOut, categoryOut);
-    if (s == QLatin1String("hdr") || s == QLatin1String("pic")) return decodeRadianceHdr(data, errorOut, categoryOut, hdrExposureEv, hdrDecodeThreads);
+    if (HdrExrDecode::isHdrSuffix(s))
+        return HdrExrDecode::decodeRadiance(data, errorOut, categoryOut, hdrExposureEv, hdrDecodeThreads, linearHdr);
     if (s == QLatin1String("dds")) return decodeDds(path, data, errorOut, categoryOut);
     if (s == QLatin1String("pcx")) return decodePcx(data, errorOut, categoryOut);
     if (s == QLatin1String("sgi") || s == QLatin1String("rgb") || s == QLatin1String("rgba")
@@ -2975,7 +2956,7 @@ QImage load(const QString &path, const QSize &viewportHint, QString *errorOut,
 
 #ifdef HAS_OPENEXR
     if (s == QLatin1String("exr")) {
-        return decodeExr(data, errorOut, categoryOut, hdrExposureEv, hdrDecodeThreads);
+        return HdrExrDecode::decodeExr(data, errorOut, categoryOut, hdrExposureEv, hdrDecodeThreads, linearHdr);
     }
 #endif
 

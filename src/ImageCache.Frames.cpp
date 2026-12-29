@@ -58,8 +58,10 @@ void ImageCache::syncLedgerCacheBytes()
     DecodeService::instance().ledger().setMainCacheBytes(m_fullCache.totalCost());
 }
 
-QImage ImageCache::cachedFull(const QString &path) const
+QImage ImageCache::cachedFull(const QString &path, HdrFrame *hdr) const
 {
+    if (hdr)
+        *hdr = {};
     const auto *frame = m_fullCache.object(path);
     if (!frame || frame->imageIcc != Config::instance().imageIcc()
         || frame->hdrTonemap != Config::instance().hdrTonemap())
@@ -67,6 +69,8 @@ QImage ImageCache::cachedFull(const QString &path) const
     if (checkLocalSource(path)
         && !frame->source.matches(ImageSourceStamp::read(QFileInfo(path))))
         return {};
+    if (hdr)
+        *hdr = frame->hdr;
     return frame->image;
 }
 
@@ -75,17 +79,18 @@ bool ImageCache::cacheFresh(const QString &path) const
     return !cachedFull(path).isNull();
 }
 
-void ImageCache::insertFull(const QString &path, const QImage &img)
+void ImageCache::insertFull(const QString &path, const QImage &img, const HdrFrame &hdr)
 {
     const auto source = checkLocalSource(path) ? ImageSourceStamp::read(QFileInfo(path))
                                                : ImageSourceStamp{};
     const auto &config = Config::instance();
-    auto *entry = new CachedFrame{img, source, config.imageIcc(), config.hdrTonemap()};
-    m_fullCache.insert(path, entry, img.sizeInBytes());
+    auto *entry = new CachedFrame{img, source, config.imageIcc(), config.hdrTonemap(), hdr};
+    const qint64 cost = img.sizeInBytes() + hdr.linear.sizeInBytes() + hdr.sample.pixels.sizeInBytes();
+    m_fullCache.insert(path, entry, cost);
     syncLedgerCacheBytes();
     probeLog(QStringLiteral("cache_insert file=%1 bytes=%2 used=%3 limit_mb=%4")
                  .arg(QFileInfo(path).fileName())
-                 .arg(img.sizeInBytes())
+                 .arg(cost)
                  .arg(m_fullCache.totalCost())
                  .arg(m_limitMb));
 }

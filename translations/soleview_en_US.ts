@@ -940,6 +940,10 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>已复制性能数据</source>
+            <translation>Performance data copied</translation>
+        </message>
+        <message>
             <source>浏览记录</source>
             <translation>History</translation>
         </message>
@@ -2299,6 +2303,66 @@
 </context>
         <context>
         <name>MetadataPanel</name>
+        <message>
+            <source>✓ 已复制</source>
+            <translation>✓ Copied</translation>
+        </message>
+        <message>
+            <source>RGB · 亮度</source>
+            <translation>RGB · Luma</translation>
+        </message>
+        <message>
+            <source>在地图中查看 ↗</source>
+            <translation>View on map ↗</translation>
+        </message>
+        <message>
+            <source>实时统计解码与上屏链路耗时</source>
+            <translation>Measure decode and display times live</translation>
+        </message>
+        <message>
+            <source>链路耗时分布</source>
+            <translation>Timing breakdown</translation>
+        </message>
+        <message>
+            <source>主缓存池</source>
+            <translation>Main cache</translation>
+        </message>
+        <message>
+            <source>图像内存</source>
+            <translation>Image memory</translation>
+        </message>
+        <message>
+            <source>复制性能数据</source>
+            <translation>Copy performance data</translation>
+        </message>
+        <message>
+            <source>复制全部图片参数</source>
+            <translation>Copy all image details</translation>
+        </message>
+        <message>
+            <source>已复制性能数据</source>
+            <translation>Performance data copied</translation>
+        </message>
+        <message>
+            <source>已复制全部参数</source>
+            <translation>All image details copied</translation>
+        </message>
+        <message>
+            <source>点击任意行复制</source>
+            <translation>Click a row to copy</translation>
+        </message>
+        <message>
+            <source>相机与参数</source>
+            <translation>Camera &amp; settings</translation>
+        </message>
+        <message>
+            <source>拍摄时间与位置</source>
+            <translation>Date &amp; location</translation>
+        </message>
+        <message>
+            <source>其他</source>
+            <translation>Other</translation>
+        </message>
         <message>
             <source>相机制造商</source>
             <translation>Camera Make</translation>
@@ -6278,6 +6342,81 @@ This immediately resets every page and cannot be undone. To reset just this page
         <message>
             <source>组件仍在使用中，请结束实况播放后再卸载</source>
             <translation>Stop Live Photo playback before uninstalling the component.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HdrPanel</name>
+        <message>
+            <source>HDR 显示与曝光</source>
+            <translation>HDR &amp; exposure</translation>
+        </message>
+        <message>
+            <source>曝光</source>
+            <translation>Exposure</translation>
+        </message>
+        <message>
+            <source>重置曝光（也可双击滑条）</source>
+            <translation>Reset exposure or double-click the slider</translation>
+        </message>
+        <message>
+            <source>重置曝光</source>
+            <translation>Reset exposure</translation>
+        </message>
+        <message>
+            <source>自动模式下，识别 JPEG 增益图并还原高光</source>
+            <translation>In Auto mode, use JPEG gain maps to restore highlights</translation>
+        </message>
+        <message>
+            <source>自动识别 HDR 元数据</source>
+            <translation>Detect HDR metadata</translation>
+        </message>
+        <message>
+            <source>正在更新 HDR 画面…</source>
+            <translation>Updating HDR image…</translation>
+        </message>
+        <message>
+            <source>HDR 已关闭，使用 SDR 显示</source>
+            <translation>HDR off · Displaying in SDR</translation>
+        </message>
+        <message>
+            <source>已关闭 JPEG 增益图识别</source>
+            <translation>JPEG gain map detection is off</translation>
+        </message>
+        <message>
+            <source>未检测到 HDR 内容，曝光不可用</source>
+            <translation>No HDR content · Exposure unavailable</translation>
+        </message>
+        <message>
+            <source>%1 · 原生 HDR 高光</source>
+            <translation>%1 · Native HDR highlights</translation>
+        </message>
+        <message>
+            <source>%1 · 当前视图使用 SDR 预览</source>
+            <translation>%1 · SDR preview in this view</translation>
+        </message>
+        <message>
+            <source>%1 · 屏幕未启用 HDR，使用 SDR 预览</source>
+            <translation>%1 · SDR preview, display HDR is off</translation>
+        </message>
+        <message>
+            <source>HDR 输出</source>
+            <translation>HDR output</translation>
+        </message>
+        <message>
+            <source>SDR 显示</source>
+            <translation>SDR display</translation>
+        </message>
+        <message>
+            <source>自动检测</source>
+            <translation>Auto</translation>
+        </message>
+        <message>
+            <source>开启</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>关闭</source>
+            <translation>Off</translation>
         </message>
     </context>
 </TS>

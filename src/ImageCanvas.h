@@ -79,7 +79,11 @@ public:
     void replacePixmapInPlace(const QPixmap &pixmap, bool animated = false);
     QPointF viewCenterNormalized() const;
     QRect imageViewportRect() const;
+    // 返回适合叠加原生 HDR 的区域（窗口逻辑坐标），不适用时保持 Qt 预览。
+    QRectF hdrImageRect(QRegion *visible) const;
     void setLiveFrame(const QImage &frame);
+    void setExposurePreview(const QImage &frame);
+    bool hasExposurePreview() const { return !m_exposurePreview.isNull(); }
     // K3 T4：视口预热用只读几何（原图像素坐标 + 当前有效倍率）。
     QRectF visibleSceneRect() const
     {
@@ -422,6 +426,7 @@ private:
     bool m_shadowCacheLight = false;    // 缓存生成时的主题（变了就重建）
     int m_interp = InterpBicubic;
     QImage m_liveFrame;          // 仅作播放覆盖，原始静图及视口保持不变
+    QImage m_exposurePreview;    // 拖动曝光时的轻量帧，原图和实况播放互不覆盖
     QPixmap m_sourcePixmap;      // 未经 Lanczos 预处理的原图，缩放变化时按它重算
     // 显示器 ICC SDR 验证版：sRGB 显示图 → 当前屏幕 profile（ACM 开启的
     // 屏幕跳过，避免与系统合成转换叠加）。非 Windows / 开关关 = 原样返回。

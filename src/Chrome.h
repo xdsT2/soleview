@@ -361,6 +361,7 @@ public:
     void setDockState(ControlBar::Style style, bool visible);
     // 当前实际生效的距底像素（兼容 inset 优先，便于探针与单测核对）。
     int effectiveBottomGap() const;
+    QRegion textRegion() const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;

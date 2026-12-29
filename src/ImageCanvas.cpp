@@ -1215,6 +1215,7 @@ bool ImageCanvas::syncGpuCanvas()
     const bool hasPlane = m_tiledItem ? axisAligned : (m_item && !m_item->pixmap().isNull());
     const bool supported = hasPlane
                            && !m_cropMode && !m_gpuAnimationFrame && m_liveFrame.isNull()
+                           && m_exposurePreview.isNull()
                            && m_transProgress >= 1.0 && m_backgroundImage.isNull()
                            && m_interp != InterpLanczos
                            && (!m_borderColor.isValid() || m_borderColor.alpha() == 0);
@@ -1293,6 +1294,14 @@ bool ImageCanvas::syncGpuCanvas()
 }
 #endif
 
+void ImageCanvas::setExposurePreview(const QImage &frame)
+{
+    if (frame.isNull() && m_exposurePreview.isNull())
+        return;
+    m_exposurePreview = frame;
+    viewport()->update();
+}
+
 void ImageCanvas::setLiveFrame(const QImage &frame)
 {
     m_liveFrame = frame;
@@ -1302,6 +1311,13 @@ void ImageCanvas::setLiveFrame(const QImage &frame)
 void ImageCanvas::drawForeground(QPainter *painter, const QRectF &rect)
 {
     QGraphicsView::drawForeground(painter, rect);
+    if (m_item && !m_cropMode && !m_exposurePreview.isNull() && m_liveFrame.isNull()) {
+        painter->save();
+        painter->setRenderHint(QPainter::SmoothPixmapTransform);
+        painter->drawImage(m_item->sceneBoundingRect(), m_exposurePreview);
+        painter->restore();
+        return;
+    }
     if (m_item && !m_liveFrame.isNull()) {
         // 共享静图的视口变换，允许播放中缩放和移动，不把视频分辨率写回静图。
         const QRectF bounds = m_item->sceneBoundingRect();
@@ -2067,6 +2083,22 @@ QRect ImageCanvas::imageViewportRect() const
 {
     return m_item ? viewportTransform().mapRect(m_item->sceneBoundingRect()).toAlignedRect()
                   : QRect();
+}
+
+QRectF ImageCanvas::hdrImageRect(QRegion *visible) const
+{
+    if (!m_item || m_tiledItem || m_cropMode || !m_liveFrame.isNull()
+        || m_transProgress < 1.0 || !isVisible() || !m_item->isVisible())
+        return {};
+    const QPoint offset = viewport()->mapTo(window(), QPoint());
+    const QRectF out = viewportTransform().mapRect(m_item->sceneBoundingRect()).translated(offset);
+    *visible = viewport()->rect().adjusted(1, 1, -1, -1).translated(offset).intersected(out.toAlignedRect());
+    for (const auto *widget : {static_cast<QWidget *>(m_minimap), static_cast<QWidget *>(m_arrowPrev),
+                               static_cast<QWidget *>(m_arrowNext)}) {
+        if (widget && widget->isVisible())
+            *visible -= QRect(widget->mapTo(window(), QPoint()), widget->size());
+    }
+    return out;
 }
 
 void ImageCanvas::centerImageAt(const QPointF &normalized)

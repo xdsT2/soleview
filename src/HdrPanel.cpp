@@ -6,7 +6,6 @@
 
 #include <QAbstractButton>
 #include <QApplication>
-#include <QElapsedTimer>
 #include <QEvent>
 #include <QHideEvent>
 #include <QKeyEvent>
@@ -15,19 +14,14 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QSlider>
-#include <QTimer>
-#include <QVarLengthArray>
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
 
 namespace {
 
 // #115 2026-12-16 原型：256px 卡片（13px 圆角，四周 8px 投影位）。
 constexpr int kMargin = 8;
 constexpr int kCardW = 256;
-constexpr int kPanelH = 222;
+constexpr int kPanelH = 238;
 constexpr int kPadX = 12;
 constexpr int kContentW = kCardW - 2 * kPadX;   // 232
 constexpr int kTitleY = 12;
@@ -46,7 +40,7 @@ constexpr int kDividerY = 156;
 constexpr int kAutoY = 164;
 constexpr int kAutoRowH = 28;
 constexpr int kStatusY = 200;
-constexpr int kStatusH = 14;
+constexpr int kStatusH = 32;
 constexpr int kRadius = 13;
 
 QString cssColor(const QColor &c)
@@ -90,6 +84,8 @@ protected:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+        if (!isEnabled())
+            p.setOpacity(0.4);
         const QRectF track = QRectF(rect()).adjusted(0.0, 0.0, 0.0, 0.0);
         p.setPen(Qt::NoPen);
         p.setBrush(isChecked() ? HudStyle::accent() : HudStyle::switchOff());
@@ -105,50 +101,6 @@ protected:
     }
 };
 
-// 系统 HDR（Windows「使用 HDR」/ ACM 高级颜色）是否真的开着。
-// 只做状态陈述用：本版渲染路径没有原生 HDR 输出，检测到也仍走 SDR 预览。
-bool systemHdrActive()
-{
-#ifdef DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
-    static QElapsedTimer clock;
-    static bool cached = false;
-    static bool valid = false;
-    if (valid && clock.isValid() && clock.elapsed() < 2000) {
-        return cached;
-    }
-    cached = false;
-    UINT32 pathCount = 0;
-    UINT32 modeCount = 0;
-    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) == ERROR_SUCCESS
-        && pathCount > 0 && pathCount < 64) {
-        QVarLengthArray<DISPLAYCONFIG_PATH_INFO, 8> paths(int(pathCount));
-        QVarLengthArray<DISPLAYCONFIG_MODE_INFO, 8> modes(int(modeCount));
-        if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount,
-                               modes.data(), nullptr) == ERROR_SUCCESS) {
-            for (UINT32 i = 0; i < pathCount; ++i) {
-                DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO info{};
-                info.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
-                info.header.size = sizeof(info);
-                info.header.adapterId = paths[i].targetInfo.adapterId;
-                info.header.id = paths[i].targetInfo.id;
-                if (DisplayConfigGetDeviceInfo(&info.header) != ERROR_SUCCESS) {
-                    continue;
-                }
-                if (info.advancedColorEnabled) {
-                    cached = true;
-                    break;
-                }
-            }
-        }
-    }
-    clock.start();
-    valid = true;
-    return cached;
-#else
-    return false;
-#endif
-}
-
 } // namespace
 
 HdrPanel::HdrPanel(QWidget *parent)
@@ -162,6 +114,7 @@ HdrPanel::HdrPanel(QWidget *parent)
     setAccessibleName(tr("HDR 显示与曝光"));
 
     m_slider = new QSlider(Qt::Horizontal, this);
+    m_slider->setAccessibleName(tr("曝光"));
     m_slider->setRange(-6, 6);          // 半档步进：-3.0 ~ +3.0 EV
     m_slider->setSingleStep(1);
     m_slider->setPageStep(2);
@@ -188,6 +141,7 @@ HdrPanel::HdrPanel(QWidget *parent)
 
     auto *autoSwitch = new HdrSwitch(this);
     m_autoSwitch = autoSwitch;
+    autoSwitch->setToolTip(tr("自动模式下，识别 JPEG 增益图并还原高光"));
     autoSwitch->setGeometry(kMargin + kCardW - kPadX - 38,
                             kMargin + kAutoY + (kAutoRowH - 22) / 2, 38, 22);
     autoSwitch->setChecked(m_autoMeta);
@@ -198,24 +152,20 @@ HdrPanel::HdrPanel(QWidget *parent)
         emit autoMetadataPicked(on);
     });
 
-    // 自动检测档要看「系统 HDR 状态」：面板开着时每 2 秒重判一次。
-    m_stateTimer = new QTimer(this);
-    m_stateTimer->setInterval(2000);
-    connect(m_stateTimer, &QTimer::timeout, this, [this]() {
-        if (isVisible()) {
-            update();
-        }
-    });
-    m_stateTimer->start();
-
     syncControlStyle();
 }
 
-void HdrPanel::setState(int mode, double ev, bool hdrImage)
+void HdrPanel::setState(int mode, double ev, HdrFrame::Kind kind, bool screenHdr,
+                        bool presenting, bool pending)
 {
     m_mode = qBound(0, mode, 2);
-    m_ev = qBound(-3.0, ev, 3.0);
-    m_hdrImage = hdrImage;
+    m_kind = kind;
+    m_screenHdr = screenHdr;
+    m_presenting = presenting;
+    m_pending = pending;
+    m_hdrImage = kind != HdrFrame::Kind::None && mode != 2;
+    m_ev = m_hdrImage ? qBound(-3.0, ev, 3.0) : 0.0;
+    m_autoSwitch->setEnabled(mode == 0);
     if (m_slider) {
         const QSignalBlocker block(m_slider);
         m_slider->setValue(int(qRound(m_ev * 2.0)));
@@ -244,7 +194,7 @@ void HdrPanel::syncControlStyle()
         return;
     }
     const QColor track = HudStyle::light() ? QColor(0, 0, 0, 35) : QColor(255, 255, 255, 38);
-    const QColor accent = HudStyle::accent();
+    const QColor accent = m_hdrImage ? HudStyle::accent() : track;
     const QColor knob = HudStyle::knob();
     const QColor knobEdge = HudStyle::light() ? QColor(0, 0, 0, 46) : QColor(0, 0, 0, 80);
     m_slider->setStyleSheet(QStringLiteral(
@@ -298,18 +248,22 @@ int HdrPanel::segmentAt(const QPoint &pos) const
 
 QString HdrPanel::statusText() const
 {
-    if (!m_hdrImage) {
-        return tr("当前图片不是 HDR／EXR，曝光不可用");
+    if (m_pending)
+        return tr("正在更新 HDR 画面…");
+    if (m_mode == 2)
+        return tr("HDR 已关闭，使用 SDR 显示");
+    if (m_kind == HdrFrame::Kind::None) {
+        if (!m_autoMeta && m_mode == 0)
+            return tr("已关闭 JPEG 增益图识别");
+        return tr("未检测到 HDR 内容，曝光不可用");
     }
-    switch (m_mode) {
-    case 1:
-        return tr("已回退 SDR 预览：本版渲染路径没有原生 HDR 输出");
-    case 2:
-        return tr("已固定使用 SDR 预览");
-    default:
-        return systemHdrActive() ? tr("系统 HDR 已开启，本版仍输出 SDR 预览")
-                                 : tr("未检测到 HDR 显示环境，使用 SDR 预览");
-    }
+    const QString source = m_kind == HdrFrame::Kind::UltraJpeg ? QStringLiteral("Ultra HDR JPEG")
+                         : m_kind == HdrFrame::Kind::OpenExr ? QStringLiteral("OpenEXR")
+                                                            : QStringLiteral("Radiance HDR");
+    if (m_presenting)
+        return tr("%1 · 原生 HDR 高光").arg(source);
+    return (m_screenHdr ? tr("%1 · 当前视图使用 SDR 预览")
+                        : tr("%1 · 屏幕未启用 HDR，使用 SDR 预览")).arg(source);
 }
 
 void HdrPanel::resetExposure()
@@ -359,12 +313,11 @@ void HdrPanel::paintEvent(QPaintEvent *)
     p.setFont(panelFont(13, QFont::DemiBold));
     p.setPen(HudStyle::text());
     p.drawText(QRect(kPadX, kTitleY, kContentW, kTitleH),
-               Qt::AlignLeft | Qt::AlignVCenter, tr("HDR 色调映射"));
+               Qt::AlignLeft | Qt::AlignVCenter, tr("HDR 显示与曝光"));
     p.setFont(panelFont(10));
-    p.setPen(m_hdrImage ? HudStyle::accentHi() : HudStyle::secondary());
+    p.setPen(m_presenting ? HudStyle::accentHi() : HudStyle::secondary());
     p.drawText(QRect(kPadX, kTitleY, kContentW, kTitleH),
-               Qt::AlignRight | Qt::AlignVCenter, m_hdrImage ? tr("16-bit HDR 活跃")
-                                                             : tr("SDR 兼容"));
+               Qt::AlignRight | Qt::AlignVCenter, m_presenting ? tr("HDR 输出") : tr("SDR 显示"));
 
     // Apple 分段控件：轨道 + 中性高亮选中胶囊
     const QRectF track(kPadX, kSegY, kContentW, kSegH);
@@ -392,7 +345,8 @@ void HdrPanel::paintEvent(QPaintEvent *)
     // 曝光行：标签 + 当前 EV（重置按钮为子控件，右对齐到其左侧）
     p.setFont(panelFont(12));
     p.setPen(m_hdrImage ? HudStyle::secondary() : HudStyle::tertiary());
-    p.drawText(QRect(kPadX, kExpY, 60, kExpH), Qt::AlignLeft | Qt::AlignVCenter, tr("曝光"));
+    p.drawText(QRect(kPadX, kExpY, kContentW - kResetSize - 76, kExpH),
+               Qt::AlignLeft | Qt::AlignVCenter, tr("曝光"));
     QFont evFont = panelFont(13, QFont::DemiBold);
     p.setFont(evFont);
     p.setPen(m_hdrImage ? HudStyle::text() : HudStyle::tertiary());
@@ -417,27 +371,25 @@ void HdrPanel::paintEvent(QPaintEvent *)
     p.setPen(QPen(HudStyle::hairline(), 1));
     p.drawLine(QPointF(kPadX, kDividerY + 0.5), QPointF(kCardW - kPadX, kDividerY + 0.5));
     p.setFont(panelFont(12));
-    p.setPen(HudStyle::text());
+    p.setPen(m_autoSwitch->isEnabled() ? HudStyle::text() : HudStyle::tertiary());
     p.drawText(QRect(kPadX, kAutoY, kContentW - 52, kAutoRowH),
                Qt::AlignLeft | Qt::AlignVCenter, tr("自动识别 HDR 元数据"));
 
-    // 底部真实输出状态说明（克制次要文字，超长右省略）
-    p.setFont(panelFont(10));
+    // 长状态按词折行，保留两行空间。
+    p.setFont(panelFont(11));
     p.setPen(HudStyle::secondary());
-    const QFontMetrics fm(p.font());
-    p.drawText(QRect(kPadX, kStatusY, kContentW, kStatusH), Qt::AlignLeft | Qt::AlignVCenter,
-               fm.elidedText(statusText(), Qt::ElideRight, kContentW));
+    p.drawText(QRect(kPadX, kStatusY, kContentW, kStatusH),
+               Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, statusText());
 }
 
 void HdrPanel::mousePressEvent(QMouseEvent *event)
 {
-    // 只有卡片内部才算弹层内交互。外部点击必须交回 QWidget 的 Qt::Popup
-    // 默认处理：它会关掉弹层并把点击透传给下方控件。此前无条件 accept()
-    // 会吞掉图片区点击，弹出层既关不掉又一直占着鼠标/键盘抓取，表现为
-    // 整个查看器无响应，只能点桌面让窗口失活后被动收起。
+    // 单击外部收起，避免 Qt 把点在 HDR 入口的同一事件重放成“重新打开”。
     const QRect cardRect(kMargin, kMargin, kCardW, kPanelH);
     if (!cardRect.contains(event->position().toPoint())) {
-        QWidget::mousePressEvent(event);
+        setAttribute(Qt::WA_NoMouseReplay, m_triggerRect.contains(event->globalPosition().toPoint()));
+        hide();
+        event->accept();
         return;
     }
     if (event->button() == Qt::LeftButton) {

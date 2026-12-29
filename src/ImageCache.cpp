@@ -22,6 +22,7 @@
 #include "SvgLoader.h"      // 矢量 SVG：QSvgRenderer 栅格化（派单 2026-11-18）
 #include "ExtraImageLoader.h"
 #include "UltraHdrLoader.h"   // Ultra HDR JPEG（增益图）：扩展名与普通 JPEG 相同，需先探测
+#include "HdrExrDecode.h"
 #include <QtConcurrent/QtConcurrent>
 
 #include "Config.h"
@@ -267,7 +268,8 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
     markForeground();
     // 只检查一次文件快照。即使就绪帧大于缓存容量，当前请求仍可直接消费，
     // 不必因 QCache 拒绝收留而重新从磁盘解码。
-    QImage ready = cachedFull(path);
+    HdrFrame readyHdr;
+    QImage ready = cachedFull(path, &readyHdr);
     if (ready.isNull() && BootPreloader::take(path, &ready) && !ready.isNull())
         insertFull(path, ready);
     const bool fresh = !m_forceFull.contains(path) && !ready.isNull();
@@ -362,7 +364,7 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
         // 空闲时缓存命中直接上屏；忙时也必须排队，否则会插队破坏
         // 「emit 顺序 == requestFull 调用顺序」
         m_fullEmitted.insert(path);
-        emit fullReady(path, ready, false);
+        emit fullReady(path, ready, false, readyHdr);
         scheduleUpgradeIfOverview(path, ready);
         unmarkIfIdle();   // 同步命中：无后台解码，立即解除前台冻结
         return;
@@ -458,7 +460,7 @@ void ImageCache::startNextPreload()
         // 解码、ICC 未应用会闪偏色）本来就不预读，这里统一记 reason 便于对账。
         if (ArchiveStore::isEntryPath(path) || PsdLoader::isPsdPath(path)
             || SvgLoader::isSvgPath(path) || isHeifPath(path)
-            || ExtraImageLoader::isExtraPath(path)) {
+            || ExtraImageLoader::isExtraPath(path) || UltraHdrLoader::hasGainMapHint(path)) {
             probeLog(QStringLiteral("preload_skip file=%1 reason=unestimable ext=%2")
                          .arg(QFileInfo(path).fileName())
                          .arg(QFileInfo(path).suffix().toLower()));
@@ -496,7 +498,7 @@ void ImageCache::startNextPreload()
                 return;   // clearFull() 已作废这轮预读
             }
             m_preloadPath.clear();
-            const bool promote = m_preloadPromote;
+            const bool promote = m_preloadPromote && m_preloadGeneration == m_generation.load();
             m_preloadPromote = false;
             if (!img.isNull()) {
                 insertFull(path, img);
@@ -510,6 +512,10 @@ void ImageCache::startNextPreload()
                     m_fullEmitted.insert(path);
                     emit fullReady(path, img, false);
                 }
+            } else if (promote) {
+                // 邻图有增益图或超出预读预算，用户已经翻到它时必须交还前台。
+                startFullDecode(path, m_previewSize, m_generation.load());
+                return;
             }
             // 用户排队的解码优先，其次下一张预读
             if (!m_queue.isEmpty()) {
@@ -572,7 +578,7 @@ void ImageCache::startDragDecode()
     const QSize size = m_dragSize;
     m_dragPending.clear();
     m_dragInFlight = path;
-    const float hdrEv = m_hdrEv;
+    const float hdrEv = m_hdrPolicy.mode == 2 ? 0.0f : m_hdrEv;
     const quint64 exposureGeneration = m_hdrExposureGeneration;
     // 拖动跟手预览是前台交互（用户正拖滑杆），走 InteractiveFast 车道。
     DecodeService::instance().submit(DecodeService::Lane::InteractiveFast,
@@ -651,11 +657,12 @@ void ImageCache::startNext()
 {
     while (!m_queue.isEmpty() && !hasCurrentGenWork()) {
         const QString path = m_queue.takeNext();
-        const QImage cached = m_forceFull.contains(path) ? QImage{} : cachedFull(path);
+        HdrFrame cachedHdr;
+        const QImage cached = m_forceFull.contains(path) ? QImage{} : cachedFull(path, &cachedHdr);
         if (!cached.isNull()) {
             // 排队期间被缓存命中（如先前的解码完成入缓存）：按序直接上屏
             m_fullEmitted.insert(path);
-            emit fullReady(path, cached, false);
+            emit fullReady(path, cached, false, cachedHdr);
             continue;
         }
         PerfProbe::mark(PerfProbe::currentSeq(), "decode-start", "");
@@ -721,7 +728,8 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
     // P0-a：ICC→sRGB / HDR tone map 随解码在后台线程完成，产出显示就绪帧。
     // 选项在提交任务的 GUI 线程取一次快照带入 worker，worker 不读 QSettings。
     const bool imageIcc = Config::instance().imageIcc();
-    const float hdrEv = m_hdrEv;
+    const HdrPolicy hdrPolicy = m_hdrPolicy;
+    const float hdrEv = hdrPolicy.mode == 2 ? 0.0f : m_hdrEv;
     // #73：补全分辨率请求必须绕开全览分支，否则又解出一张降采样图，永远补不上。
     // 标志在这里消费（GUI 线程），取值捕获进 worker，worker 不再读集合。
     const bool forceFull = m_forceFull.remove(path);
@@ -729,7 +737,7 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
     // 全量解码走 Heavy 车道（RAW/EXR/大图/普通全量统一入重车道，受
     // qBound(1, cores/2, 4) 名额约束，防止多张超大图同时撑爆内存）。
     DecodeService::instance().submit(DecodeService::Lane::Heavy, [this, guard = QPointer<ImageCache>(this), path, previewSize, generation, noRaw,
-                                      hdrTonemap, imageIcc, hdrEv, cancel, seq, evictRetried,
+                                      hdrTonemap, imageIcc, hdrEv, hdrPolicy, cancel, seq, evictRetried,
                                       forceFull]() {
         // #79 探针：给本次解码一个任务号，账本行与 perf 行都带上，用于判断
         // 「同一张图被派发两次」还是「存在第二条未预留的解码路径」。
@@ -780,6 +788,14 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
         const QSize pngSize = RegionProvider::supportsOverview(path)
                                   ? RegionProvider::probeSize(path) : QSize();
         QSize probeSize = !pngSize.isEmpty() ? pngSize : QImageReader(path).size();
+        const QString format = QFileInfo(path).suffix().toLower();
+        const bool radiance = HdrExrDecode::isHdrSuffix(format);
+        const bool exr = HdrExrDecode::isExrSuffix(format);
+        if (radiance || exr) {
+            int w = 0, h = 0;
+            if (HdrExrDecode::probeHeader(path, &w, &h))
+                probeSize = QSize(w, h);
+        }
         if (!probeSize.isValid()) {
             const QString suffix = QFileInfo(path).suffix().toLower();
             if (suffix == QLatin1String("bmp") || suffix == QLatin1String("dib")) {
@@ -980,32 +996,48 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
             }, Qt::QueuedConnection);
             return;
         }
-        // Ultra HDR JPEG：扩展名与普通 JPEG 相同，必须先于 QImageReader 探测。
-        // probeFile 先做头部嗅探（hdrgm: 标记），普通 JPEG 直接落到下面原路径，行为不变。
-        if (UltraHdrLoader::isCandidatePath(path) && UltraHdrLoader::probeFile(path)) {
-            if (!stillCurrent()) {
-                abandon();
-                return;
+        // 线性缓冲与 SDR 共用一次解码，在现有内存账本里单独预留并随帧计入缓存。
+        // 预留失败时只放弃原生输出，保留 SDR。普通图片不创建额外缓冲。
+        HdrFrame hdr;
+        hdr.appliedEv = hdrEv;
+        std::shared_ptr<MemoryReserve> linearGuard;
+        auto reserveLinear = [&]() -> QImage * {
+            if (!hdrPolicy.native() || !HdrFrame::fits(probeSize))
+                return nullptr;
+            const qint64 bytes = qint64(probeSize.width()) * probeSize.height() * 8;
+            if (!DecodeService::instance().ledger().reserveInFlight(bytes))
+                return nullptr;
+            linearGuard = std::make_shared<MemoryReserve>(bytes);
+            hdr.linear = QImage(probeSize, QImage::Format_RGBA16FPx4);
+            return hdr.linear.isNull() ? nullptr : &hdr.linear;
+        };
+        if (hdrPolicy.gainMaps() && UltraHdrLoader::isCandidatePath(path)) {
+            const QByteArray data = UltraHdrLoader::readCandidate(path);
+            if (!data.isEmpty()) {
+                if (!stillCurrent()) {
+                    abandon();
+                    return;
+                }
+                const QImage decoded = UltraHdrLoader::decode(data, nullptr, nullptr, hdrEv,
+                                                              reserveLinear(), &hdr.sample, cancel.get());
+                if (!stillCurrent()) {
+                    abandon();
+                    return;
+                }
+                if (!decoded.isNull()) {
+                    hdr.kind = HdrFrame::Kind::UltraJpeg;
+                    PerfProbe::mark(seq, "read-decode-done", "ultrahdr");
+                    const QImage img = prepareFrame(decoded);
+                    QMetaObject::invokeMethod(guard, [this, path, img, hdr, linearGuard, generation, seq]() {
+                        PerfProbe::mark(seq, "decode-full", "ultrahdr");
+                        finishFullDecode(path, img, generation, {}, LoadErrorCategory::None, hdr);
+                    }, Qt::QueuedConnection);
+                    return;
+                }
+                // 只有标记、增益图损坏或解码器不支持，都仍可打开普通 JPEG 主图。
+                hdr = {};
+                linearGuard.reset();
             }
-            QFile uhFile(path);
-            QString uhErr;
-            LoadErrorCategory uhCat = LoadErrorCategory::None;
-            QImage decoded;
-            if (uhFile.open(QIODevice::ReadOnly)) {
-                const QByteArray uhData = uhFile.readAll();
-                uhFile.close();
-                decoded = UltraHdrLoader::decode(uhData, &uhErr, &uhCat, hdrEv);
-            } else {
-                uhErr = QStringLiteral("ultrahdr open failed");
-                uhCat = LoadErrorCategory::Corrupt;
-            }
-            PerfProbe::mark(seq, "read-decode-done", "ultrahdr");
-            const QImage img = prepareFrame(decoded);
-            QMetaObject::invokeMethod(guard, [this, path, img, uhErr, uhCat, generation, seq]() {
-                PerfProbe::mark(seq, "decode-full", "ultrahdr");
-                finishFullDecode(path, img, generation, uhErr, uhCat);
-            }, Qt::QueuedConnection);
-            return;
         }
         if (ExtraImageLoader::isExtraPath(path)) {
             // 降采样快帧已由预览快车道负责（D2-1）：本车道只解全量，避免同一张图
@@ -1016,13 +1048,15 @@ void ImageCache::startFullDecode(const QString &path, const QSize &previewSize,
             }
             QString extraErr;
             LoadErrorCategory extraCat = LoadErrorCategory::None;
+            if (radiance || exr)
+                hdr.kind = radiance ? HdrFrame::Kind::Radiance : HdrFrame::Kind::OpenExr;
             const QImage decoded = ExtraImageLoader::load(path, previewSize, &extraErr,
-                                                          &extraCat, hdrTonemap, hdrEv);
+                &extraCat, hdrTonemap, hdrEv, 0, (radiance || exr) ? reserveLinear() : nullptr);
             PerfProbe::mark(seq, "read-decode-done", "extra");
             const QImage img = prepareFrame(decoded);
-            QMetaObject::invokeMethod(guard, [this, path, img, extraErr, extraCat, generation, seq]() {
+            QMetaObject::invokeMethod(guard, [this, path, img, extraErr, extraCat, hdr, linearGuard, generation, seq]() {
                 PerfProbe::mark(seq, "decode-full", "extra");
-                finishFullDecode(path, img, generation, extraErr, extraCat);
+                finishFullDecode(path, img, generation, extraErr, extraCat, hdr);
             }, Qt::QueuedConnection);
             return;
         }
@@ -1316,7 +1350,7 @@ void ImageCache::scheduleUpgradeIfOverview(const QString &path, const QImage &sh
 
 void ImageCache::finishFullDecode(const QString &path, const QImage &img,
                                        quint64 generation, const QString &error,
-                                       LoadErrorCategory category)
+                                       LoadErrorCategory category, const HdrFrame &hdr)
 {
     // clearFull() 会在开关 HDR 时清空在飞集合：被清任务的结果到这里静默丢弃
     if (generation < m_hdrExposureGeneration || !m_fullInFlight.contains(path)) {
@@ -1329,7 +1363,7 @@ void ImageCache::finishFullDecode(const QString &path, const QImage &img,
     // 只把解码成果塞进缓存，等新代次那条回来再上屏。
     if (m_fullInFlight.value(path) != generation) {
         if (!img.isNull() && generation >= floorGen) {
-            insertFull(path, img);
+            insertFull(path, img, hdr);
         }
         return;
     }
@@ -1372,7 +1406,7 @@ void ImageCache::finishFullDecode(const QString &path, const QImage &img,
         }
     } else {
         if (generation >= floorGen) {
-            insertFull(path, img);
+            insertFull(path, img, hdr);
         }
         if (!stale && generation >= floorGen) {
             if (retest) {
@@ -1382,7 +1416,7 @@ void ImageCache::finishFullDecode(const QString &path, const QImage &img,
                 // FIFO：按入队顺序无条件上屏（显式跳转的在飞旧结果除外）。
                 // 记下「本代次已发全量」，迟到的预览帧据此丢弃（D2-1）。
                 m_fullEmitted.insert(path);
-                emit fullReady(path, img, false);
+                emit fullReady(path, img, false, hdr);
                 // #73：屏上这张若是降采样全览，立刻排队补全分辨率。
                 // 全览只是过渡帧——不补的话，用户放大到 100% 永远是糊的（这是 #73
                 // 引入的真问题，不能当「已知限制」扔给用户）。
@@ -1418,25 +1452,50 @@ void ImageCache::cancelPending()
     m_deferredFull.clear();
 }
 
+bool ImageCache::setHdrPolicy(HdrPolicy policy)
+{
+    const bool gainMapsChanged = m_hdrPolicy.gainMaps() != policy.gainMaps();
+    const bool enabledChanged = (m_hdrPolicy.mode == 2) != (policy.mode == 2);
+    const bool changed = m_hdrPolicy.native() != policy.native() || gainMapsChanged || enabledChanged;
+    m_hdrPolicy = policy;
+    if (changed)
+        invalidateHdrFrames(gainMapsChanged, enabledChanged);
+    return changed;
+}
+
+void ImageCache::setHdrExposureEv(float ev)
+{
+    ev = qBound(-8.0f, ev, 8.0f);
+    if (qFuzzyCompare(ev + 1.0f, m_hdrEv + 1.0f))
+        return;
+    m_hdrEv = ev;
+    invalidateHdrFrames(false, true);
+}
+
+void ImageCache::invalidateHdrFrames(bool gainMapsChanged, bool thumbnails)
+{
+    // 曝光、跨屏只作废 HDR 主帧。识别开关改变时，旧 JPEG 底图还没有增益图标志，
+    // 所以额外作废 JPEG。其余已解码的普通图片应保留，以免翻回时又解码一次。
+    cancelFullRequests();
+    m_hdrExposureGeneration = m_generation.load();
+    const auto keys = m_fullCache.keys();
+    for (const QString &path : keys) {
+        const auto *entry = m_fullCache.object(path);
+        if (entry && (entry->hdr.kind != HdrFrame::Kind::None
+            || (gainMapsChanged && UltraHdrLoader::isCandidatePath(path))))
+            m_fullCache.remove(path);
+    }
+    syncLedgerCacheBytes();
+    if (thumbnails)
+        clearThumbnails();
+}
+
 // 同名文件在外部被删掉后又保存回来：磁盘上已经是新内容，缓存里的旧图必须作废。
 // 清缓存不够——在飞的解码/预读/缩略图还会把旧内容塞回来，所以：
 //   ① m_minGen 给该路径立代次门限，早于门限的解码结果不得进缓存；
 //   ② 在飞全图任务直接从 m_fullInFlight 摘除，完成回调找不到条目即整体丢弃；
 //   ③ 预读/拖动预览命中同一路径时一并清空，回调按「路径不符」丢弃；
 //   ④ 缩略图缓存按 key 前缀清掉，在飞缩略图用 epoch 作废。
-void ImageCache::setHdrExposureEv(float ev)
-{
-    ev = qBound(-8.0f, ev, 8.0f);
-    if (qFuzzyCompare(ev + 1.0f, m_hdrEv + 1.0f)) {
-        return;
-    }
-    m_hdrEv = ev;
-    // 作废旧曝光的所有帧，含仍可在普通翻页换代后写回缓存的结果。
-    clearFull();
-    m_hdrExposureGeneration = m_generation.load();
-    clear();
-}
-
 void ImageCache::forgetPath(const QString &path)
 {
     if (path.isEmpty()) {
@@ -1577,7 +1636,7 @@ void ImageCache::startThumbJobs()
         const QSize size = task.size;
 
         // 缩略图统一投递到 DecodeService 共享工作池，按车道受配额约束。
-        const float hdrEv = m_hdrEv;
+        const float hdrEv = m_hdrPolicy.mode == 2 ? 0.0f : m_hdrEv;
         const quint64 exposureGeneration = m_hdrExposureGeneration;
         auto slot = std::make_shared<LaneSlot>(lane);
         auto future = QtConcurrent::run(DecodeService::instance().pool(),
@@ -1705,23 +1764,38 @@ void ImageCache::startThumbJobs()
 void ImageCache::clear()
 {
     m_fullCache.clear();
+    syncLedgerCacheBytes();
+    clearThumbnails();
+}
+
+void ImageCache::clearThumbnails()
+{
     m_thumbCache.clear();
     m_thumbDisplay.clear();
     m_thumbQueue.clear();
     m_thumbInFlight.clear();
     // #61：清空后把缩略图 L1 占用归零回填账本。
     DecodeService::instance().ledger().setThumbCacheBytes(0);
-    // #78：主帧缓存同样要归零。此前只清了 QCache 不回填，账本停在旧高位，
-    // 后续大图 reserveInFlight 会按「看着已满」误判预算不足。
-    syncLedgerCacheBytes();
 }
 
 void ImageCache::clearFull()
 {
+    cancelFullRequests();
+    m_fullCache.clear();
+    syncLedgerCacheBytes();
+}
+
+void ImageCache::cancelFullRequests()
+{
     m_previewSeq->fetch_add(1, std::memory_order_acq_rel);
     m_fullInFlight.clear();
     bumpGeneration();   // 已清掉的任务即使回来也不再被认作当前结果
-    m_fullCache.clear();
+    m_upgradePending.clear();
+    m_forceFull.clear();
+    m_retestPaths.clear();
+    if (m_upgradeDwell)
+        m_upgradeDwell->stop();
+    m_upgradeDwellPath.clear();
     m_queue.clear();
     m_preloadQueue.clear();
     m_preloadPath.clear();
@@ -1735,9 +1809,7 @@ void ImageCache::clearFull()
     m_previewInFlight.clear();
     m_deferredFull.clear();
     m_lastRequestedPath.clear();
-    // #78：clearFull() 是 HDR 曝光/ICC 切换的高频路径，必须把主帧缓存水位一起归零，
-    // 否则切一次 EV 账本就停在旧高位（症状：大图报「内存预算不足」）。
-    syncLedgerCacheBytes();
+    unmarkIfIdle();
 }
 
 // D1-4 切目录回收：按目录前缀淘汰上一目录的全图条目，拖动预览缓存整路清空（旧落点

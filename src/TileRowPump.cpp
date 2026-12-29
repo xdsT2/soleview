@@ -1,6 +1,7 @@
 #include "TileRowPump.h"
 
 #include "RegionProvider.h"
+#include "UltraHdrLoader.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -647,6 +648,12 @@ bool JpegRowPump::open(QString *err)
     f.arithmetic = d->cinfo.arith_code != FALSE;
     f.colorSpace = int(d->cinfo.jpeg_color_space);
     f.orientation = orientationFromMarkers(&d->cinfo);
+    for (auto *marker = d->cinfo.marker_list; marker; marker = marker->next) {
+        if (UltraHdrLoader::hasGainMapMarker(QByteArrayView(marker->data, marker->data_length))) {
+            f.gainMapHint = true;
+            break;
+        }
+    }
 
     // 结构性白名单（与 ICC/Orientation 策略无关，进得越早越安全）：
     // progressive/算术编码不可流式，CMYK/YCCK 无法按 JCS_RGB 直接出 3 通道。
@@ -2391,6 +2398,7 @@ SourceInfo probe(const QString &path, bool useIcc)
         info.height = f.height;
         info.requiredChannels = 3;
         info.hasNonSrgbIcc = f.hasIcc;
+        info.gainMapHint = f.gainMapHint;
         info.colorSpace = f.icc;
         info.orientation = f.orientation;
         info.eligible = jpegTileEligible(f, useIcc);

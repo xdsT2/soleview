@@ -79,6 +79,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QPropertyAnimation>
+#include <QAbstractButton>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QScrollArea>
@@ -3545,11 +3546,18 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c == QLatin1String("tab")) {
         onTabPressed();
     }
-    // 验收探针：点击 HUD「复制参数」按钮（与鼠标点击同一 clicked 链路），
-    // 配合退出后读系统剪贴板验证真实复制内容
-    else if (c == QLatin1String("hudcopy")) {
+    // 仅离屏用例取回本次按钮写入的内容，不读取桌面剪贴板。
+    else if (c == QLatin1String("hudcopy") || c == QLatin1String("hudcopycheck")) {
         if (m_metadata && m_metadata->m_copyBtn) {
+            const bool verify = c == QLatin1String("hudcopycheck");
+            if (verify && QGuiApplication::platformName() != QLatin1String("offscreen"))
+                return;
             m_metadata->m_copyBtn->click();
+            if (verify) {
+                QFile f(QStringLiteral("Temp/hud-copy-%1.txt").arg(m_metadata->page()));
+                if (f.open(QIODevice::WriteOnly))
+                    f.write(QGuiApplication::clipboard()->text().toUtf8());
+            }
         }
     }
     // 验收探针：把 HUD 键值全文（与「复制参数」同源，含数据行）写盘。
@@ -4535,6 +4543,52 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c == QLatin1String("hdrpanel")) {
         toggleHdrPanel();
     }
+    else if (c == QLatin1String("hdrread") && m_hdrPanel) {
+        QFile f(QStringLiteral("Temp/hdr-state.txt"));
+        if (f.open(QIODevice::Append | QIODevice::Text)) {
+            const QImage &img = m_currentImage;
+            const auto &cfg = Config::instance();
+            QTextStream ts(&f);
+            ts << "mode=" << cfg.hdrMode() << " meta=" << int(cfg.hdrAutoMetadata())
+               << " kind=" << int(m_hdrFrame.kind) << " ev=" << m_hdrEv
+               << " slider=" << int(m_hdrPanel->exposureSlider()->isEnabled())
+               << " switch=" << int(m_hdrPanel->metadataSwitch()->isEnabled())
+               << " pending=" << int(!m_hdrRefreshPath.isEmpty())
+               << " native=" << int(m_hdrOutput.active())
+               << " linear=" << int(!m_hdrFrame.linear.isNull())
+               << " shown=" << int(m_hdrPanel->isVisible())
+               << " sample=" << int(!m_hdrFrame.sample.pixels.isNull())
+               << " preview=" << int(m_canvas->hasExposurePreview())
+               << " overlap=" << int(m_metadata && m_metadata->isVisible()
+                    && QRect(m_metadata->mapToGlobal(QPoint()), m_metadata->size())
+                        .intersects(m_hdrPanel->frameGeometry()))
+               << " center=" << (img.isNull() ? -1 : qGray(img.pixel(img.width()/2, img.height()/2)))
+               << " status=" << m_hdrPanel->statusText() << "\n";
+        }
+        if (m_hdrPanel->isVisible())
+            m_hdrPanel->grab().save(QStringLiteral("Temp/hdr-view.png"));
+    }
+    else if (c == QLatin1String("hdrmeta") && m_hdrPanel && m_hdrPanel->isVisible()) {
+        m_hdrPanel->metadataSwitch()->click();
+    }
+    else if (c.startsWith(QLatin1String("hdrdrag:")) && m_hdrPanel && m_hdrPanel->isVisible()) {
+        auto *slider = m_hdrPanel->exposureSlider();
+        slider->setSliderDown(true);
+        slider->setValue(qRound(c.mid(8).toDouble() * 2.0));
+    }
+    else if (c == QLatin1String("hdrrelease") && m_hdrPanel) {
+        m_hdrPanel->exposureSlider()->setSliderDown(false);
+    }
+    else if (c.startsWith(QLatin1String("hdrmode:")) && m_hdrPanel && m_hdrPanel->isVisible()) {
+        const QPoint p = m_hdrPanel->segmentGeometry(c.mid(8).toInt()).center();
+        const QPointF global(m_hdrPanel->mapToGlobal(p));
+        QMouseEvent press(QEvent::MouseButtonPress, QPointF(p), global, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(p), global, Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(m_hdrPanel, &press);
+        QApplication::sendEvent(m_hdrPanel, &release);
+    }
     else if (c.startsWith(QLatin1String("hdrev:"))) {
         applyHdrExposure(c.mid(6).toDouble());
     }
@@ -4584,7 +4638,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                       .arg(srgbSum / n * 255.0, 0, 'f', 2)
                       .arg(linSum / n, 0, 'f', 5)
                       .arg(double(over) / double(n) * 100.0, 0, 'f', 2)
-                      .arg(double(Config::instance().hdrExposureEv()), 0, 'f', 2);
+                      .arg(double(m_cache->hdrExposureEv()), 0, 'f', 2);
         });
     }
     // hdrprobe[:out] —— H1-8 验收探针：全部走产品同一条事件链路（顶栏按钮命中区 /

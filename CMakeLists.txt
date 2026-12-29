@@ -41,7 +41,8 @@ if(EXISTS "${SOLEVIEW_UHDR_DIR}/lib/src/ultrahdr_api.cpp")
     target_compile_options(uhdr_static PRIVATE -w)
     # jpegr.cpp 有一道 static_assert：增益图元数据必须至少能写 XMP 或 ISO 21496-1 之一。
     # 本项目只解码、不编码，但这两个宏同时决定相关代码是否编进来，缺一个就编不过。
-    target_compile_definitions(uhdr_static PRIVATE UHDR_WRITE_XMP UHDR_WRITE_ISO)
+    # 手机的 1 亿像素照片可达 11656 × 8742。解码前仍逐图校验像素和内存。
+    target_compile_definitions(uhdr_static PRIVATE UHDR_WRITE_XMP UHDR_WRITE_ISO UHDR_MAX_DIMENSION=16384)
     set_target_properties(uhdr_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
     set(SOLEVIEW_UHDR_AVAILABLE TRUE)
 endif()
@@ -314,6 +315,10 @@ add_executable(soleview WIN32
     # 顶栏 HDR 浮层（H1-8）：三档显示模式 + 曝光 EV。
     src/HdrPanel.cpp
     src/HdrPanel.h
+    src/HdrFrame.h
+    src/HdrOutput.h
+    src/HdrOutput.cpp
+    src/HdrScreen.cpp
     src/MetadataPanel.cpp
     src/MetadataPanel.h
     # #67 性能页：把 PerfProbe 阶段时间戳收成 HUD 可直接消费的纯逻辑快照。
@@ -417,6 +422,7 @@ add_executable(soleview WIN32
     src/PrintPreviewDialog.h
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
+    src/MainWindow.Hdr.cpp
     src/MainWindow.DockMenu.cpp
     src/ViewerPopup.h
     src/MainWindow.TopMenus.cpp
@@ -603,7 +609,7 @@ if(WIN32)
     target_compile_definitions(soleview PRIVATE _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     # 翻页音效（pageturn_wav）走 winmm PlaySound（MainWindow.cpp 运行时合成 WAV）
     # WIC（.jxr/.wdp/.hdp/BC6H/BC7）走 windowscodecs，WMF/EMF 走 gdiplus
-    target_link_libraries(soleview PRIVATE winmm shell32 ole32 windowscodecs gdiplus)
+    target_link_libraries(soleview PRIVATE winmm shell32 ole32 windowscodecs gdiplus dxgi d3d11 dcomp)
 
     # 开发构建也必须可直接运行：把 Qt 图像格式插件稳定部署到 exe 同级目录。
     # 发行 staging 仍由 tools/package.sh 负责完整依赖闭包；这里明确排除 qjp2，
@@ -1174,6 +1180,16 @@ if(BUILD_TESTING)
     soleview_reset_integrity_label(soleview-pyramid-engine-test)
 
     # HDR/EXR SDR 预览曲线纯逻辑单测（需求池 I3-2）：不依赖 Qt，只测曝光计量与曲线。
+    add_executable(soleview-hdr-output-test tests/unit/hdr_output_test.cpp src/HdrScreen.cpp src/HdrOutput.cpp)
+    target_compile_definitions(soleview-hdr-output-test PRIVATE SOLEVIEW_HDR_TEST)
+    target_include_directories(soleview-hdr-output-test PRIVATE src)
+    target_link_libraries(soleview-hdr-output-test PRIVATE Qt6::Gui)
+    if(WIN32)
+        target_link_libraries(soleview-hdr-output-test PRIVATE dxgi d3d11 dcomp)
+    endif()
+    add_test(NAME hdr-output.pure COMMAND soleview-hdr-output-test)
+    soleview_reset_integrity_label(soleview-hdr-output-test)
+
     add_executable(soleview-hdrpreview-test
         tests/unit/hdr_preview_test.cpp
         src/HdrPreview.cpp)
@@ -1192,10 +1208,11 @@ if(BUILD_TESTING)
         target_link_libraries(soleview-hdr-chunk-test PRIVATE PkgConfig::OPENEXR)
         target_compile_definitions(soleview-hdr-chunk-test PRIVATE HAS_OPENEXR=1)
     endif()
-    add_test(NAME hdr-chunk.pure COMMAND soleview-hdr-chunk-test)
+    add_test(NAME hdr-chunk.pure COMMAND soleview-hdr-chunk-test
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/format-samples/sample.exr")
     soleview_reset_integrity_label(soleview-hdr-chunk-test)
 
-    # Ultra HDR JPEG（增益图）探测/解码单测。样本走环境变量，缺失时只跑不依赖样本的断言。
+    # Ultra HDR JPEG（增益图）探测、线性解码及曝光。自动生成测试图，可额外传入原片。
     add_executable(soleview-ultrahdr-test
         tests/unit/ultrahdr_test.cpp
         src/UltraHdrLoader.cpp
@@ -1649,6 +1666,22 @@ if(BUILD_TESTING)
             -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR}
             -P ${CMAKE_SOURCE_DIR}/tests/gif_inline.cmake)
     set_tests_properties(gif-inline.smoke PROPERTIES TIMEOUT 35 SKIP_REGULAR_EXPRESSION "SKIP:")
+
+    add_test(NAME metadata-panel.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR}
+            -P ${CMAKE_SOURCE_DIR}/tests/metadata_panel.cmake)
+    set_tests_properties(metadata-panel.smoke PROPERTIES TIMEOUT 40)
+
+    set(hdr_fixture_arg "")
+    if(SOLEVIEW_UHDR_AVAILABLE)
+        set(hdr_fixture_arg "-DENCODER=$<TARGET_FILE:soleview-ultrahdr-test>")
+    endif()
+    add_test(NAME hdr-viewer.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR} ${hdr_fixture_arg}
+            -P ${CMAKE_SOURCE_DIR}/tests/hdr_viewer.cmake)
+    set_tests_properties(hdr-viewer.smoke PROPERTIES TIMEOUT 100)
 
     # Issue #56：SVG intrinsic size / 栅格硬上限 / 缩放落点防抖纯逻辑（无窗口）。
     add_executable(soleview-svg-intrinsic-test

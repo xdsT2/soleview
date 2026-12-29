@@ -14,6 +14,7 @@
 
 #include "DecodeQueue.h"
 #include "DecodeService.h"
+#include "HdrFrame.h"
 #include "LoadError.h"
 #include "ImageSourceStamp.h"
 
@@ -37,7 +38,7 @@ public:
     explicit ImageCache(QObject *parent = nullptr);
     ~ImageCache() override;
 
-    QImage cachedFull(const QString &path) const;
+    QImage cachedFull(const QString &path, HdrFrame *hdr = nullptr) const;
     // P0-d：就绪帧新鲜度校验。条目命中时比对图源 mtime/size 与帧准备选项
     // （imageIcc / hdrTonemap），任一不符即把该条目从缓存与元数据表一并作废，
     // 返回 false 走重新解码；包内条目无独立磁盘文件，跳过 mtime/size 比对，只比选项。
@@ -75,7 +76,8 @@ public:
     // fullReady（画面/视角保持不动）。解完发 perfRetestFinished，由 HUD 刷新明细。
     void requestRetest(const QString &path, const QSize &previewSize = QSize());
     // HDR/EXR 曝光补偿（H1-8）：解码期参数，改变后已缓存的 HDR/EXR 结果全部失效。
-    // 只影响走 HdrPreview 曲线的格式（hdr/pic/exr），8bit 图一个像素都不动。
+    bool setHdrPolicy(HdrPolicy policy);
+    // 只影响走 HdrPreview 曲线的格式，普通 8bit 图不参与曝光调整。
     void setHdrExposureEv(float ev);
     float hdrExposureEv() const { return m_hdrEv; }
     void clear();
@@ -123,7 +125,7 @@ public:
     qint64 evictForBudget(qint64 needBytes);
 
 signals:
-    void fullReady(const QString &path, const QImage &image, bool preview);
+    void fullReady(const QString &path, const QImage &image, bool preview, const HdrFrame &hdr = {});
     // D2-1 快车道独立事件：预览帧就绪。与 fullReady(preview=true) 语义相同，
     // 但由独立的预览线程池发出，主窗口可以按「预览/全量」两类事件分别处理。
     void previewReady(const QString &path, const QImage &image);
@@ -147,7 +149,8 @@ private:
     void scheduleUpgradeIfOverview(const QString &path, const QImage &shown);
     void finishFullDecode(const QString &path, const QImage &img,
                              quint64 generation, const QString &error = QString(),
-                             LoadErrorCategory category = LoadErrorCategory::None);
+                             LoadErrorCategory category = LoadErrorCategory::None,
+                             const HdrFrame &hdr = {});
     // D2-1：预览快车道。独立单线程池 + 每代次至多一条在飞，只发 previewReady，
     // 不写全图缓存；全量先到时由 m_fullEmitted 把迟到的预览拦掉。
     // 返回 true = 已投递（或同代次已有在飞），调用方可安全地只等预览；
@@ -160,7 +163,7 @@ private:
     void startNextPreload();
     void startDragDecode();
     void startThumbJobs();
-    void insertFull(const QString &path, const QImage &img);
+    void insertFull(const QString &path, const QImage &img, const HdrFrame &hdr = {});
     // #78：主帧缓存字节的**唯一**回填点。任何对 m_fullCache 的增删（insert /
     // remove / clear / 淘汰 / 目录回收）之后都必须调用它，否则账本会停在旧高位，
     // 下一次 reserveInFlight 会按「看着已满」误判预算不足。
@@ -175,6 +178,9 @@ private:
     void unmarkIfIdle();
     // 代次推进的唯一入口：置旧取消令牌 + 换新令牌 + 代次 +1 + 清「全量已上屏」表。
     void bumpGeneration();
+    void cancelFullRequests();
+    void clearThumbnails();
+    void invalidateHdrFrames(bool gainMapsChanged, bool thumbnails);
     // 按路径前缀淘汰（目录 / 压缩包共用）：缓存、排队、预读、拖动与在飞全图。
     void evictPrefix(const QString &prefix);
     // 批次04 取证：SOLEVIEW_IMAGEPROC_PROBE=1（兼容 QUIKVIEW_IMAGEPROC_PROBE=1）时把缓存上限/预读/命中写进
@@ -188,6 +194,7 @@ private:
         ImageSourceStamp source;
         bool imageIcc;
         bool hdrTonemap;
+        HdrFrame hdr;
     };
     QCache<QString, CachedFrame> m_fullCache;
     int m_limitMb = 300;        // 当前原图缓存上限（MB，运行态口径）
@@ -229,7 +236,8 @@ private:
     // 不会互相覆盖（A→B→A 往返靠它区分「哪一代的 A」）。
     // std::atomic：解码 worker 线程在 loader 调用前后轮询代次，旧代次任务跳过后续
     // 重活与后处理（D1-5）；主线程自增，worker 只读。
-    float m_hdrEv = 0.0f;       // HDR/EXR 曝光补偿（档），0 = 自动预览
+    HdrPolicy m_hdrPolicy;
+    float m_hdrEv = 0.0f;
     quint64 m_hdrExposureGeneration = 0;
     std::atomic<quint64> m_generation{0};
     // D2-2 在飞取消令牌：换代时把旧令牌置 true，worker 在下一个检查点直接放弃，
