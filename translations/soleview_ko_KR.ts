@@ -565,6 +565,130 @@
             <source>（失败 %1 张）</source>
             <translation>(%1개 실패)</translation>
         </message>
+        <message>
+            <source>全选</source>
+            <translation>모두 선택</translation>
+        </message>
+        <message>
+            <source>添加</source>
+            <translation>추가</translation>
+        </message>
+        <message>
+            <source>添加图片</source>
+            <translation>이미지 추가</translation>
+        </message>
+        <message>
+            <source>格式与尺寸</source>
+            <translation>형식 및 크기</translation>
+        </message>
+        <message>
+            <source>重置转换和输出设置</source>
+            <translation>변환 및 출력 설정 초기화</translation>
+        </message>
+        <message>
+            <source>尺寸 (px)</source>
+            <translation>크기 (px)</translation>
+        </message>
+        <message>
+            <source>宽度</source>
+            <translation>너비</translation>
+        </message>
+        <message>
+            <source>高度</source>
+            <translation>높이</translation>
+        </message>
+        <message>
+            <source>留空保留原尺寸，可输入 1 至 20000</source>
+            <translation>1~20000 사이의 값을 입력하세요. 비워 두면 원본 크기가 유지됩니다</translation>
+        </message>
+        <message>
+            <source>原文件夹</source>
+            <translation>원본 폴더</translation>
+        </message>
+        <message>
+            <source>图片文件夹</source>
+            <translation>그림 폴더</translation>
+        </message>
+        <message>
+            <source>自定义</source>
+            <translation>직접 지정</translation>
+        </message>
+        <message>
+            <source>文件名示例</source>
+            <translation>파일 이름 예시</translation>
+        </message>
+        <message>
+            <source>已选 %1 / %2</source>
+            <translation>선택 %1 / %2</translation>
+        </message>
+        <message>
+            <source>正在预览…</source>
+            <translation>미리보기 불러오는 중…</translation>
+        </message>
+        <message>
+            <source>无损</source>
+            <translation>무손실</translation>
+        </message>
+        <message>
+            <source>请勾选要转换的图片</source>
+            <translation>변환할 이미지를 선택하세요</translation>
+        </message>
+        <message>
+            <source>图片文件夹未设置或不可用，请选择其他位置</source>
+            <translation>그림 폴더가 설정되지 않았거나 사용할 수 없습니다. 다른 위치를 선택하세요</translation>
+        </message>
+        <message>
+            <source>请选择完整的输出路径</source>
+            <translation>출력 폴더의 전체 경로를 지정하세요</translation>
+        </message>
+        <message>
+            <source>文件名前缀包含无效字符</source>
+            <translation>파일 이름 접두사에 사용할 수 없는 문자가 있습니다</translation>
+        </message>
+        <message>
+            <source>开始转换</source>
+            <translation>변환 시작</translation>
+        </message>
+        <message>
+            <source>保留原图，重名时自动改名</source>
+            <translation>원본을 유지하고 이름이 겹치면 자동으로 변경합니다</translation>
+        </message>
+        <message>
+            <source>无法读取图片</source>
+            <translation>이미지를 읽을 수 없습니다</translation>
+        </message>
+        <message>
+            <source>尺寸过大或内存不足</source>
+            <translation>이미지가 너무 크거나 메모리가 부족합니다</translation>
+        </message>
+        <message>
+            <source>无法旋转或缩放</source>
+            <translation>회전하거나 크기를 조정할 수 없습니다</translation>
+        </message>
+        <message>
+            <source>无法创建输出文件夹</source>
+            <translation>출력 폴더를 만들 수 없습니다</translation>
+        </message>
+        <message>
+            <source>无法写入文件</source>
+            <translation>파일을 쓸 수 없습니다</translation>
+        </message>
+        <message>
+            <source>同名文件过多</source>
+            <translation>같은 이름의 파일이 너무 많습니다</translation>
+        </message>
+        <message>
+            <source>已取消</source>
+            <translation>취소됨</translation>
+        </message>
+        <message>
+            <source>成功 %1 张</source>
+            <translation>%1개 성공</translation>
+        </message>
+        <message>
+            <source>处理完当前图片后停止</source>
+            <translation>현재 이미지 처리 후 중지합니다</translation>
+        </message>
     </context>
         <context>
         <name>ControlBar</name>
@@ -2299,6 +2423,10 @@
         <message>
             <source>固定底部控制栏</source>
             <translation>하단 컨트롤 모음 고정</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>인쇄하지 못했습니다. 프린터 또는 출력 위치를 확인하세요.</translation>
         </message>
 </context>
         <context>
@@ -5109,6 +5237,46 @@ https://github.com/xdsT2/soleview</translation>
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>모든 설정을 초기화할까요?
 모든 페이지가 즉시 초기화되며 취소할 수 없습니다. 이 페이지만 초기화하려면 상단 버튼을 사용하세요.</translation></message>
+        <message>
+            <source>壳扩展注册状态</source>
+            <translation>셸 확장 등록 상태</translation>
+        </message>
+        <message>
+            <source>旧版注册，需更新</source>
+            <translation>이전 방식으로 등록됨 · 업데이트 필요</translation>
+        </message>
+        <message>
+            <source>部分格式已注册</source>
+            <translation>일부 형식만 등록됨</translation>
+        </message>
+        <message>
+            <source>仅注册了 32 位扩展</source>
+            <translation>32비트 확장만 등록됨</translation>
+        </message>
+        <message>
+            <source>部分图片可能缺少右键菜单。请在新版安装程序中勾选“资源管理器集成”。</source>
+            <translation>일부 이미지에서는 오른쪽 클릭 메뉴에 항목이 표시되지 않을 수 있습니다. 최신 설치 프로그램에서 ‘탐색기 통합’을 선택하세요.</translation>
+        </message>
+        <message>
+            <source>开关在下次右键时生效。Windows 11 可在“显示更多选项”中查看。</source>
+            <translation>다음에 마우스 오른쪽 버튼을 클릭할 때 적용됩니다. Windows 11에서는 ‘더 많은 옵션 표시’를 선택하세요.</translation>
+        </message>
+        <message>
+            <source>支持的格式（%1 种扩展名）</source>
+            <translation>지원 형식(확장자 %1개)</translation>
+        </message>
+        <message>
+            <source>按解码类别分组，列表只读；随 SoleView 版本更新</source>
+            <translation>디코더별로 분류된 읽기 전용 목록입니다. SoleView 업데이트 시 갱신됩니다</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>회색조 인쇄</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>미리보기는 컬러로 유지됩니다</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -5737,6 +5905,90 @@ https://github.com/xdsT2/soleview</translation>
             <source>关闭</source>
             <translation>닫기</translation>
         </message>
+        <message>
+            <source>缩小预览</source>
+            <translation>미리보기 축소</translation>
+        </message>
+        <message>
+            <source>放大预览</source>
+            <translation>미리보기 확대</translation>
+        </message>
+        <message>
+            <source>显示整页</source>
+            <translation>전체 페이지 보기</translation>
+        </message>
+        <message>
+            <source>重置</source>
+            <translation>초기화</translation>
+        </message>
+        <message>
+            <source>页面设置</source>
+            <translation>페이지 설정</translation>
+        </message>
+        <message>
+            <source>纸张大小</source>
+            <translation>용지 크기</translation>
+        </message>
+        <message>
+            <source>打印尺寸</source>
+            <translation>인쇄 크기</translation>
+        </message>
+        <message>
+            <source>在打印对话框中选择打印机</source>
+            <translation>인쇄 대화 상자에서 프린터를 선택하세요</translation>
+        </message>
+        <message>
+            <source>原图 %1</source>
+            <translation>원본 %1</translation>
+        </message>
+        <message>
+            <source>估算</source>
+            <translation>추정값</translation>
+        </message>
+        <message>
+            <source>打印机不支持此纸张或方向。</source>
+            <translation>프린터가 선택한 용지 크기 또는 방향을 지원하지 않습니다.</translation>
+        </message>
+        <message>
+            <source>请减小页边距或换用更大的纸张。</source>
+            <translation>여백을 줄이거나 더 큰 용지를 선택하세요.</translation>
+        </message>
+        <message>
+            <source>无法生成预览，请检查页面设置。</source>
+            <translation>미리보기를 만들 수 없습니다. 페이지 설정을 확인하세요.</translation>
+        </message>
+        <message>
+            <source>超出纸面的部分将被裁掉。选择“适应页面”可保留完整图片。</source>
+            <translation>용지 밖의 부분은 잘립니다. 이미지 전체를 인쇄하려면 ‘페이지에 맞추기’를 선택하세요.</translation>
+        </message>
+        <message>
+            <source>部分边距已按打印机要求调整。</source>
+            <translation>프린터의 인쇄 가능 영역에 맞게 일부 여백을 조정했습니다.</translation>
+        </message>
+        <message>
+            <source>新的打印设置会裁切图片。仍要打印吗？</source>
+            <translation>새 설정에서는 이미지 일부가 잘립니다. 그래도 인쇄할까요?</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>인쇄하지 못했습니다. 프린터 또는 출력 위치를 확인하세요.</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>회색조 인쇄</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>미리보기는 컬러로 유지됩니다</translation>
+        </message>
+        <message>
+            <source>未找到可用打印机，仍可预览</source>
+            <translation>프린터가 없어 미리보기만 가능합니다</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到此设备</source>
+            <translation>이전 프린터를 사용할 수 없어 이 장치로 전환했습니다</translation>
+        </message>
     </context>
     <context>
         <name>MenuHints</name>
@@ -6216,6 +6468,10 @@ https://github.com/xdsT2/soleview</translation>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>마우스 포인터를 옮겨도 하단 컨트롤 모음을 계속 표시합니다</translation>
         </message>
+        <message>
+            <source>勾选图片，批量旋转、缩放或转换格式</source>
+            <translation>이미지를 선택해 한 번에 회전하거나 크기 또는 형식을 변경합니다</translation>
+        </message>
     </context>
     <context>
         <name>Chrome::ControlBar</name>
@@ -6417,6 +6673,17 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>끄기</translation>
+        </message>
+    </context>
+    <context>
+        <name>PrintWorkflow</name>
+        <message>
+            <source>没有可用的打印机。请检查设备连接或安装虚拟打印机。</source>
+            <translation>사용 가능한 프린터가 없습니다. 연결을 확인하거나 가상 프린터를 설치하세요.</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到“%1”。</source>
+            <translation>이전 프린터를 사용할 수 없어 ‘%1’(으)로 전환했습니다.</translation>
         </message>
     </context>
 </TS>

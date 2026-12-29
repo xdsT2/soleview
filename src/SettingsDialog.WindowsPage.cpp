@@ -104,6 +104,7 @@ enum ShellRegState {
 
 struct ShellComponent {
     ShellRegState state = ShellNotInstalled;
+    int menuFormats = 0;    // 资源管理器可按扩展名解析的绑定数
     QString boundPath;   // 注册表当前指向的 DLL（「指向其他安装」详情展示用）
 };
 
@@ -161,6 +162,8 @@ ShellRegState qvStateFromPath(const QString &bound, const QString &ourDll,
         return ShellRegistered;
     const bool isOurDllName = bound.contains(QStringLiteral("solethumb"), Qt::CaseInsensitive)
                               || bound.contains(QStringLiteral("quikthumb"), Qt::CaseInsensitive);
+    if (isOurDllName && !QFileInfo::exists(bound))
+        return dllFilePresent ? ShellNotRegistered : ShellNotInstalled;
     if (isOurDllName
         && qvSamePath(QFileInfo(QDir::fromNativeSeparators(bound)).absolutePath(),
                       appDir))
@@ -182,46 +185,42 @@ static ShellComponent probeShellMenu()
     const QString dll64 = qvShellDllInDir(appDir, false);
     const QString dll32 = qvShellDllInDir(appDir, true);
 
-    // handler 键：逐扩展名任一份指向本产品即算已注册（SoleView 优先，兼容旧 QuikView 键）；
-    // 再看 0.5.3 及以前的 `*` 宽注册（升级时由安装器清掉，清掉前仍视为已注册）。
-    bool handlerBound = false;
+    // 按 Explorer 实际可见的合并视图检查。旧版直接写入 .ext 的
+    // ContextMenuHandlers 在存在其他默认 ProgID 时可能完全不可见。
+    const auto classesDefault = [](const QString &key) -> QString {
+#ifdef Q_OS_WIN
+        wchar_t value[64] = {};
+        DWORD bytes = sizeof(value);
+        if (RegGetValueW(HKEY_CLASSES_ROOT, key.toStdWString().c_str(), nullptr, RRF_RT_REG_SZ,
+                         nullptr, value, &bytes) == ERROR_SUCCESS)
+            return QString::fromWCharArray(value);
+#else
+        Q_UNUSED(key);
+#endif
+        return {};
+    };
+    const auto hasHandler = [&](const QString &fileClass, const QString &name) {
+        return classesDefault(fileClass + QStringLiteral("\\shellex\\ContextMenuHandlers\\") + name)
+            .compare(QStringLiteral("{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}"),
+                     Qt::CaseInsensitive) == 0;
+    };
+    bool legacy = false;
     for (const char *ext : kShellMenuExts) {
-        const QString keyNew =
-            QStringLiteral("Software\\Classes\\%1\\shellex\\"
-                           "ContextMenuHandlers\\SoleView")
-                .arg(QLatin1String(ext));
-        const QString keyOld =
-            QStringLiteral("Software\\Classes\\%1\\shellex\\"
-                           "ContextMenuHandlers\\QuikView")
-                .arg(QLatin1String(ext));
-        if (qvRegDefault(keyNew).compare(
-                QStringLiteral("{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}"),
-                Qt::CaseInsensitive) == 0
-            || qvRegDefault(keyOld).compare(
-                   QStringLiteral("{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}"),
-                   Qt::CaseInsensitive) == 0) {
-            handlerBound = true;
-            break;
-        }
+        const QString suffix = QLatin1String(ext);
+        if (hasHandler(QStringLiteral("SystemFileAssociations\\") + suffix,
+                       QStringLiteral("SoleView")))
+            ++out.menuFormats;
+        else if (!legacy)
+            legacy = hasHandler(suffix, QStringLiteral("SoleView"))
+                     || hasHandler(suffix, QStringLiteral("QuikView"));
     }
-    if (!handlerBound) {
-        handlerBound =
-            qvRegDefault(QStringLiteral("Software\\Classes\\*\\shellex\\"
-                                        "ContextMenuHandlers\\SoleView"))
-                .compare(
-                    QStringLiteral("{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}"),
-                    Qt::CaseInsensitive) == 0
-            || qvRegDefault(QStringLiteral("Software\\Classes\\*\\shellex\\"
-                                           "ContextMenuHandlers\\QuikView"))
-                   .compare(
-                       QStringLiteral("{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}"),
-                       Qt::CaseInsensitive) == 0;
-    }
-
-    const QString clsid64 = qvRegDefault(QStringLiteral(
-        "Software\\Classes\\CLSID\\{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}\\InprocServer32"));
-    const QString clsid32 = qvRegDefault(QStringLiteral(
-        "Software\\Classes\\WOW6432Node\\CLSID\\{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}\\InprocServer32"));
+    const bool handlerBound = out.menuFormats > 0 || legacy
+        || hasHandler(QStringLiteral("*"), QStringLiteral("SoleView"))
+        || hasHandler(QStringLiteral("*"), QStringLiteral("QuikView"));
+    const QString clsid64 = classesDefault(QStringLiteral(
+        "CLSID\\{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}\\InprocServer32"));
+    const QString clsid32 = classesDefault(QStringLiteral(
+        "WOW6432Node\\CLSID\\{C9FFAFAD-7C1C-4CCC-A37C-A075ED1F27AF}\\InprocServer32"));
 
     const ShellRegState s64 =
         (handlerBound ? qvStateFromPath(clsid64, dll64, appDir, !dll64.isEmpty())
@@ -393,6 +392,14 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
         const bool partial64 = menu.state == ShellRegistered
                                && menu.boundPath == QStringLiteral("64");
         auto view = stateView(menu.state, partial64);
+        if (menu.state == ShellRegistered) {
+            if (menu.menuFormats == 0)
+                view = { tr("旧版注册，需更新"), UiStyle::fluent::statusWarn() };
+            else if (menu.menuFormats < int(std::size(kShellMenuExts)))
+                view = { tr("部分格式已注册"), UiStyle::fluent::statusWarn() };
+            else if (menu.boundPath == QStringLiteral("32"))
+                view = { tr("仅注册了 32 位扩展"), UiStyle::fluent::statusWarn() };
+        }
         addStatusRow(sec, tr("右键菜单处理器"),
                      menu.state == ShellOtherInstall
                          ? tr("当前指向：%1").arg(menu.boundPath)
@@ -406,8 +413,8 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
     // SVG：只做缩略图，不做文件关联、不挂右键菜单
     addThumbRow(tr("SVG 缩略图"), thumbSvg,
                 tr("只注册缩略图（主程序打不开 SVG）；用户级注册优先，被占用时不接管"));
-    addHint(sec, tr("全部为用户级注册（HKCU），无需管理员权限；"
-                    "卸载安装包时自动移除。"));
+    if (menu.state == ShellRegistered && menu.menuFormats < int(std::size(kShellMenuExts)))
+        addHint(sec, tr("部分图片可能缺少右键菜单。请在新版安装程序中勾选“资源管理器集成”。"));
 
     // —— 开关区：仅当右键菜单处理器注册到本安装时可操作 ——
     const bool menuUsable = menu.state == ShellRegistered;
@@ -536,8 +543,7 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
         addHint(sec, tr("壳扩展文件存在，但右键菜单处理器未注册到本安装。"
                         "运行安装包覆盖安装即可完成注册。"));
     }
-    addHint(sec, tr("改动即时写入，下次右键时生效，无需重装或管理员权限；"
-                    "菜单未变化时重启资源管理器。"));
+    addHint(sec, tr("开关在下次右键时生效。Windows 11 可在“显示更多选项”中查看。"));
 
     // —— 支持的格式（默认收起；显式按钮展开/收起，不点标题不误收起）——
     const QList<DirectoryLoader::Group> formatGroups = DirectoryLoader::imageGroups();

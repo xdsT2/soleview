@@ -63,11 +63,8 @@
 #include <QPixmap>
 #include <QComboBox>
 #include <QDoubleSpinBox>
-#include <QPrintDialog>
-#include <QPrinter>
-#include "PrintLayout.h"
-#include "PrintRender.h"
 #include "PrintPreviewDialog.h"
+#include "PrintWorkflow.h"
 #include "ExifParser.h"
 #include <QProcess>
 #include <QStandardPaths>
@@ -9117,6 +9114,7 @@ void MainWindow::onBatchConvert()
         return;
     }
     BatchConvertDialog dlg(m_dir->files(), this);
+    dlg.setCurrentFile(m_currentPath);
     dlg.exec();
 }
 
@@ -9134,16 +9132,9 @@ void MainWindow::onPrint()
         return;
     }
     const QImage image = m_currentImage;
-    QPrinter printer(QPrinter::HighResolution);
-    QPrintDialog dlg(&printer, this);
-    if (dlg.exec() != QDialog::Accepted) {
-        return;
-    }
-    // Ctrl+P 仍是原生 QPrintDialog + 既有「适应页面」语义，入口与交互不变；
-    // 绘制改走与打印预览完全相同的 PrintLayout → paintPrintPage 管线。
     const ExifParser::Dpi dpi = ExifParser::dpi(m_currentPath);
-    PrintRender::renderPage(printer, image, dpi.x, dpi.y,
-                            PrintLayout::MarginsMm{}, PrintLayout::Mode::FitPage);
+    PrintWorkflow::run(this, image, dpi.x, dpi.y,
+                       PrintSettings::grayscale(Config::instance().settings()));
 }
 
 void MainWindow::onPrintPreview()

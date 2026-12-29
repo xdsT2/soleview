@@ -110,7 +110,7 @@ inline constexpr Entry kEntries[] = {
     { "preferences", QT_TRANSLATE_NOOP("MenuHints", "打开 SoleView 偏好设置") },
     { "edit", QT_TRANSLATE_NOOP("MenuHints", "调整图片尺寸、翻转画面或批量转换文件") },
     { "resize", QT_TRANSLATE_NOOP("MenuHints", "输入百分比，按比例调整整张图片的尺寸") },
-    { "batch_convert", QT_TRANSLATE_NOOP("MenuHints", "选择多张图片，统一旋转、裁剪或转换格式") },
+    { "batch_convert", QT_TRANSLATE_NOOP("MenuHints", "勾选图片，批量旋转、缩放或转换格式") },
     { "transfer", QT_TRANSLATE_NOOP("MenuHints", "把当前文件复制或移动到预设文件夹") },
     { "folder_copy", QT_TRANSLATE_NOOP("MenuHints", "复制到指定文件夹，原文件保留在原处") },
     { "folder_move", QT_TRANSLATE_NOOP("MenuHints", "移动到指定文件夹，原位置不再保留该文件") },

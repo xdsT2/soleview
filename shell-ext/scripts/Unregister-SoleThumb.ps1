@@ -41,6 +41,7 @@ foreach ($ext in ($Exts + $ThumbOnlyExts)) {
 #     `*` 宽注册，两处都只删仍指向本产品 CLSID 的键，别家不动。
 $HandlerKeys = @()
 foreach ($ext in $Exts) {
+    $HandlerKeys += "HKLM:\SOFTWARE\Classes\SystemFileAssociations\$ext\shellex\ContextMenuHandlers\SoleView"
     $HandlerKeys += "HKLM:\SOFTWARE\Classes\$ext\shellex\ContextMenuHandlers\SoleView"
     $HandlerKeys += "HKLM:\SOFTWARE\Classes\$ext\shellex\ContextMenuHandlers\QuikView"
 }

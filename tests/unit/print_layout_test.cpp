@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 static int g_failures = 0;
 
@@ -112,6 +113,20 @@ int main()
         CHECK(near(r.effectiveDpi.width(), 300.0));
         CHECK(near(r.effectiveDpi.height(), 300.0));
     }
+    {
+        Input in;
+        in.imagePixels = QSize(300, 300);
+        in.dpiX = std::numeric_limits<double>::infinity();
+        in.dpiY = 300.0;
+        in.paperSizeMm = a4Mm();
+        in.mode = Mode::ActualSize;
+        const Result r = compute(in);
+        CHECK(r.dpiEstimated);
+        CHECK(near(r.effectiveDpi.width(), 300.0));
+        CHECK(near(r.imageRectMm.width(), 25.4));
+        CHECK(near(r.imageRectMm.height(), 25.4));
+        CHECK(near(physicalSizeMm(in.imagePixels, QSizeF(0, 300)).width(), 25.4));
+    }
 
     // 5. 1:1 超边：标记裁切，绘制矩形仍为物理原尺寸（不静默缩小）。
     {
@@ -170,6 +185,22 @@ int main()
         CHECK(!r.hardMarginClamped);
         CHECK(r.printableRectMm == r.paperRectMm);
         CHECK(near(r.imageRectMm.width(), r.imageRectMm.height()));
+    }
+
+    // 8. 小幅照片纸允许非对称大边距，超限和无图均不能出空白页。
+    {
+        Input in;
+        in.imagePixels = QSize(400, 600);
+        in.paperSizeMm = QSizeF(80, 120);
+        in.margins = {50, 0, 5, 0};
+        const Result r = compute(in);
+        CHECK(near(r.printableRectMm.left(), 50.0));
+        CHECK(near(r.imageRectMm.width(), 25.0));
+        in.margins.right = 30;
+        CHECK(compute(in).imageRectMm.isEmpty());
+        in.margins = {};
+        in.imagePixels = {};
+        CHECK(compute(in).imageRectMm.isEmpty());
     }
 
     if (g_failures == 0) {

@@ -28,6 +28,7 @@
 #include "HdrExrDecode.h"
 #include "LanguageRuntime.h"
 #include "BootPreloader.h"
+#include "BatchConvertDialog.h"
 #include "CompareWindow.h"
 #include "LivePhotoExtension.h"
 #include "MainWindow.h"
@@ -37,7 +38,9 @@
 #include "UpdateChecker.h"
 
 #ifdef Q_OS_WIN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <shlobj.h>
 #endif
@@ -265,7 +268,11 @@ int main(int argc, char *argv[])
     QCommandLineOption compareOpt(QStringLiteral("compare"),
                                   QStringLiteral("Open side-by-side compare window with two files"));
     parser.addOption(compareOpt);
-    parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("Image file to open"));
+    const QCommandLineOption batchOpt(QStringLiteral("batch"),
+                                      QStringLiteral("Open the image converter with the selected files"));
+    parser.addOption(batchOpt);
+    parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("Image files to open"),
+                                 QStringLiteral("[file...]"));
     parser.process(app);
 
     // 版本比较自测：只依赖纯逻辑，不创建窗口。
@@ -317,6 +324,29 @@ int main(int argc, char *argv[])
                           .toUtf8());
         }
         return 0;
+    }
+
+    // 资源管理器的转换命令只操作选中的文件。必须先于单实例转发，避免已有
+    // 查看器截走第一张、丢失其他选项，或按目录自动加入未选中的原图。
+    if (parser.isSet(batchOpt)) {
+        const QStringList files = parser.positionalArguments();
+        if (files.isEmpty() || parser.isSet(compareOpt)) {
+            qCritical("--batch requires one or more image paths and cannot be combined with --compare");
+            return 2;
+        }
+        BatchConvertDialog dialog(files);
+        dialog.show();
+        const QString shot = parser.value(shotUiOpt);
+        if (!shot.isEmpty()) {
+            const int delay = parser.isSet(shotDelayOpt)
+                ? qBound(0, parser.value(shotDelayOpt).toInt(), 60000) : 1500;
+            QTimer::singleShot(delay, &dialog, [&dialog, shot]() {
+                QCoreApplication::exit(dialog.grab().save(shot) ? 0 : 1);
+            });
+        }
+        const int exitCode = app.exec();
+        DecodeService::instance().shutdown();
+        return exitCode;
     }
 
     // #16 首版：双图并排对比。独立窗口、不建主窗口，也不参与单实例转发。

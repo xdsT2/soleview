@@ -122,14 +122,14 @@
 | `MetadataPanel` | 1845 + 203 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
 | `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
 | `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |
-| `PrintPreviewDialog` / `PrintLayout` / `PrintRender` | 224+45 / 118+50 / 75+28 | 独立打印预览对话框、纸张/边距排布计算与高分辨率打印渲染 |
+| [PrintPreviewDialog](src/PrintPreviewDialog.cpp) / [PrintWorkflow](src/PrintWorkflow.cpp) | 打印 | Ctrl+Shift+P 预览与 Ctrl+P 共用系统确认和输出。PrintSettings 选择设备并在输出成功后记住名称，PrintLayout 计算边距，PrintRender 只在输出时转灰度 |
 | `HudShell` | 391 + 93 | 画布浮层共用外壳：磨砂底板 `HudBackdrop`、缓存投影 `HudEffect`、28×28 标题栏按钮 `HudToolButton` 与 110/85ms 开合动效；底栏 / 信息面板 / 图层面板共用同一套柔和投影 |
 | `LayerPanel` | 609 + 71 | PSD 图层面板：右侧浮层，整图 / 图层预览 / 分组折叠 / 独立眼睛显隐；外壳走 `HudShell`，Esc 优先收起；高度 92 去掉常驻 2px 滚动条，长名省略 + tooltip |
 | `ThumbnailBrowser` | 537 + 83 | 底部胶片栏，绘制并异步解码可见项 |
 | `CtxMenu` / `StyledMenu` / `MenuCatalog.h` / `MenuIcons` | 521+96 / 496+91 / 747 / 23+20 | 应用内菜单体系：`StyledMenu` 为纯菜单自绘基类（汉堡菜单 / 顶栏下拉 / 各级子菜单），`CtxMenu` 继承之并托管顶层右键菜单；采用 Apple HIG 13px 圆角毛玻璃实底（`menuSolid()` + 1px 发丝边框与顶高光）、父子菜单的鼠标命中区域相接；目录提供三层收纳、全量可见性（`config/appmenu/*`）、自由布局与顶部 0–5 格可自定义快捷区（`config/appmenu/quick_actions`，上限可切至 6 格），五个根组全关时不再弹空面板。**图标自 2026-11-18 起不再自绘**：`MenuIcons` 只剩把历史 id 转成 `AppIcon` 语义 id 的转发层 |
 | `AppMenuPreview` | 910 + 153 | 「查看器右键菜单」设置页的常驻一级预览 + 浮动二级预览：只呈现当前可见两级菜单与两级内交互，不改任何配置 |
 | `AppIcon` | 293 + 33 | **功能图标唯一入口**：语义 id → Fluent 家族映射表（一份，98 条），按目标像素取 16/20/24 档，`QSvgRenderer` 渲染 + 按主题重新着色，`QPixmap` 按 id/px/style/dpr/ink 缓存；qrc 缺失时 `available()==false` 优雅回退成无图标 |
-| `BatchConvertDialog` | 791 + 74 | 批量格式转换 |
+| [BatchConvertDialog](src/BatchConvertDialog.cpp) / [BatchConvertJob](src/BatchConvertJob.cpp) | 图片转换 | Ctrl+T 从当前图片所在目录进入，资源管理器由 shell-ext 通过 main.cpp 的 --batch 传入选中文件。对话框管理队列，后台任务处理尺寸、格式和同名文件，验收见 batch-convert.widgets |
 
 **基础设施**
 

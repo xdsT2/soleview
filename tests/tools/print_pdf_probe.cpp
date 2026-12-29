@@ -13,6 +13,7 @@
 #include <QPageSize>
 #include <QPrinter>
 #include <QTextStream>
+#include <QTemporaryDir>
 
 #include <cmath>
 
@@ -27,6 +28,7 @@ struct Case {
     QSizeF paperMm;
     PrintLayout::MarginsMm margins;
     QImage image;
+    QMarginsF deviceMargins{};
 };
 
 // 模拟「预览 paintRequested」路径：显式 compute + paintPrintPage。
@@ -36,15 +38,20 @@ PrintLayout::Result previewPath(QPrinter &printer, const QImage &image,
     const PrintLayout::Input in = PrintRender::makeInput(
         printer, image.size(), c.dpi, c.dpi, c.margins, c.mode);
     const PrintLayout::Result layout = PrintLayout::compute(in);
-    PrintRender::paintPrintPage(printer, image, layout);
+    if (!PrintRender::paintPrintPage(printer, image, layout))
+        return {};
     return layout;
 }
 
-// 模拟「直接打印 / 预览打印按钮」路径：renderPage 一步到位。
+// 与 PrintWorkflow 确认设备之后的输出路径一致。
 PrintLayout::Result directPath(QPrinter &printer, const QImage &image,
                                const Case &c)
 {
-    return PrintRender::renderPage(printer, image, c.dpi, c.dpi, c.margins, c.mode);
+    const auto layout = PrintLayout::compute(PrintRender::makeInput(
+        printer, image.size(), c.dpi, c.dpi, c.margins, c.mode));
+    if (!PrintRender::paintOutputPage(printer, image, layout, false))
+        return {};
+    return layout;
 }
 
 void makePrinter(QPrinter &printer, const QString &path, const QSizeF &paperMm,
@@ -66,10 +73,37 @@ void makePrinter(QPrinter &printer, const QString &path, const QSizeF &paperMm,
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
-    if (argc < 2) {
+    QTemporaryDir temporary(QCoreApplication::applicationDirPath() + "/print-test-XXXXXX");
+    if (argc < 2 && !temporary.isValid()) {
         return 2;
     }
-    const QString outDir = QString::fromLocal8Bit(argv[1]);
+    const QString outDir = argc < 2 ? temporary.path() : QCoreApplication::arguments().at(1);
+
+    // 同一彩色样本分别走预览、灰度和彩色输出。可传入一张真实测试照片。
+    QImage sample;
+    if (argc > 2) {
+        if (!sample.load(QCoreApplication::arguments().at(2))) return 5;
+    } else {
+        sample = QImage(180, 120, QImage::Format_ARGB32_Premultiplied);
+        sample.fill(Qt::transparent);
+        for (int y = 10; y < 110; ++y)
+            for (int x = 10; x < 170; ++x)
+                sample.setPixelColor(x, y, x < 90 ? Qt::red : Qt::blue);
+    }
+    const auto original = sample.copy();
+    for (const auto &name : {QStringLiteral("preview-color"), QStringLiteral("output-gray"),
+                             QStringLiteral("output-color")}) {
+        QPrinter printer(QPrinter::HighResolution);
+        makePrinter(printer, outDir + "/" + name + ".pdf", PrintLayout::a4Mm(),
+                    PrintLayout::Orientation::Landscape);
+        const auto layout = PrintLayout::compute(PrintRender::makeInput(
+            printer, sample.size(), 96, 96, {10, 10, 10, 10}, PrintLayout::Mode::FitPage));
+        const bool ok = name == "preview-color"
+            ? PrintRender::paintPrintPage(printer, sample, layout)
+            : PrintRender::paintOutputPage(printer, sample, layout, name == "output-gray");
+        if (!ok || original != sample)
+            return 6;
+    }
 
     QImage portrait(1200, 1800, QImage::Format_RGB32);
     portrait.fill(QColor(0x30, 0x90, 0xd0));
@@ -92,6 +126,10 @@ int main(int argc, char **argv)
         {"margins", QSize(1200, 1800), 300.0, PrintLayout::Orientation::Portrait,
          PrintLayout::Mode::FitPage, PrintLayout::a4Mm(),
          {10.0, 12.0, 14.0, 16.0}, marginImg},
+        // 用 PDF 的设备页边距模拟打印机非零原点。右侧用户边距比设备要求更大。
+        {"deviceMargins", QSize(1200, 1800), 300.0, PrintLayout::Orientation::Portrait,
+         PrintLayout::Mode::FitPage, PrintLayout::a4Mm(),
+         {0.0, 0.0, 12.0, 0.0}, marginImg, {7.0, 9.0, 8.0, 12.0}},
         {"clipped", QSize(6000, 4000), 300.0, PrintLayout::Orientation::Landscape,
          PrintLayout::Mode::ActualSize, PrintLayout::a4Mm(),
          {10.0, 10.0, 10.0, 10.0}, clipped},
@@ -108,7 +146,11 @@ int main(int argc, char **argv)
                              + QStringLiteral(".pdf");
         QPrinter printer(QPrinter::HighResolution);
         makePrinter(printer, path, c.paperMm, c.orientation);
+        if (!c.deviceMargins.isNull()
+            && !printer.setPageMargins(c.deviceMargins, QPageLayout::Millimeter))
+            return 4;
         const PrintLayout::Result r = previewPath(printer, c.image, c);
+        if (r.imageRectMm.isEmpty()) return 7;
         // name|paperW|paperH|imgX|imgY|imgW|imgH|printL|printT|printR|printB|clipped
         ts << c.name << '|'
            << r.paperRectMm.width() << '|' << r.paperRectMm.height() << '|'
@@ -133,6 +175,9 @@ int main(int argc, char **argv)
         makePrinter(p2, outDir + QStringLiteral("/direct-path.pdf"),
                     c.paperMm, c.orientation);
         const PrintLayout::Result r2 = directPath(p2, c.image, c);
+        if (r1.imageRectMm.isEmpty() || r1.imageRectMm != r2.imageRectMm
+            || r1.clipRectMm != r2.clipRectMm)
+            return 8;
         ts << "same|"
            << r1.imageRectMm.left() << '|' << r1.imageRectMm.top() << '|'
            << r1.imageRectMm.width() << '|' << r1.imageRectMm.height() << '|'

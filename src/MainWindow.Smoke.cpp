@@ -3096,6 +3096,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     else if (c == QLatin1String("convert")) {
         auto *dlg = new BatchConvertDialog(m_dir->files(), this);
+        dlg->setCurrentFile(m_currentPath);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->show();
         // 非模态：--screenshot-ui 在没有模态框时按 activeWindow 取图，主窗口已激活，

@@ -565,6 +565,130 @@
             <source>（失败 %1 张）</source>
             <translation> (%1 con error)</translation>
         </message>
+        <message>
+            <source>全选</source>
+            <translation>Todas</translation>
+        </message>
+        <message>
+            <source>添加</source>
+            <translation>Añadir</translation>
+        </message>
+        <message>
+            <source>添加图片</source>
+            <translation>Añadir imágenes</translation>
+        </message>
+        <message>
+            <source>格式与尺寸</source>
+            <translation>Formato y tamaño</translation>
+        </message>
+        <message>
+            <source>重置转换和输出设置</source>
+            <translation>Restablecer los ajustes de conversión y salida</translation>
+        </message>
+        <message>
+            <source>尺寸 (px)</source>
+            <translation>Tamaño (px)</translation>
+        </message>
+        <message>
+            <source>宽度</source>
+            <translation>Ancho</translation>
+        </message>
+        <message>
+            <source>高度</source>
+            <translation>Alto</translation>
+        </message>
+        <message>
+            <source>留空保留原尺寸，可输入 1 至 20000</source>
+            <translation>Introduce un valor de 1 a 20 000 o deja el campo vacío para mantener el tamaño original</translation>
+        </message>
+        <message>
+            <source>原文件夹</source>
+            <translation>Carpeta original</translation>
+        </message>
+        <message>
+            <source>图片文件夹</source>
+            <translation>Imágenes</translation>
+        </message>
+        <message>
+            <source>自定义</source>
+            <translation>Otra carpeta</translation>
+        </message>
+        <message>
+            <source>文件名示例</source>
+            <translation>Ejemplo</translation>
+        </message>
+        <message>
+            <source>已选 %1 / %2</source>
+            <translation>%1 de %2 elegidas</translation>
+        </message>
+        <message>
+            <source>正在预览…</source>
+            <translation>Cargando vista previa…</translation>
+        </message>
+        <message>
+            <source>无损</source>
+            <translation>Sin pérdida</translation>
+        </message>
+        <message>
+            <source>请勾选要转换的图片</source>
+            <translation>Marca las imágenes que quieras convertir</translation>
+        </message>
+        <message>
+            <source>图片文件夹未设置或不可用，请选择其他位置</source>
+            <translation>La carpeta Imágenes no está disponible. Elige otra.</translation>
+        </message>
+        <message>
+            <source>请选择完整的输出路径</source>
+            <translation>Elige una ruta de salida completa</translation>
+        </message>
+        <message>
+            <source>文件名前缀包含无效字符</source>
+            <translation>El prefijo contiene caracteres no válidos</translation>
+        </message>
+        <message>
+            <source>开始转换</source>
+            <translation>Convertir</translation>
+        </message>
+        <message>
+            <source>保留原图，重名时自动改名</source>
+            <translation>Se conservan los originales y se renombran los duplicados.</translation>
+        </message>
+        <message>
+            <source>无法读取图片</source>
+            <translation>No se puede leer la imagen</translation>
+        </message>
+        <message>
+            <source>尺寸过大或内存不足</source>
+            <translation>Imagen demasiado grande o memoria insuficiente</translation>
+        </message>
+        <message>
+            <source>无法旋转或缩放</source>
+            <translation>Error al girar o cambiar el tamaño</translation>
+        </message>
+        <message>
+            <source>无法创建输出文件夹</source>
+            <translation>No se puede crear la carpeta de salida</translation>
+        </message>
+        <message>
+            <source>无法写入文件</source>
+            <translation>No se puede escribir el archivo</translation>
+        </message>
+        <message>
+            <source>同名文件过多</source>
+            <translation>Demasiados archivos con el mismo nombre</translation>
+        </message>
+        <message>
+            <source>已取消</source>
+            <translation>Cancelado</translation>
+        </message>
+        <message>
+            <source>成功 %1 张</source>
+            <translation>%1 con éxito</translation>
+        </message>
+        <message>
+            <source>处理完当前图片后停止</source>
+            <translation>Se detendrá tras la imagen actual</translation>
+        </message>
     </context>
         <context>
         <name>ControlBar</name>
@@ -2299,6 +2423,10 @@
         <message>
             <source>固定底部控制栏</source>
             <translation>Fijar barra de controles inferior</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>Error al imprimir. Comprueba la impresora o el destino.</translation>
         </message>
 </context>
         <context>
@@ -5109,6 +5237,46 @@ Solo cambiará esta página. Los cambios se guardan ahora.</translation></messag
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>¿Restablecer todos los ajustes?
 Se restablecerán todas las páginas de inmediato. Esta acción no se puede deshacer. Para cambiar solo esta página, usa el botón superior.</translation></message>
+        <message>
+            <source>壳扩展注册状态</source>
+            <translation>Registro de la extensión del shell</translation>
+        </message>
+        <message>
+            <source>旧版注册，需更新</source>
+            <translation>Registro desactualizado</translation>
+        </message>
+        <message>
+            <source>部分格式已注册</source>
+            <translation>Algunos formatos registrados</translation>
+        </message>
+        <message>
+            <source>仅注册了 32 位扩展</source>
+            <translation>Solo se registró la extensión de 32 bits</translation>
+        </message>
+        <message>
+            <source>部分图片可能缺少右键菜单。请在新版安装程序中勾选“资源管理器集成”。</source>
+            <translation>Algunas imágenes pueden no mostrar los comandos de SoleView. Marca «Integración con el Explorador» en el instalador más reciente.</translation>
+        </message>
+        <message>
+            <source>开关在下次右键时生效。Windows 11 可在“显示更多选项”中查看。</source>
+            <translation>Los cambios se aplican al volver a hacer clic con el botón derecho. En Windows 11, elige «Mostrar más opciones».</translation>
+        </message>
+        <message>
+            <source>支持的格式（%1 种扩展名）</source>
+            <translation>Formatos admitidos (%1 extensiones)</translation>
+        </message>
+        <message>
+            <source>按解码类别分组，列表只读；随 SoleView 版本更新</source>
+            <translation>Lista de solo lectura por tipo de decodificador. Se actualiza con SoleView.</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>Imprimir en escala de grises</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>La vista previa sigue en color.</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -5737,6 +5905,90 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
             <source>关闭</source>
             <translation>Cerrar</translation>
         </message>
+        <message>
+            <source>缩小预览</source>
+            <translation>Reducir vista previa</translation>
+        </message>
+        <message>
+            <source>放大预览</source>
+            <translation>Ampliar vista previa</translation>
+        </message>
+        <message>
+            <source>显示整页</source>
+            <translation>Ver página completa</translation>
+        </message>
+        <message>
+            <source>重置</source>
+            <translation>Restablecer</translation>
+        </message>
+        <message>
+            <source>页面设置</source>
+            <translation>Configurar página</translation>
+        </message>
+        <message>
+            <source>纸张大小</source>
+            <translation>Tamaño del papel</translation>
+        </message>
+        <message>
+            <source>打印尺寸</source>
+            <translation>Tamaño de impresión</translation>
+        </message>
+        <message>
+            <source>在打印对话框中选择打印机</source>
+            <translation>Elige la impresora en el diálogo de impresión</translation>
+        </message>
+        <message>
+            <source>原图 %1</source>
+            <translation>Original %1</translation>
+        </message>
+        <message>
+            <source>估算</source>
+            <translation>Estimado</translation>
+        </message>
+        <message>
+            <source>打印机不支持此纸张或方向。</source>
+            <translation>La impresora no admite este tamaño de papel o esta orientación.</translation>
+        </message>
+        <message>
+            <source>请减小页边距或换用更大的纸张。</source>
+            <translation>Reduce los márgenes o elige un papel más grande.</translation>
+        </message>
+        <message>
+            <source>无法生成预览，请检查页面设置。</source>
+            <translation>No se puede generar la vista previa. Revisa los ajustes de página.</translation>
+        </message>
+        <message>
+            <source>超出纸面的部分将被裁掉。选择“适应页面”可保留完整图片。</source>
+            <translation>Se recortará la imagen. Elige «Ajustar a página» para imprimirla entera.</translation>
+        </message>
+        <message>
+            <source>部分边距已按打印机要求调整。</source>
+            <translation>Se ajustaron algunos márgenes a los límites de la impresora.</translation>
+        </message>
+        <message>
+            <source>新的打印设置会裁切图片。仍要打印吗？</source>
+            <translation>Los nuevos ajustes recortarán la imagen. ¿Imprimir de todos modos?</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>Error al imprimir. Comprueba la impresora o el destino.</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>Imprimir en escala de grises</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>La vista previa sigue en color.</translation>
+        </message>
+        <message>
+            <source>未找到可用打印机，仍可预览</source>
+            <translation>Sin impresoras. Solo vista previa.</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到此设备</source>
+            <translation>La última impresora no está disponible. Se usará este dispositivo.</translation>
+        </message>
     </context>
     <context>
         <name>MenuHints</name>
@@ -6216,6 +6468,10 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>Mantener visible la barra de controles inferior al apartar el puntero.</translation>
         </message>
+        <message>
+            <source>勾选图片，批量旋转、缩放或转换格式</source>
+            <translation>Marca las imágenes para girarlas, cambiar su tamaño o convertirlas en lote.</translation>
+        </message>
     </context>
     <context>
         <name>Chrome::ControlBar</name>
@@ -6417,6 +6673,17 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
         <message>
             <source>关闭</source>
             <translation>Desactivar</translation>
+        </message>
+    </context>
+    <context>
+        <name>PrintWorkflow</name>
+        <message>
+            <source>没有可用的打印机。请检查设备连接或安装虚拟打印机。</source>
+            <translation>No hay impresoras disponibles. Comprueba la conexión o instala una impresora virtual.</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到“%1”。</source>
+            <translation>La última impresora no está disponible. Se ha seleccionado «%1».</translation>
         </message>
     </context>
 </TS>

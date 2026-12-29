@@ -6,6 +6,7 @@
   - 300 dpi 1:1 实际尺寸误差 <= 0.5 mm
   - MediaBox = 纸张 mm
   - 四边页边距生效（裁切区 = 可打印区）
+  - 非零设备原点不重复计入用户边距
   - 1:1 超边时图像仍为物理原尺寸且被裁切
   - 预览路径与直接打印路径几何一致（<= 0.1 mm 或 1 设备像素）
 """
@@ -142,6 +143,7 @@ def main():
             failures.append(msg)
         print(("PASS " if cond else "FAIL ") + msg)
 
+    check("deviceMargins" in cases, "deviceMargins: asymmetric device origin case generated")
     for name, exp in cases.items():
         pdf = root / (name + ".pdf")
         page, image, clip = parse_content(pdf.read_bytes())
@@ -160,7 +162,15 @@ def main():
         check(within(x_mm, ix, TOL_MM) and within(y_mm, iy, TOL_MM),
               f"{name}: image at ({x_mm:.3f},{y_mm:.3f})mm ~= ({ix:.3f},{iy:.3f})mm")
 
-        if name in ("margins", "clipped") and clip:
+        if name == "deviceMargins":
+            # 独立推导，不使用生成器给出的预期布局。A4，设备留白 7/9/8/12 mm，
+            # 用户要求右边距 12 mm。可打印区域 191×276，2:3 竖图高优先，水平居中。
+            measured = x_mm, y_mm, w_mm, h_mm
+            target = 10.5, 9.0, 184.0, 276.0
+            check(all(within(a, b) for a, b in zip(measured, target)),
+                  f"{name}: PDF image (x,y,w,h) {tuple(round(v, 3) for v in measured)} "
+                  f"~= {target} mm with device margins applied once")
+        if name in ("margins", "clipped", "deviceMargins") and clip:
             cl, ct = (clip[0] - page[0]) / PT_PER_MM, (page[3] - clip[3]) / PT_PER_MM
             cr, cb = (clip[2] - page[0]) / PT_PER_MM, (page[3] - clip[1]) / PT_PER_MM
             check(within(cl, pl, TOL_MM) and within(ct, pt, TOL_MM)

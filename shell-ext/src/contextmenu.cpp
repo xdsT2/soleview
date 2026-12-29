@@ -176,7 +176,6 @@ QuikContextMenu::QuikContextMenu()
     : m_ref(1), m_hasFile(false),
       m_iconBmp(nullptr), m_thumbBmp(nullptr), m_thumbW(0), m_thumbH(0),
       m_visibleCount(0), m_thumbMenuId(0) {
-    m_file[0] = L'\0';
     m_infoText[0] = L'\0';
     m_idMap[0] = m_idMap[1] = m_idMap[2] = -1;
     DllAddLock();
@@ -230,18 +229,43 @@ STDMETHODIMP_(ULONG) QuikContextMenu::Release() {
 STDMETHODIMP QuikContextMenu::Initialize(LPCITEMIDLIST, IDataObject* pdtobj,
                                          HKEY) {
     try {
+        m_hasFile = false;
+        m_file.clear();
+        m_batchArgs.clear();
         if (!pdtobj) return E_INVALIDARG;
         FORMATETC fe = { CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
         STGMEDIUM stm = {};
         if (FAILED(pdtobj->GetData(&fe, &stm))) return E_FAIL;
-        bool ok = false;
-        if (stm.tymed == TYMED_HGLOBAL && stm.hGlobal) {
-            const UINT n = DragQueryFileW((HDROP)stm.hGlobal, 0, m_file, MAX_PATH);
-            ok = (n > 0 && n < MAX_PATH && m_file[0] != L'\0');
+        struct MediumGuard {
+            STGMEDIUM *medium;
+            ~MediumGuard() { ReleaseStgMedium(medium); }
+        } guard{&stm};
+        if (stm.tymed != TYMED_HGLOBAL || !stm.hGlobal) return E_FAIL;
+        const HDROP drop = (HDROP)stm.hGlobal;
+        const UINT count = DragQueryFileW(drop, 0xffffffff, nullptr, 0);
+        if (!count) return E_FAIL;
+        for (UINT i = 0; i < count; ++i) {
+            const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+            if (!length || length >= 32767) return E_INVALIDARG;
+            std::wstring path(length + 1, L'\0');
+            if (DragQueryFileW(drop, i, path.data(), length + 1) != length)
+                return E_INVALIDARG;
+            path.resize(length);
+            if (path.find(L'"') != std::wstring::npos) return E_INVALIDARG;
+            if (!i) m_file = path;
+            // 不截断超长队列或混选中的一部分。仍允许浏览第一张。
+            // 除了路径间的空格和双引号，给启动程序与 --batch 一并留出空间。
+            constexpr size_t maxArgs = 32767 - MAX_PATH - 10;
+            if (!HasSupportedExt(path.c_str()) || m_batchArgs.size() + length + 3 > maxArgs) {
+                m_batchArgs.clear();
+                break;
+            }
+            m_batchArgs += L" \"";
+            m_batchArgs += path;
+            m_batchArgs += L'"';
         }
-        ReleaseStgMedium(&stm);
-        m_hasFile = ok;
-        return ok ? S_OK : E_FAIL;
+        m_hasFile = true;
+        return S_OK;
     } catch (...) {
         return E_FAIL;
     }
@@ -263,12 +287,13 @@ STDMETHODIMP QuikContextMenu::QueryContextMenu(HMENU hmenu, UINT indexMenu,
         m_idMap[0] = m_idMap[1] = m_idMap[2] = -1;
         m_visibleCount = 0;
         if ((uFlags & CMF_DEFAULTONLY) || !m_hasFile ||
-            !HasSupportedExt(m_file)) {
+            !HasSupportedExt(m_file.c_str())) {
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         }
 
         // —— 菜单偏好：每次现读（设置页改动在下一次弹菜单生效，无需重装）——
-        const QuikMenuPrefs prefs = QuikLoadMenuPrefs();
+        QuikMenuPrefs prefs = QuikLoadMenuPrefs();
+        prefs.convert = prefs.convert && !m_batchArgs.empty();
         if (!prefs.master) {
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         }
@@ -276,7 +301,8 @@ STDMETHODIMP QuikContextMenu::QueryContextMenu(HMENU hmenu, UINT indexMenu,
         if (!prefs.browse && !prefs.convert && !prefs.preview) {
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         }
-        if (idCmdFirst + CMD_COUNT > idCmdLast) {
+        if (idCmdFirst > idCmdLast ||
+            UINT(prefs.browse + prefs.convert) > idCmdLast - idCmdFirst + 1) {
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         }
 
@@ -297,7 +323,7 @@ STDMETHODIMP QuikContextMenu::QueryContextMenu(HMENU hmenu, UINT indexMenu,
         if (prefs.info || prefs.preview) {
             LARGE_INTEGER sz = {};
             bool haveSize = false;
-            HANDLE hf = CreateFileW(m_file, GENERIC_READ, FILE_SHARE_READ,
+            HANDLE hf = CreateFileW(m_file.c_str(), GENERIC_READ, FILE_SHARE_READ,
                                     nullptr, OPEN_EXISTING, 0, nullptr);
             if (hf != INVALID_HANDLE_VALUE) {
                 haveSize = GetFileSizeEx(hf, &sz) != FALSE;
@@ -308,7 +334,7 @@ STDMETHODIMP QuikContextMenu::QueryContextMenu(HMENU hmenu, UINT indexMenu,
                 ComPtr<IWICBitmapFrameDecode> frame;
                 UINT sw = 0, sh = 0;
                 if (SUCCEEDED(fac->CreateDecoderFromFilename(
-                            m_file, nullptr, GENERIC_READ,
+                            m_file.c_str(), nullptr, GENERIC_READ,
                             WICDecodeMetadataCacheOnDemand, &decoder)) &&
                     SUCCEEDED(decoder->GetFrame(0, &frame)) &&
                     SUCCEEDED(frame->GetSize(&sw, &sh)) && sw > 0 && sh > 0) {
@@ -375,7 +401,8 @@ STDMETHODIMP QuikContextMenu::QueryContextMenu(HMENU hmenu, UINT indexMenu,
         m_thumbMenuId = 0;
 
         // 实际插入集合：预览项还取决于解码是否成功（预算超时不出）
-        const bool showThumb = prefs.preview && m_thumbBmp != nullptr;
+        const bool showThumb = prefs.preview && m_thumbBmp != nullptr
+            && UINT(prefs.browse + prefs.convert) <= idCmdLast - idCmdFirst;
         if (!prefs.browse && !prefs.convert && !showThumb) {
             return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
         }
@@ -541,7 +568,8 @@ STDMETHODIMP QuikContextMenu::InvokeCommand(LPCMINVOKECOMMANDINFO pici) {
             else if (lstrcmpiA(pici->lpVerb, kVerbConvertA) == 0) cmd = CMD_CONVERT;
         }
         if (cmd == CMD_THUMB) cmd = CMD_BROWSE;   // 点缩略图 = 浏览
-        if (cmd < 0 || cmd >= CMD_COUNT || !m_hasFile) return E_INVALIDARG;
+        if (cmd < 0 || cmd >= CMD_COUNT || !m_hasFile || !HasSupportedExt(m_file.c_str()))
+            return E_INVALIDARG;
         return Launch(cmd == CMD_CONVERT);
     } catch (...) {
         return E_FAIL;
@@ -606,21 +634,19 @@ bool QuikContextMenu::FindQuikViewExe(wchar_t* exePath, DWORD cch) const {
 }
 
 HRESULT QuikContextMenu::Launch(bool batch) const {
-    if (!m_hasFile || wcschr(m_file, L'"') != nullptr) return E_FAIL;
+    if (!m_hasFile || (batch && m_batchArgs.empty())) return E_INVALIDARG;
     wchar_t exe[MAX_PATH] = {};
     if (!FindQuikViewExe(exe, MAX_PATH)) return E_FAIL;
-    wchar_t cmdLine[MAX_PATH * 2 + 32] = {};
-    if (FAILED(StringCchPrintfW(cmdLine, _countof(cmdLine),
-                                L"\"%s\" %s\"%s\"",
-                                exe, batch ? L"--batch " : L"", m_file))) {
-        return E_FAIL;
-    }
+    std::wstring cmdLine = L"\"";
+    cmdLine += exe;
+    cmdLine += batch ? L"\" --batch" + m_batchArgs : L"\" \"" + m_file + L"\"";
+    if (cmdLine.size() >= 32767) return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_SHOWNORMAL;
     PROCESS_INFORMATION pi = {};
-    if (!CreateProcessW(exe, cmdLine, nullptr, nullptr, FALSE, 0, nullptr,
+    if (!CreateProcessW(exe, cmdLine.data(), nullptr, nullptr, FALSE, 0, nullptr,
                         nullptr, &si, &pi)) {
         return E_FAIL;
     }
