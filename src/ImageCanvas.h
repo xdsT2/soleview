@@ -79,6 +79,7 @@ public:
     void replacePixmapInPlace(const QPixmap &pixmap, bool animated = false);
     QPointF viewCenterNormalized() const;
     QRect imageViewportRect() const;
+    void setPictureWindow(bool enabled);
     // 返回适合叠加原生 HDR 的区域（窗口逻辑坐标），不适用时保持 Qt 预览。
     QRectF hdrImageRect(QRegion *visible) const;
     void setLiveFrame(const QImage &frame);
@@ -460,6 +461,9 @@ private:
     // 其余仍是 ScrollHandDrag 拖拽平移
     QElapsedTimer m_pressClock;
     QPoint m_pressPos;
+    bool m_pictureWindow = false;
+    bool m_movingPictureWindow = false;
+    QPoint m_pictureGrabOffset;
     bool m_pressTracked = false;
     // 中键按下记账：与左键那套分开，互不干扰。松手时「位移 <3px 且 <300ms」
     // 判定为单击（切全屏），否则算拖动平移。m_item 为空 / 裁剪模式不记。

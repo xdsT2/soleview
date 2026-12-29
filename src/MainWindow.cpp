@@ -721,6 +721,15 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
 
     // 画布缩放联动：左下角浮标 + 浏览方式图标降级（胶囊滑杆已是翻页进度，不再跟随缩放）
     connect(m_canvas, &ImageCanvas::zoomChanged, this, [this](qreal z) {
+        if (m_pictureBorderless && !m_zoomSaveGuard && !m_canvas->isFitToWindow()
+            && !m_canvas->isFitToWidth()) {
+            const QSize pixels = m_canvas->imageViewportRect().size();
+            if (!pixels.isEmpty()) {
+                const QRect frame = m_pictureBorderless->placement.forImage(this, pixels);
+                if (geometry() != frame)
+                    setGeometry(frame);
+            }
+        }
         // SET-03 即时预览：设置页会话内以运行态覆盖值为准（不写配置）。
         const bool showZoom = m_liveZoomControlOverrideSet
                                   ? m_liveZoomControlOverride
@@ -1688,6 +1697,8 @@ void MainWindow::paintEvent(QPaintEvent *event)
         PerfProbe::mark(PerfProbe::StartupSequence, "startup-window-paint", "");
     }
     QMainWindow::paintEvent(event);
+    if (m_pictureBorderless)
+        return;
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.fillRect(rect(), UiStyle::chromeBg());
@@ -1915,6 +1926,38 @@ bool MainWindow::canEnterPictureBorderless() const
         && (!m_overview || !m_overview->isVisible());
 }
 
+void MainWindow::setPictureWindowSurface(bool enabled)
+{
+    m_canvas->setPictureWindow(enabled);
+#ifdef Q_OS_WIN
+    // Qt 在创建原生表面时决定是否使用逐像素 alpha。只在进出模式时
+    // 重建原生表面，保留 QWindow 对象、信号连接和原来的普通窗口绘制路径。
+    QWindow *surface = windowHandle();
+    if (!surface)
+        return;
+    const bool visible = isVisible();
+    const bool active = isActiveWindow();
+    const bool top = actualTopmost();
+    const QRect frame = geometry();
+    hide();
+    surface->destroy();
+    setAttribute(Qt::WA_TranslucentBackground, enabled);
+    setAttribute(Qt::WA_NoSystemBackground, enabled);
+    QSurfaceFormat format = surface->requestedFormat();
+    format.setAlphaBufferSize(enabled ? 8 : -1);
+    surface->setFormat(format);
+    surface->create();
+    setGeometry(frame);
+    if (visible)
+        show();
+    applyNativeFrameStyles();
+    if (actualTopmost() != top)
+        applyTopmost(top);
+    if (visible && active)
+        activateWindow();
+#endif
+}
+
 void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageCenter)
 {
     if (target.isEmpty())
@@ -1928,10 +1971,7 @@ void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageC
         const QRect available = host->availableGeometry();
         next.setSize(target.size().boundedTo(available.size()).expandedTo(minimumSize()));
         next.moveCenter(target.center());
-        next.moveLeft(qBound(available.left(), next.left(),
-                             available.left() + qMax(0, available.width() - next.width())));
-        next.moveTop(qBound(available.top(), next.top(),
-                            available.top() + qMax(0, available.height() - next.height())));
+        next = PictureWindow::confined(next, available);
     }
     setGeometry(next);
     applyChromeLayout();
@@ -1969,6 +2009,7 @@ void MainWindow::togglePictureBorderless()
         previous.normalGeometry = geometry();
     }
     m_pictureBorderless = previous;
+    setPictureWindowSurface(true);
     setMinimumSize(240, 160);
     if (m_browser->isExpanded())
         m_browser->setExpanded(false);
@@ -2002,6 +2043,7 @@ void MainWindow::leavePictureBorderless()
     const QScopedValueRollback<bool> zoomGuard(m_zoomSaveGuard, true);
     const PictureBorderlessState previous = *m_pictureBorderless;
     m_pictureBorderless.reset();
+    setPictureWindowSurface(false);
     setMinimumSize(360, 260);
     setGeometry(previous.normalGeometry);
     if (previous.maximized)

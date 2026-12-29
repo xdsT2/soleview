@@ -29,6 +29,7 @@
 #include "ImagePerf.h"
 #include "HdrFrame.h"
 #include "HdrOutput.h"
+#include "PictureWindow.h"
 
 class QFileDialog;
 class PhotoFolderPanel;
@@ -365,6 +366,7 @@ private:
     bool canEnterPictureBorderless() const;
     void togglePictureBorderless();
     void leavePictureBorderless();
+    void setPictureWindowSurface(bool enabled);
     void fitPictureBorderless(const QRect &target, const QPointF &imageCenter);
     void toggleFullscreen();         // 全屏/还原唯一入口：标题栏 · F11 · 中键 · smoke
     void createActions();
@@ -870,6 +872,7 @@ private:
         bool fitWidth;
         bool maximized;
         bool filmstripExpanded;
+        PictureWindow::Placement placement{};
     };
     std::optional<PictureBorderlessState> m_pictureBorderless;
 
