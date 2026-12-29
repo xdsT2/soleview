@@ -424,6 +424,7 @@ add_executable(soleview WIN32
     src/MainWindow.History.cpp
     src/BrowseHistory.h
     src/MainWindow.Live.cpp
+    src/MainWindow.PlaybackSmoke.cpp
     src/MainWindow.ContextMenu.cpp
     src/MainWindow.MenuShortcuts.cpp
     src/ViewerMenuActions.h
@@ -1642,6 +1643,12 @@ if(BUILD_TESTING)
             -DWORK_ROOT=${CMAKE_BINARY_DIR} -DVERSION=${PROJECT_VERSION}
             -P ${CMAKE_SOURCE_DIR}/tests/live_inline.cmake)
     set_tests_properties(livephoto-inline.smoke PROPERTIES TIMEOUT 45 SKIP_REGULAR_EXPRESSION "SKIP:")
+
+    add_test(NAME gif-inline.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR}
+            -P ${CMAKE_SOURCE_DIR}/tests/gif_inline.cmake)
+    set_tests_properties(gif-inline.smoke PROPERTIES TIMEOUT 35 SKIP_REGULAR_EXPRESSION "SKIP:")
 
     # Issue #56：SVG intrinsic size / 栅格硬上限 / 缩放落点防抖纯逻辑（无窗口）。
     add_executable(soleview-svg-intrinsic-test

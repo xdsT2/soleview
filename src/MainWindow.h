@@ -550,7 +550,10 @@ private:
     void onOpenLive();
     void initLivePlayback();
     void layoutMediaControls();
-    void saveLiveFrame();
+    void savePlaybackFrame();
+    void syncGifControls();
+    void finishGifPlayback();
+    void smokeInlineGif();
     void smokeInlineLive(bool uninterrupted);
     // 「导出动态视频…」：主程序里直接做字节拷贝，不装组件也能无损导出。
     void onExportLiveVideo();
@@ -814,6 +817,8 @@ private:
     LivePhotoChip *m_liveChip = nullptr;
     LivePlayback *m_livePlayback = nullptr;
     Chrome::PlayBar *m_liveBar = nullptr;
+    Chrome::PlayBar *m_gifBar = nullptr;
+    bool m_gifSession = false; // 播放或暂停时展开，首帧待播和播放结束时收起
     LivePhoto::Info m_live;
     QString m_livePath;
     quint64 m_liveGen = 0;

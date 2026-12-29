@@ -6163,6 +6163,14 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>LivePhotoChip</name>
         <message>
+            <source>播放 GIF</source>
+            <translation>播放 GIF</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>播放一次 GIF，結束後回到首格</translation>
+        </message>
+        <message>
             <source>播放实况</source>
             <translation>播放原況</translation>
         </message>
@@ -6181,6 +6189,18 @@ https://github.com/xdsT2/soleview</translation>
     </context>
     <context>
         <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>結束 GIF，返回首格 (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>動畫播放控制列</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>上一影格、播放暫停、下一影格、儲存影格、結束 GIF 及進度列</translation>
+        </message>
         <message>
             <source>上一帧</source>
             <translation>上一影格</translation>

@@ -1353,10 +1353,12 @@ PlayBar::PlayBar(QWidget *parent, Kind kind)
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
     setFocusPolicy(Qt::NoFocus);
-    setFixedHeight(kind == Kind::Live ? 60 : kPlayBarH);
+    setFixedHeight(kind == Kind::Animation ? kPlayBarH : 60);
     setGraphicsEffect(new HudEffect(this, kPlayBarRadius));
     setAccessibleName(kind == Kind::Live ? tr("实况播放控制栏") : tr("动画播放控制栏"));
-    setAccessibleDescription(kind == Kind::Live
+    setAccessibleDescription(kind == Kind::Gif
+        ? tr("上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条")
+        : kind == Kind::Live
         ? tr("上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条")
         : tr("首帧、上一帧、播放暂停、下一帧、末帧、复制当前帧与帧进度滑条"));
     m_feedback = new ButtonFeedback(this);
@@ -1366,7 +1368,7 @@ PlayBar::PlayBar(QWidget *parent, Kind kind)
 
 int PlayBar::preferredWidth() const
 {
-    if (m_kind == Kind::Live)
+    if (m_kind != Kind::Animation)
         return 280;
     return 2 * kPlayBarPadX + 6 * kPlayBarBtn + 5 * kPlayBarGap
            + kPlayBarSliderGap + kPlayBarSliderW;
@@ -1389,7 +1391,7 @@ QVector<PlayBar::Item> PlayBar::items() const
         out.append(Item{ a, QRect(x, y, kPlayBarBtn, kPlayBarBtn) });
         x += kPlayBarBtn + kPlayBarGap;
     };
-    if (m_kind == Kind::Live) {
+    if (m_kind != Kind::Animation) {
         place(Action::Prev);
         place(Action::Play);
         place(Action::Next);
@@ -1466,7 +1468,8 @@ QString PlayBar::tipText(Action action) const
     case Action::Last: return canJumpEnds() ? tr("末帧") : tr("末帧（帧数未知）");
     case Action::CopyFrame: return tr("复制当前帧");
     case Action::SaveFrame: return tr("保存当前帧…");
-    case Action::Close: return tr("结束实况，返回照片 (Esc)");
+    case Action::Close: return m_kind == Kind::Gif ? tr("结束 GIF，返回首帧 (Esc)")
+                                                  : tr("结束实况，返回照片 (Esc)");
     case Action::FrameSlider:
         return sliderEnabled() ? tr("帧进度：拖动定位到帧") : tr("帧进度：帧数未知");
     default: break;
@@ -1535,7 +1538,7 @@ void PlayBar::paintEvent(QPaintEvent *)
     const QColor ink = QColor(QString::fromLatin1(UiStyle::pick("#d7d9dc", "#26282a")));
     const QColor accent = UiStyle::accent();
 
-    if (m_kind == Kind::Live) {
+    if (m_kind != Kind::Animation) {
         const int left = kPlayBarPadX + 4 * (kPlayBarBtn + kPlayBarGap);
         const int right = width() - kPlayBarPadX - kPlayBarBtn;
         const QString counter = m_total > 0 ? QStringLiteral("%1 / %2").arg(m_index + 1).arg(m_total)

@@ -39,6 +39,7 @@ public:
     // 是否属于“应自动播放”的格式：GIF / MNG / WebP / APNG / ANI / AVIF / JXL。
     // 多页 TIFF 保持手动逐帧（扫描件自动翻页是干扰）。
     bool animatable() const { return m_animatable; }
+    bool isGif() const { return !m_gifFrame.isNull(); }
 
     // 读取指定帧；越界/失败返回空 QImage。
     QImage frameAt(int index);
@@ -49,6 +50,7 @@ private:
     void restartSequential();   // 顺序模式：重建 reader 回到第 0 帧
 
     QImageReader *m_reader = nullptr;
+    QImage m_gifFrame; // 只保留当前合成帧，另存时保留透明部分
     QVector<QImage> m_cachedFrames;
     QVector<int> m_cachedDelays;
     int m_index = 0;

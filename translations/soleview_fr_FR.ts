@@ -6163,6 +6163,14 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
     <context>
         <name>LivePhotoChip</name>
         <message>
+            <source>播放 GIF</source>
+            <translation>Lire le GIF</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>Lire le GIF une fois, puis revenir à la première image</translation>
+        </message>
+        <message>
             <source>播放实况</source>
             <translation>Lire Live</translation>
         </message>
@@ -6181,6 +6189,18 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
     </context>
     <context>
         <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>Arrêter le GIF et revenir à la première image (Échap)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Commandes d’animation</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Image précédente, lecture ou pause, suivante, enregistrement, arrêt du GIF et curseur</translation>
+        </message>
         <message>
             <source>上一帧</source>
             <translation>Image précédente</translation>

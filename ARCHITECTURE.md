@@ -103,7 +103,7 @@
 | `RawJpgGroup` | 138 + 44 | RAW+JPG（含 PSD+JPG）分组：目录列表构建层的纯函数，只做字符串与路径判断，可在后台线程调用 |
 | `RawImageLoader` | 739 + 58 | RAW 解码（libraw，可选） |
 | `HeifLoader` / `UltraHdrLoader` | 540+33 / 202+24 | HEIC / AVIF 解码（libheif，可选）与 Ultra HDR JPEG 增益图解码（静态 `libultrahdr`，还原高光走统一 HDR 链路） |
-| `FrameNavigator` | 220 + 52 | 动图 GIF / WebP / APNG / ANI / AVIF / HEICS / JXL 及多页 TIFF 逐帧 |
+| [FrameNavigator](src/FrameNavigator.cpp) | — | 多帧 GIF 点击后按各帧延迟播放一轮，结束时回到首帧。[MainWindow.Live.cpp](src/MainWindow.Live.cpp) 负责与实况共用的按钮和控制栏布局。其他动图仍自动播放，多页 TIFF 手动翻页。回归测试为 `gif-inline.smoke` |
 | `ExifParser` / `SaveMetadata` | 502+37 / 410+47 | 自研 EXIF / GPS 解析（无 GPL 依赖）与另存为元数据搬运/方向归 1 回写 |
 | `ImageFacts` | 185 + 22 | 只读文件头取像素尺寸与 EXIF 拍摄日期，供图片总览按日期 / 大小分组；读不到即「未知」，不拿文件修改时间冒充 |
 | `SvgLoader` | 348 + 88 | SVG / SVGZ 打开：头部嗅探 + `QSvgRenderer` 栅格化，8MB 读入上限、单边 4096px / 800 万像素栅格上限，100% 按原生尺寸且连续缩放落点重栅格化 |

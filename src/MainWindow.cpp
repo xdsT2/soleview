@@ -422,7 +422,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     m_dir->setEdgeAction(Config::instance().edgeAction());
     m_frames = new FrameNavigator;
 
-    // 动图自动播放（P0：GIF）。singleShot 单发推进，每次 tick 按
+    // 动图播放。singleShot 单发推进，每次 tick 按
     // 「下一帧绝对时间点」重设间隔，实现累计误差校正。
     m_animTimer = new QTimer(this);
     m_animTimer->setSingleShot(true);
@@ -1274,6 +1274,7 @@ void MainWindow::toggleBrowserPanel()
 // 图片总览（2026-11-19 定稿）：网格选中、双击 / Enter 打开、Esc 返回。
 void MainWindow::toggleOverview()
 {
+    finishGifPlayback();
     m_livePlayback->stop();
     if (!m_overview) {
         return;
@@ -1949,6 +1950,7 @@ void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageC
 
 void MainWindow::togglePictureBorderless()
 {
+    finishGifPlayback();
     m_livePlayback->stop();
     if (m_pictureBorderless) {
         leavePictureBorderless();
@@ -3547,6 +3549,9 @@ void MainWindow::jumpTo(const QString &path)
 
 void MainWindow::loadAsync(const QString &path, bool preempt)
 {
+    m_gifSession = false;
+    if (m_animPlaying)
+        stopAnimation();
     m_livePlayback->stop();
     // #50：所有真正换图入口（jumpTo / onNext/onPrev / ±10 / 幻灯片 / 换目录 /
     // --smoke next/prev）最终都汇到这里，统一自增导航代次。
@@ -5240,6 +5245,7 @@ void MainWindow::onDragPreviewReady(const QString &path, const QImage &image)
     }
     m_livePlayback->stop();
     if (m_frames->animatable()) {
+        m_gifSession = false;
         stopAnimation();   // 旧 GIF 的 tick 会把画布刷回上一帧，拖动期间先停
     }
     m_dragPreviewPath = path;   // 滑块跟手预览：不让它的全图落地再触发翻页过渡
@@ -5955,9 +5961,9 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     if (!pyramidActive() && !m_pngBuilding) {
         openFramesAsync(path);
     }
-    // 动图打开即自动播放（P0：仅 GIF）；换到静态图 / 多页 TIFF / 双页模式则停。
+    // GIF 等待点击，其他动画沿用自动播放。多页 TIFF 和双页模式不自动翻动。
     // 这里不弹 toast（自动行为不打扰），空格切换时才提示。
-    if (m_frames->hasFrames() && m_frames->animatable() && !isSpreadMode()) {
+    if (m_frames->animatable() && !m_frames->isGif() && !isSpreadMode()) {
         startAnimation();
     } else {
         stopAnimation();
@@ -5997,10 +6003,11 @@ void MainWindow::openFramesAsync(const QString &path)
             delete nav;
             return;
         }
+        m_gifSession = false;
         stopAnimation();
         delete m_frames;
         m_frames = nav;
-        if (m_frames->hasFrames() && m_frames->animatable() && !isSpreadMode()) {
+        if (m_frames->animatable() && !m_frames->isGif() && !isSpreadMode()) {
             startAnimation();
         }
         syncPlayBarState();
@@ -6991,6 +6998,8 @@ void MainWindow::onSlideshowTick()
 
 void MainWindow::onNextFrame()
 {
+    if (m_frames->isGif())
+        return onSeekFrame(m_frames->frameIndex() + 1);
     stopAnimation();    // 手动翻帧后暂停自动播放，不自动恢复（需求硬规则）
     const QImage img = m_frames->nextFrame();
     if (img.isNull()) {
@@ -7003,6 +7012,8 @@ void MainWindow::onNextFrame()
 
 void MainWindow::onPrevFrame()
 {
+    if (m_frames->isGif())
+        return onSeekFrame(m_frames->frameIndex() - 1);
     stopAnimation();
     const QImage img = m_frames->prevFrame();
     if (img.isNull()) {
@@ -7019,6 +7030,15 @@ void MainWindow::onPlayPause()
     if (!m_frames || !m_frames->hasFrames() || !m_frames->animatable()) {
         return;
     }
+    if (m_frames->isGif()) {
+        if (isSpreadMode() || m_currentPath != m_displayedPath || !m_dragPreviewPath.isEmpty())
+            return;
+        if (m_animPlaying)
+            stopAnimation();
+        else
+            startAnimation();
+        return;
+    }
     if (m_animPlaying) {
         stopAnimation();
         m_toast->showMessage(tr("已暂停 · 空格继续"));
@@ -7031,6 +7051,8 @@ void MainWindow::onPlayPause()
 
 void MainWindow::onFirstFrame()
 {
+    if (m_frames->isGif())
+        return onSeekFrame(0);
     stopAnimation();
     if (!m_frames || m_frames->frameCount() < 2) {
         return;
@@ -7046,6 +7068,8 @@ void MainWindow::onFirstFrame()
 
 void MainWindow::onLastFrame()
 {
+    if (m_frames->isGif())
+        return onSeekFrame(m_frames->frameCount() - 1);
     stopAnimation();
     if (!m_frames || m_frames->frameCount() < 2) {
         return;
@@ -7062,6 +7086,8 @@ void MainWindow::onLastFrame()
 // 滑条定位（0-based）：拖动即暂停，松手定位到目标帧并保持暂停；点播放从该帧继续。
 void MainWindow::onSeekFrame(int index)
 {
+    if (m_frames && m_frames->isGif())
+        m_gifSession = true;
     stopAnimation();
     if (!m_frames) {
         return;
@@ -7102,6 +7128,15 @@ void MainWindow::syncPlayBarState()
     if (!m_playBar) {
         return;
     }
+    if (m_frames->isGif()) {
+        m_playBar->hide();
+        syncGifControls();
+        return;
+    }
+    if (m_gifSession || (m_liveChip && m_liveChip->isGif())) {
+        m_gifSession = false;
+        layoutMediaControls();
+    }
     if (!playBarEligible()) {
         m_playBar->setState(0, 0, false);
         m_playBar->hide();
@@ -7128,7 +7163,7 @@ void MainWindow::layoutPlayBar()
     if (!m_playBar) {
         return;
     }
-    if (!playBarEligible()) {
+    if (m_frames->isGif() || !playBarEligible()) {
         m_playBar->hide();
         return;
     }
@@ -7153,7 +7188,7 @@ void MainWindow::layoutPlayBar()
 }
 
 // ---------------------------------------------------------------------------
-// 动图自动播放（P0：GIF）
+// 动图播放（GIF 按需播放一次）
 // ---------------------------------------------------------------------------
 
 // 动画帧上屏。不能走 ImageCanvas::setPixmap——那会 fitToWindow() 重置缩放，
@@ -7228,13 +7263,17 @@ void MainWindow::startAnimation()
     if (m_animPlaying || !m_frames || !m_frames->hasFrames() || !m_frames->animatable()) {
         return;
     }
+    const bool gif = m_frames->isGif();
+    if (gif)
+        m_gifSession = true;
     m_animPlaying = true;
     m_animClock.start();
-    m_animNextDeadline = 0;
+    // GIF 当前帧也要展示完整的延迟，不能一按播放就跳掉首帧。
+    m_animNextDeadline = gif ? (m_frames->lastDelay() <= 10 ? 100 : m_frames->lastDelay()) : 0;
     m_animTraceMs.clear();
     m_animTraceDelay.clear();
     m_animBehind = 0;
-    m_animTimer->start(1);
+    m_animTimer->start(int(qMax<qint64>(1, m_animNextDeadline)));
     syncPlayBarState();
 }
 
@@ -7248,17 +7287,23 @@ void MainWindow::stopAnimation()
 }
 
 // 单发定时器 tick：推一帧、按文件自带延迟重设下一次间隔。
-// 硬规则：帧延迟读 QImageReader::nextImageDelay()（FrameNavigator 已在
-// read() 前记录）；累计误差用绝对时间点校正，绝不允许每帧 sleep 固定值。
+// FrameNavigator 记录每一帧的显示时长，累计误差用绝对时间点校正。
 void MainWindow::animationTick()
 {
     if (!m_animPlaying || !m_frames || !m_frames->hasFrames()) {
         return;
     }
+    if (m_gifSession && m_frames->frameIndex() + 1 >= m_frames->frameCount()) {
+        finishGifPlayback();
+        return;
+    }
     const QImage img = m_frames->nextFrame();
     if (img.isNull()) {
         // 解码失败就停，不许空转烧 CPU
-        stopAnimation();
+        if (m_gifSession)
+            finishGifPlayback();
+        else
+            stopAnimation();
         return;
     }
     showAnimFrame(img);
@@ -8083,6 +8128,7 @@ void MainWindow::setSpreadMode(int mode)
 // 模式切换/取消的内部实现，当前没有可达入口。
 void MainWindow::onCrop()
 {
+    finishGifPlayback();
     m_livePlayback->stop();
     if (guardPreviewPixels(tr("裁剪"))) {
         return;
@@ -10426,6 +10472,11 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
         onNext();
         return;
     case Qt::Key_Escape:
+        if (m_gifSession) {
+            finishGifPlayback();
+            event->accept();
+            return;
+        }
         if (m_livePlayback->active()) {
             m_livePlayback->stop();
             event->accept();

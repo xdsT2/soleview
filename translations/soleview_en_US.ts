@@ -6163,6 +6163,14 @@ This immediately resets every page and cannot be undone. To reset just this page
     <context>
         <name>LivePhotoChip</name>
         <message>
+            <source>播放 GIF</source>
+            <translation>Play GIF</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>Play GIF once and return to the first frame</translation>
+        </message>
+        <message>
             <source>播放实况</source>
             <translation>Play Live</translation>
         </message>
@@ -6181,6 +6189,18 @@ This immediately resets every page and cannot be undone. To reset just this page
     </context>
     <context>
         <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>Stop GIF and return to the first frame (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Animation controls</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Previous frame, play or pause, next frame, save frame, stop GIF and frame slider</translation>
+        </message>
         <message>
             <source>上一帧</source>
             <translation>Previous frame</translation>

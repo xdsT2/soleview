@@ -6163,6 +6163,14 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
     <context>
         <name>LivePhotoChip</name>
         <message>
+            <source>播放 GIF</source>
+            <translation>Reproducir GIF</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>Reproducir el GIF una vez y volver al primer fotograma</translation>
+        </message>
+        <message>
             <source>播放实况</source>
             <translation>Reproducir Live</translation>
         </message>
@@ -6181,6 +6189,18 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
     </context>
     <context>
         <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>Detener el GIF y volver al primer fotograma (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Controles de animación</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Fotograma anterior, reproducir o pausar, siguiente, guardar, detener GIF y deslizador</translation>
+        </message>
         <message>
             <source>上一帧</source>
             <translation>Fotograma anterior</translation>

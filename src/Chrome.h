@@ -268,7 +268,7 @@ class PlayBar : public QWidget
 {
     Q_OBJECT
 public:
-    enum class Kind { Animation, Live };
+    enum class Kind { Animation, Live, Gif };
     explicit PlayBar(QWidget *parent = nullptr, Kind kind = Kind::Animation);
 
     // index 0-based；total=0 表示顺序模式帧数未知。playing = 当前是否自动播放。

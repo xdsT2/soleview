@@ -6163,6 +6163,14 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
     <context>
         <name>LivePhotoChip</name>
         <message>
+            <source>播放 GIF</source>
+            <translation>GIF abspielen</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>GIF einmal abspielen und zum ersten Bild zurückkehren</translation>
+        </message>
+        <message>
             <source>播放实况</source>
             <translation>Live abspielen</translation>
         </message>
@@ -6181,6 +6189,18 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
     </context>
     <context>
         <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>GIF beenden und zum ersten Bild zurückkehren (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Animationssteuerung</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Zurück, Wiedergabe oder Pause, weiter, speichern, GIF beenden und Schieberegler</translation>
+        </message>
         <message>
             <source>上一帧</source>
             <translation>Vorheriges Einzelbild</translation>
