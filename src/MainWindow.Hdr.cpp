@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "ArchiveStore.h"
 #include "Chrome.h"
 #include "Config.h"
 #include "DecodeService.h"
@@ -7,6 +8,7 @@
 #include "ImageCache.h"
 #include "ImageCanvas.h"
 #include "MetadataPanel.h"
+#include "PerfProbe.h"
 #include "UltraHdrLoader.h"
 
 #include <QApplication>
@@ -16,11 +18,39 @@
 #include <QSlider>
 #include <QTimer>
 #include <QWindow>
+#include <cmath>
 
 bool MainWindow::currentIsHdrImage() const
 {
     return !m_currentPath.isEmpty() && m_currentPath == m_displayedPath
         && m_hdrFrame.kind != HdrFrame::Kind::None;
+}
+
+bool MainWindow::canUseHdrSourcePixels() const
+{
+    // 原生层和拖动采样均来自原图，不能覆盖用户已做的几何变换或图片效果。
+    return m_netRotation == 0 && !m_flipH && !m_flipV && !m_negative && m_effect == 0
+        && qFuzzyCompare(m_gamma, 1.0);
+}
+
+void MainWindow::replaceHdrFrame(const QImage &frame)
+{
+    // 同图换曝光、切屏或改识别方式。复用几何与调色，避免触发写回或重开实况/动图。
+    m_sourceImage = frame;
+    m_originalImage = sourceWithGeometry();
+    m_currentImage = adjustedImage();
+    PerfProbe::markImageShown();
+    PerfProbe::mark(PerfProbe::currentSeq(), "show-full", "");
+    m_canvas->replacePixmapInPlace(QPixmap::fromImage(m_currentImage));
+    PerfProbe::mark(PerfProbe::currentSeq(), "show-done", "");
+    m_metadata->showImage(m_displayedPath, frame, ArchiveStore::entryBytes(m_displayedPath),
+                          ArchiveStore::entryModified(m_displayedPath), currentImageLogicalSize());
+    m_loadFailed = false;
+    hideLoadStatus();
+    syncHdrPanelState();
+    applyChromeLayout();
+    scheduleHdrPresent();
+    perfFinishLoad();
 }
 
 void MainWindow::syncHdrPanelState()
@@ -73,6 +103,22 @@ void MainWindow::toggleHdrPanel()
     syncHdrPanelState();
     m_topBar->setHdrActive(true);
     m_hdrPanel->setFocus();
+}
+
+void MainWindow::prepareHdrScreen(const QString &path, bool gainMapCandidate)
+{
+    const auto &cfg = Config::instance();
+    HdrPolicy policy{cfg.hdrMode(), cfg.hdrAutoMetadata(), false};
+    if (policy.mode == 2 || QGuiApplication::platformName() != QLatin1String("windows"))
+        return;
+    const QString ext = QFileInfo(path).suffix().toLower();
+    if (!(gainMapCandidate && policy.gainMaps()) && ext != QLatin1String("hdr")
+        && ext != QLatin1String("pic") && ext != QLatin1String("exr"))
+        return;
+    // 首次打开 HDR 文件时在 requestFull 前确定是否保留 FP16，避免重复整图解码。
+    m_hdrScreen = HdrScreen::forWindow(quintptr(internalWinId()));
+    policy.screenHdr = m_hdrScreen.active;
+    m_cache->setHdrPolicy(policy);
 }
 
 void MainWindow::refreshHdrScreen()
@@ -146,8 +192,7 @@ void MainWindow::previewHdrExposure()
         m_canvas->setExposurePreview({});
         return;
     }
-    if (m_hdrPreviewBusy || m_hdrFrame.sample.pixels.isNull() || m_negative
-        || m_netRotation != 0 || m_flipH || m_flipV || !qFuzzyCompare(m_gamma, 1.0))
+    if (m_hdrPreviewBusy || m_hdrFrame.sample.pixels.isNull() || !canUseHdrSourcePixels())
         return;
     // 同时只计算一帧。拖动中如有新值，完成时直接追到最新档，跳过中间过期档。
     const auto sample = m_hdrFrame.sample;
@@ -161,8 +206,7 @@ void MainWindow::previewHdrExposure()
             previewHdrExposure();
             return;
         }
-        if (currentIsHdrImage() && !watch->isCanceled() && !m_negative
-            && m_netRotation == 0 && !m_flipH && !m_flipV && qFuzzyCompare(m_gamma, 1.0))
+        if (currentIsHdrImage() && !watch->isCanceled() && canUseHdrSourcePixels())
             m_canvas->setExposurePreview(watch->result());
     });
     watch->setFuture(DecodeService::instance().submit(DecodeService::Lane::InteractiveFast,
@@ -197,6 +241,8 @@ void MainWindow::scheduleHdrPresent()
 {
     if (m_hdrPresentQueued || m_hdrFrame.linear.isNull() || m_hdrPresentFailed)
         return;
+    if (m_hdrResumeQueued && m_hdrOutput.occluded() && isVisible() && !isMinimized())
+        return;
     m_hdrPresentQueued = true;
     QTimer::singleShot(0, this, [this] {
         m_hdrPresentQueued = false;
@@ -210,8 +256,7 @@ void MainWindow::presentHdr()
     QRegion visible;
     QRectF image;
     if (m_hdrScreen.active && currentIsHdrImage() && !m_hdrFrame.linear.isNull()
-        && m_hdrFrame.linear.size() == m_currentImage.size() && !m_negative
-        && m_netRotation == 0 && !m_flipH && !m_flipV && qFuzzyCompare(m_gamma, 1.0)
+        && m_hdrFrame.linear.size() == m_currentImage.size() && canUseHdrSourcePixels()
         && isVisible() && !isMinimized() && !isSpreadMode() && m_canvas && !pyramidActive())
         image = m_canvas->hdrImageRect(&visible);
     if (!visible.isEmpty()) {
@@ -234,8 +279,17 @@ void MainWindow::presentHdr()
         const HdrOutput::Layout layout{size() * scale, pixels.mapRect(image), pixels.map(visible),
             m_canvas->interpolationMode() == ImageCanvas::InterpBilinear,
             std::exp2(m_hdrEv - m_hdrFrame.appliedEv)};
-        if (!m_hdrOutput.present(quintptr(internalWinId()), m_hdrScreen, m_hdrFrame.linear, layout))
-            m_hdrPresentFailed = true;
+        if (!m_hdrOutput.present(quintptr(internalWinId()), m_hdrScreen, m_hdrFrame.linear, layout)) {
+            m_hdrPresentFailed = !m_hdrOutput.occluded();
+            if (!m_hdrPresentFailed && !m_hdrResumeQueued) {
+                m_hdrResumeQueued = true;
+                QTimer::singleShot(750, this, [this] {
+                    m_hdrResumeQueued = false;
+                    if (m_hdrOutput.occluded())
+                        scheduleHdrPresent();
+                });
+            }
+        }
     }
     if (active != m_hdrOutput.active())
         syncHdrPanelState();

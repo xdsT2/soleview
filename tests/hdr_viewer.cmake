@@ -37,6 +37,16 @@ if(NOT gray1 GREATER gray0 OR NOT gray0 EQUAL gray2 OR NOT gray1 EQUAL gray3)
     message(FATAL_ERROR "EV ignored or not restored: ${log}")
 endif()
 
+# 原地换曝光、关 HDR 均不能清掉旋转、反色，且不应把未调整的像素叠到画面上。
+configure_file("${samples}/sample.hdr" "${work}/rotate.hdr" COPYONLY)
+probe("${work}/rotate.hdr" "savemode:0,rotateright,negative,hdrpanel,hdrev:1,hdrread,hdrmode:2,hdrread,hdrmode:0" 14600)
+file(REMOVE "${work}/rotate.hdr")
+string(REGEX MATCHALL "preview=0 rot=90 neg=1" kept "${log}")
+list(LENGTH kept count)
+if(NOT count EQUAL 2 OR NOT log MATCHES "mode=2 meta=1 kind=1 ev=1 slider=0")
+    message(FATAL_ERROR "Edits were lost while replacing the HDR frame: ${log}")
+endif()
+
 if(ENCODER)
     set(jpeg "${work}/generated.jpg")
     execute_process(COMMAND "${ENCODER}" --fixture "${jpeg}" RESULT_VARIABLE result TIMEOUT 15)
