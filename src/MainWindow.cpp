@@ -146,7 +146,7 @@
 #include "PanoExtension.h"
 #include "PanoMetadata.h"
 #include "LivePhotoChip.h"
-#include "LivePhotoExtension.h"
+#include "LivePlayback.h"
 #include "LivePhotoMetadata.h"
 #include "HdrExrDecode.h"
 
@@ -623,7 +623,8 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         layoutPlayBar();
         applyChromeLayout();
     });
-    // 翻页滑杆：拖动中不发信号，松手才跳一次图（1-based）
+    connect(m_control, &Chrome::ControlBar::pageHistoryRequested, this, &MainWindow::showJumpHistory);
+    // 翻页滑杆：只在松手时确认一次目标（1-based），经过的预览不记历史。
     connect(m_control, &Chrome::ControlBar::pageRequested, this, [this](int index) {
         if (!m_dir || !m_dir->isValid() || index < 1 || index > m_dir->count()) {
             return;
@@ -632,11 +633,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         const int fileIndex = (m_overview && m_overview->isVisible())
                                   ? m_overview->fileAtPosition(index - 1)
                                   : index - 1;
-        if (fileIndex < 0 || fileIndex >= m_dir->count() || fileIndex == m_dir->index()) {
-            return;
-        }
-        m_dir->setIndex(fileIndex);
-        jumpTo(m_dir->current());
+        jumpFromSlider(fileIndex);
     });
     // 拖动中跟手预览：经过的每一张都出一帧（Chrome 侧已按 ≥60ms 节流）。
     // 不碰 m_dir 索引、不写元数据，松手仍由上面的 pageRequested 走一次全图跳转。
@@ -797,12 +794,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     // 「实况播放」入口（B1 / Issue #12）：与全景胶囊同一套视觉与 NoFocus 口径，
     // 位置靠全景胶囊左侧，二者同时出现时互不遮挡（见 applyChromeLayout）。
     m_liveChip = new LivePhotoChip(this);
-    connect(m_liveChip, &LivePhotoChip::clicked, this, [this]() {
-        if (m_liveChip) {
-            m_liveChip->setPlaying(!m_liveChip->isPlaying());
-        }
-        onOpenLive();
-    });
+    initLivePlayback();
 
     // 悬浮铬件透明度：顶部两条同步淡入淡出，底部胶囊独立。
     auto setupFade = [this](QWidget *widget, QGraphicsOpacityEffect *&effect,
@@ -1013,25 +1005,6 @@ void MainWindow::applyChromeLayout()
         }
         m_control->raise();
     }
-    // 实况 / 全景芯片距窗口底边高度取 ChromeLayoutMath::liveChipBottom 统一口径。
-    const bool filmstripChipVisible = m_browser && m_browser->isExpanded();
-    const int chipBottom = ChromeLayoutMath::liveChipBottom(
-        dockShown, dockEdge, filmstripChipVisible);
-    int panoChipLeft = -1;
-    if (m_panoChip && m_panoChip->isVisible()) {
-        panoChipLeft = x + (w - m_panoChip->width()) / 2;
-        m_panoChip->move(panoChipLeft, y + h - chipBottom - m_panoChip->height());
-        m_panoChip->raise();
-    }
-    if (m_liveChip && m_liveChip->isVisible()) {
-        // 实况胶囊在左、全景胶囊在右，间隔 8px：两张胶囊都不会被对方盖住。
-        // 全景胶囊不在时，实况胶囊独占中轴（与全景胶囊同一条基线）。
-        const int left = panoChipLeft >= 0
-                             ? panoChipLeft - 8 - m_liveChip->width()
-                             : x + (w - m_liveChip->width()) / 2;
-        m_liveChip->move(left, y + h - chipBottom - m_liveChip->height());
-        m_liveChip->raise();
-    }
     if (m_toast) {
         // 通知位置由 config/notify_corner 决定：开=右下角（抬高避开胶囊），关=顶部居中
         m_toast->setCorner(Config::instance().notifyCorner());
@@ -1059,6 +1032,7 @@ void MainWindow::applyChromeLayout()
             m_browserMoveAnim->stop();
         m_browser->place(width(), browserBottom);
     }
+    layoutMediaControls();
 
     // 图片信息 HUD：设计定稿锚点左上——窗口态左 16；顶栏常显时在顶栏(38)下缘 14，
     // 顶栏收起时本体上缘距内容区上缘 16。全屏保持既有 14 不动。折叠/切图只改高度，锚点不动。
@@ -1292,6 +1266,7 @@ void MainWindow::toggleBrowserPanel()
     if (m_browser->isExpanded()) {
         applyChromeLayout();
     } else {
+        layoutMediaControls();
         updateStatusBottomInset();
     }
 }
@@ -1299,6 +1274,7 @@ void MainWindow::toggleBrowserPanel()
 // 图片总览（2026-11-19 定稿）：网格选中、双击 / Enter 打开、Esc 返回。
 void MainWindow::toggleOverview()
 {
+    m_livePlayback->stop();
     if (!m_overview) {
         return;
     }
@@ -1531,6 +1507,7 @@ void MainWindow::setDockVisible(bool visible, bool animate)
     layoutPlayBar();
     // 胶囊目标状态变了，已打开的胶片栏跟着搬到对应锚点。
     relocateBrowser(visible, animate);
+    layoutMediaControls();
     updateStatusBottomInset();
 }
 
@@ -1972,6 +1949,7 @@ void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageC
 
 void MainWindow::togglePictureBorderless()
 {
+    m_livePlayback->stop();
     if (m_pictureBorderless) {
         leavePictureBorderless();
         return;
@@ -3226,6 +3204,7 @@ void MainWindow::continueOpenFile(const QString &canonical, bool transient)
 
     // 代次 +1：本次打开之后到达的任何旧索引/旧画面都属于上一任务。
     const quint64 gen = ++m_openGeneration;
+    m_history.enter(openDir, transient);
     m_currentPath = canonical;
 
     // ① 首图优先：先发解码请求（内部会 cancelPending 丢弃上一任务的在飞结果），
@@ -3510,6 +3489,7 @@ void MainWindow::openArchive(const QString &archivePath, bool transient)
         }
         // 包已解析成功：登记为当前包，后续解码按它取条目
         ArchiveStore::setActive(canonical);
+        m_history.enter(canonical, transient);
         PerfProbe::mark(PerfProbe::currentSeq(), "index-callback-begin", "archive");
         const bool ok = m_dir->applyIndex(idx);
         PerfProbe::mark(PerfProbe::currentSeq(), "index-ready", "");
@@ -3567,6 +3547,7 @@ void MainWindow::jumpTo(const QString &path)
 
 void MainWindow::loadAsync(const QString &path, bool preempt)
 {
+    m_livePlayback->stop();
     // #50：所有真正换图入口（jumpTo / onNext/onPrev / ±10 / 幻灯片 / 换目录 /
     // --smoke next/prev）最终都汇到这里，统一自增导航代次。
     ++m_navGeneration;
@@ -4293,6 +4274,8 @@ qreal MainWindow::projectedTileZoom(const QString &path, const QSize &sourceSize
     if (m_zoomLocked && !m_firstImage) {
         return m_canvas->effectiveZoom();   // showImage 沿用上一张倍率
     }
+    if (m_zoomMode == 2)
+        return fitWidth;
     QString savedState;
     if (Config::instance().saveZoomState() && !m_zoomLocked) {
         savedState = Config::instance().savedViewState(path);
@@ -5255,6 +5238,7 @@ void MainWindow::onDragPreviewReady(const QString &path, const QImage &image)
     if (image.isNull()) {
         return;
     }
+    m_livePlayback->stop();
     if (m_frames->animatable()) {
         stopAnimation();   // 旧 GIF 的 tick 会把画布刷回上一帧，拖动期间先停
     }
@@ -5698,14 +5682,19 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
         if (m_panoChip) {
             m_panoChip->setActive(false);
         }
+        if (m_liveChip)
+            m_liveChip->setActive(false);
         PerfProbe::markImageShown();
         PerfProbe::mark(PerfProbe::currentSeq(), "show-preview", "");
         perfNotePreview();
         // fitAllowUpscale=true：快帧只是全图的临时替身，按视口铺满上屏。否则
         // RAW 内嵌缩略图等比视口小时会被「拉伸小图像」的 100% 上限钳住，先显示
         // 小一圈、全图到达再弹大（全屏/大窗口下必现）。
-        m_canvas->setPixmap(QPixmap::fromImage(frame), /*fitAfter=*/true,
+        const bool byWidth = m_zoomMode == 2 && !m_zoomLocked;
+        m_canvas->setPixmap(QPixmap::fromImage(frame), /*fitAfter=*/!byWidth,
                             /*fitAllowUpscale=*/true);
+        if (byWidth)
+            m_canvas->fitToWidth();
         setWindowTitle(ArchiveStore::displayName(path) + QStringLiteral(" - ") + QGuiApplication::applicationDisplayName());
         m_topBar->setTitle(ArchiveStore::displayName(path));
         m_previewOnlyPath = path;
@@ -5826,6 +5815,10 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     // 全部对应「已显示」的图；等待提示与失败态就地撤除。
     m_displayedPath = path;
     m_displayedFileMissing = false;   // 画布已接上新图：删除提示态结束
+    if (path == m_currentPath && Config::instance().rememberBrowsedFolders()) {
+        const QString archive = ArchiveStore::archivePathOf(path);
+        m_history.visit(archive.isEmpty() ? path : archive);
+    }
     // HDR 浮层开着时换图要即时重判：滑块可用性与「当前图是否 HDR／EXR」跟着走。
     syncHdrPanelState();
     // 全景识别跟着「已显示的图」走：异步读 JPEG 头部，不阻塞上屏。
@@ -5847,6 +5840,9 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
         actEffectNone->setChecked(true);
     }
     const qreal prevZoom = m_canvas->zoom();
+    const bool upgradeWidth = m_pendingPixelUpgrade && m_canvas->isFitToWidth();
+    const QPointF upgradeCenter = m_pendingPixelUpgrade ? m_canvas->viewCenterNormalized()
+                                                       : QPointF(0.5, 0.5);
     // fitAfter=false：这里只装图，适配交给下面的 applyCurrentZoom
     // 做一次——否则 setPixmap 内部先 fit 一次、再适配一次，
     // Lanczos 模式下等于每次翻页多做一次全图重采样。
@@ -5888,13 +5884,17 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     }
     if (hdrRefresh) {
         // 原地换帧已保留倍率和视口中心。
+    } else if (upgradeWidth) {
+        // 预览换高清不能把宽度模式固化成一次性的数值倍率。
+        m_canvas->fitToWidth();
+        m_canvas->centerImageAt(upgradeCenter);
     } else if (m_pendingPixelUpgrade && prevZoom > 0.0 && !m_lastShownPixelSize.isEmpty()) {
         // #73：全览 → 全分辨率替换。位图从 2046 宽变成 32000 宽，若照抄 savedState
         // 里的比例（那是相对旧位图记的），画面会突然放大十几倍。按宽度比换算，
         // 保持屏上显示尺寸与中心不变——用户看到的是「同一画面变清晰了」。
         const qreal ratio = double(m_lastShownPixelSize.width())
                             / double(qMax(1, display.width()));
-        m_canvas->setPixmapPreservingView(QPixmap::fromImage(display), QPointF(0.5, 0.5),
+        m_canvas->setPixmapPreservingView(QPixmap::fromImage(display), upgradeCenter,
                                           prevZoom * ratio, false, false);
     } else if (m_pictureBorderless) {
         m_canvas->setZoom(prevZoom);
@@ -5906,7 +5906,8 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
                                           prevZoom, false, false);
         // 这里不能写 m_zoomMode：锁定只是「沿用比例」，不是把浏览方式改成原始尺寸。
         // 写了会把用户锁定前的模式永久污染成 0，解锁后翻页全部变 100%。
-    } else if (savedState == QLatin1String("width")) {
+    } else if (m_zoomMode == 2 || savedState == QLatin1String("width")) {
+        // 会话内显式选择了适合宽度，翻页时优先于旧图保存的倍率。
         m_canvas->fitToWidth();
     } else if (savedState == QLatin1String("fit")) {
         m_canvas->fitToWindow();
@@ -6066,39 +6067,6 @@ void MainWindow::onOpenPano()
     }
 }
 
-
-// 实况入口统一落点（与 onOpenPano 同口径）：已装 → 拉起 soleview-live（组件自己
-// 复核来源）；未装 → 定位「设置 → 扩展」第二张卡片；启动失败给可操作的 toast。
-void MainWindow::onOpenLive()
-{
-    const QString path = !m_displayedPath.isEmpty() ? m_displayedPath
-                        : (!m_currentPath.isEmpty() ? m_currentPath : m_livePath);
-    if (path.isEmpty() || !QFileInfo::exists(path)) {
-        if (m_toast) {
-            m_toast->showMessage(tr("当前图片不可用"), Chrome::Toast::Tone::Warning);
-        }
-        return;
-    }
-    QString error;
-    if (LivePhotoExt::Manager::instance().launch(path, &error)) {
-        return;
-    }
-    const LivePhotoExt::Status st = LivePhotoExt::Manager::instance().status();
-    if (st.state != LivePhotoExt::State::Installed) {
-        onSettings();
-        if (auto *dlg = qobject_cast<SettingsDialog *>(m_settingsDlg.data())) {
-            dlg->focusExtensionsPage();
-        }
-        if (m_toast) {
-            m_toast->showMessage(tr("实况照片查看器未安装，已定位到「设置 → 扩展」"),
-                                 Chrome::Toast::Tone::Info);
-        }
-        return;
-    }
-    if (m_toast) {
-        m_toast->showMessage(error, Chrome::Toast::Tone::Error);
-    }
-}
 
 // 「导出动态视频…」：主程序内的纯字节拷贝（零重编码），不装组件也能用。
 // 大于几十 MB 的视频在后台线程搬运，避免 UI 假死；导出结果只给名字与 toast。
@@ -8115,6 +8083,7 @@ void MainWindow::setSpreadMode(int mode)
 // 模式切换/取消的内部实现，当前没有可达入口。
 void MainWindow::onCrop()
 {
+    m_livePlayback->stop();
     if (guardPreviewPixels(tr("裁剪"))) {
         return;
     }
@@ -8469,6 +8438,7 @@ void MainWindow::finishDelete(const QString &deletedPath, bool ok)
             m_liveChip->setActive(false);
             m_liveChip->setPlaying(false);
         }
+        m_livePlayback->stop();
         m_live = LivePhoto::Info();
         m_livePath.clear();
         if (m_overview) {
@@ -10443,6 +10413,11 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
         event->accept();
         return;
     case Qt::Key_Space:
+        if (m_livePlayback->active()) {
+            m_livePlayback->toggle();
+            event->accept();
+            return;
+        }
         // 空格：多帧动图 = 播放/暂停（统一入口，播放钮状态同步）；静态图保持原行为（下一张）
         if (m_frames && m_frames->hasFrames() && m_frames->animatable()) {
             onPlayPause();
@@ -10451,6 +10426,11 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
         onNext();
         return;
     case Qt::Key_Escape:
+        if (m_livePlayback->active()) {
+            m_livePlayback->stop();
+            event->accept();
+            return;
+        }
         // HUD 优先：HUD 可见时第一次 Esc 只收起 HUD 并消费该键（本轮新增，
         // 优先于裁剪/全屏/退出）；HUD 隐藏后的 Esc 才走原有规则。
         if (m_metadata && m_metadata->isVisible()) {

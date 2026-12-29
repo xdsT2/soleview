@@ -46,15 +46,15 @@ inline int statusBottomGap(bool dockVisible, bool dockEdge)
     return dockEdge ? kStatusBottomEdge : kStatusBottomFloating;
 }
 
-// 实况芯片距窗口底边的像素（原型 .sv-live-chip 各态）。
-inline int liveChipBottom(bool dockVisible, bool dockEdge, bool filmstripVisible)
+// 全景与实况共用的下沿。即使底栏淡出也预留原位，鼠标靠近时入口不会跳走。
+inline int mediaBottom(int dockTop, int filmstripHeight, int animationHeight)
 {
-    if (dockEdge) {
-        if (filmstripVisible) return 136;
-        return dockVisible ? 56 : 26;
-    }
-    if (filmstripVisible) return 156;
-    return dockVisible ? 78 : 28;
+    int bottom = dockTop - 8;
+    if (animationHeight > 0)
+        bottom -= animationHeight + 8;
+    if (filmstripHeight > 0)
+        bottom -= filmstripHeight + 8;
+    return bottom;
 }
 
 // 胶片栏下缘锚点（窗口坐标）：

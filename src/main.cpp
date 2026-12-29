@@ -516,7 +516,7 @@ window.resize(1280, 820);
     // 检查更新：结果提示条由 UpdateNotifier 统一负责（手动/自动共用）。
     new UpdateNotifier(&window, &window);
 
-    // 自动检查默认开（2026-11-12 定稿）；启动 5s 后再发，绝不阻塞启动路径，24h 限频。
+    // 自动检查默认开，启动 5s 后再发，具体间隔由检查器按上次结果判断。
     if (Config::instance().checkUpdatesOnStartup()) {
         QTimer::singleShot(5000, &window, []() {
             qDebug() << "[update] startup auto check (delayed 5s)";

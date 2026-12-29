@@ -1214,7 +1214,7 @@ bool ImageCanvas::syncGpuCanvas()
                              && vt.m11() > 0.0 && vt.m22() > 0.0;
     const bool hasPlane = m_tiledItem ? axisAligned : (m_item && !m_item->pixmap().isNull());
     const bool supported = hasPlane
-                           && !m_cropMode && !m_gpuAnimationFrame
+                           && !m_cropMode && !m_gpuAnimationFrame && m_liveFrame.isNull()
                            && m_transProgress >= 1.0 && m_backgroundImage.isNull()
                            && m_interp != InterpLanczos
                            && (!m_borderColor.isValid() || m_borderColor.alpha() == 0);
@@ -1293,9 +1293,27 @@ bool ImageCanvas::syncGpuCanvas()
 }
 #endif
 
+void ImageCanvas::setLiveFrame(const QImage &frame)
+{
+    m_liveFrame = frame;
+    viewport()->update();
+}
+
 void ImageCanvas::drawForeground(QPainter *painter, const QRectF &rect)
 {
     QGraphicsView::drawForeground(painter, rect);
+    if (m_item && !m_liveFrame.isNull()) {
+        // 共享静图的视口变换，允许播放中缩放和移动，不把视频分辨率写回静图。
+        const QRectF bounds = m_item->sceneBoundingRect();
+        QRectF video(QPointF(), QSizeF(m_liveFrame.size()).scaled(bounds.size(), Qt::KeepAspectRatio));
+        video.moveCenter(bounds.center());
+        painter->save();
+        painter->setRenderHint(QPainter::SmoothPixmapTransform);
+        painter->fillRect(bounds, Qt::black);
+        painter->drawImage(video, m_liveFrame);
+        painter->restore();
+        return;
+    }
     if (m_transProgress >= 1.0 || m_transPixmap.isNull() || m_transSceneRect.isEmpty()) {
         return;
     }
@@ -1923,6 +1941,7 @@ ImageCanvas::ViewportSnapshot ImageCanvas::captureViewport() const
     ViewportSnapshot snap;
     snap.scale = transform().m11();
     snap.mode = m_zoomMode;
+    snap.fitWidth = m_fitWidth;
     const QRectF r = m_item ? m_item->sceneBoundingRect() : QRectF();
     snap.oldGeomWidth = r.width();
     const QPointF c = mapToScene(viewport()->rect().center());
@@ -2000,7 +2019,7 @@ void ImageCanvas::restoreViewport(const ViewportSnapshot &snap)
     scale(restoreScale, restoreScale);
     m_zoom = restoreScale;
     m_fitToWindow = false;
-    m_fitWidth = false;
+    m_fitWidth = snap.fitWidth;
     updateSceneRect();
     if (geometryOk && centerOk) {
         centerOn(r.left() + snap.centerNorm.x() * r.width(),
@@ -2009,7 +2028,7 @@ void ImageCanvas::restoreViewport(const ViewportSnapshot &snap)
         // 绝不 fitInView：锁住当前视口中心（可能在 padding 区，原样保住）。
         centerOn(mapToScene(viewport()->rect().center()));
     }
-    m_zoomMode = ZoomMode::Manual;   // 恢复后不得被重置为 Fit
+    m_zoomMode = snap.fitWidth ? ZoomMode::Fit : ZoomMode::Manual;
     emit zoomChanged(m_zoom);
 }
 
@@ -2470,10 +2489,8 @@ void ImageCanvas::fitToWidthGeom()
     }
     m_pendingLongStripFitWidth = false;   // 已经按宽度起读，意图达成
     resetTransform();
-    // 宽度贴合要预留可能出现的垂直滚动条宽度，避免出现横向滚动条
-    const int sbw = verticalScrollBar()->isVisible() || ih > viewport()->height()
-                        ? verticalScrollBar()->sizeHint().width() : 0;
-    const qreal z = qMax(1.0, static_cast<qreal>(viewport()->width() - sbw)) / iw;
+    // 两根滚动条都是 AlwaysOff，viewport 已是实际可用区，不再扣一次滚动条。
+    const qreal z = qMax(1, viewport()->width()) / iw;
     scale(z, z);
     m_zoom = z;
     m_fitToWindow = false;
@@ -2694,7 +2711,7 @@ void ImageCanvas::wheelEvent(QWheelEvent *event)
         return;
     }
     if (act == QLatin1String("zoom_in") || act == QLatin1String("zoom_out")) {
-        const qreal factor = act == QLatin1String("zoom_in") ? 1.25 : 0.8;
+        const qreal factor = ZoomMotion::wheelFactor(dy, act == QLatin1String("zoom_in"));
         animateZoomBy(factor, event->position().toPoint());
         event->accept();
         return;
@@ -3185,6 +3202,10 @@ void ImageCanvas::showEvent(QShowEvent *event)
 
 void ImageCanvas::resizeEvent(QResizeEvent *event)
 {
+    // 已经向下读过的长图保留视口上沿对应的内容，不能每拖动一次窗口就回到页首。
+    const bool keepReading = m_fitWidth && m_item && event->oldSize().isValid()
+                             && imageViewportRect().height() > event->oldSize().height();
+    const qreal readingTop = keepReading ? mapToScene(QPoint(0, 0)).y() : 0.0;
     QGraphicsView::resizeEvent(event);
     // 拖窗口边界：进入 burst 时主动清掉上一次的采样记账（防止拖回去后
     // 拿拖动前的旧尺寸当命中），几何照常每帧算，重采样交给收尾定时器补一次。
@@ -3200,6 +3221,13 @@ void ImageCanvas::resizeEvent(QResizeEvent *event)
         fitToWindowGeom();    // 拖动期只做几何，不触发 refreshSampling
     } else if (m_fitWidth) {
         fitToWidthGeom();
+        if (keepReading && m_item && m_zoom > 0.0) {
+            const auto bounds = m_item->sceneBoundingRect();
+            const qreal span = viewport()->height() / m_zoom;
+            if (span < bounds.height())
+                centerOn(bounds.center().x(), qBound(bounds.top(), readingTop,
+                                                     bounds.bottom() - span) + span / 2.0);
+        }
     }
     if (m_logo) {
         m_logo->move((viewport()->width() - m_logo->width()) / 2,

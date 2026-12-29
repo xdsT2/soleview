@@ -256,9 +256,10 @@ public:
     void setPhotoFolders(const QStringList &folders);
 
     // 检查更新
-    bool checkUpdatesOnStartup() const;      // 启动时自动检查（默认开，5s 延迟 / 24h 限频）
-    qint64 lastUpdateCheck() const;          // 上次检查时间（epoch 秒，0 = 从未）
-    void setLastUpdateCheck(qint64 secsSinceEpoch);
+    bool checkUpdatesOnStartup() const;      // 启动时自动检查（默认开，5s 延迟）
+    qint64 lastUpdateCheck() const;          // 最近成功时间（epoch 秒，0 = 从未）
+    qint64 lastUpdateFailure() const;
+    void recordUpdateCheck(bool success, qint64 secsSinceEpoch);
 
     // 窗口几何：五个整数键，不用 saveGeometry（base64 不可读、跨版本脆弱）。
     // 关闭时落盘、启动时读回并做离屏 clamp；x/y 允许负值（副屏在主屏左侧）。

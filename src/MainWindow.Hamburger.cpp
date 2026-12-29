@@ -24,6 +24,7 @@ QMenu *MainWindow::buildHamburgerMenu()
     // 二级「编辑与转换」里，用户逐行扫顶层菜单完全看不到，视为入口缺失。
     // 与 Ctrl+P 共用同一个 QAction，菜单点击与快捷键行为一致。
     ViewerMenu::addAction(menu, actOpen, "image", "open_image");
+    addHistoryMenu(menu);
     ViewerMenu::addAction(menu, actSaveAs, "save-edit");
     menu->setHintId(actSaveAs, "save_as");
     ViewerMenu::addAction(menu, actRename, "pencil");

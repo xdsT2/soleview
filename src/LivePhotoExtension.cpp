@@ -12,7 +12,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSettings>
@@ -529,13 +528,13 @@ void LivePhotoExt::Manager::verifyAndExtract(const QByteArray &zipBytes, const Q
     if (!MoveFileExW(tmpW.c_str(), finalW.c_str(),
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         QFile::remove(exeTmp);
-        setFailure(tr("旧组件正在运行或被占用，已保留原有状态，请关闭实况窗口后重试"));
+        setFailure(tr("旧组件仍在使用中，已保留原有状态，请结束实况播放后重试"));
         return;
     }
 #else
     if (QFile::exists(exeFinal) && !QFile::remove(exeFinal)) {
         QFile::remove(exeTmp);
-        setFailure(tr("旧组件正在运行或被占用，请先关闭实况窗口再重试"));
+        setFailure(tr("旧组件仍在使用中，请结束实况播放后重试"));
         return;
     }
     if (!QFile::rename(exeTmp, exeFinal)) {
@@ -572,7 +571,7 @@ bool LivePhotoExt::Manager::uninstall(QString *error)
     }
     if (!QFile::remove(exePath())) {
         if (error)
-            *error = tr("组件正在运行或被占用：请先关闭所有实况窗口再卸载");
+            *error = tr("组件仍在使用中，请结束实况播放后再卸载");
         return false;
     }
     QFile::remove(versionFilePath());
@@ -580,29 +579,5 @@ bool LivePhotoExt::Manager::uninstall(QString *error)
     m_error.clear();
     m_percent = 0;
     emit changed();
-    return true;
-}
-
-bool LivePhotoExt::Manager::launch(const QString &imagePath, QString *error)
-{
-    const Status s = status();
-    if (s.state != State::Installed) {
-        if (error)
-            *error = tr("实况照片查看器尚未安装");
-        return false;
-    }
-    if (!s.compatible) {
-        if (error)
-            *error = tr("已安装的组件版本 %1 与当前 SoleView 不兼容，请在「设置 → 扩展」重新安装")
-                         .arg(s.version);
-        return false;
-    }
-    // 分参数传递：不带引号拼接，路径里的空格与中文由 argv 原样送达。
-    const QStringList args{ QStringLiteral("--image"), imagePath };
-    if (!QProcess::startDetached(s.path, args, QCoreApplication::applicationDirPath())) {
-        if (error)
-            *error = tr("无法启动实况照片查看器（组件文件可能已被删除或阻止运行）");
-        return false;
-    }
     return true;
 }

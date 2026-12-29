@@ -5,6 +5,13 @@
 
 namespace ZoomMotion {
 
+double wheelFactor(int angleDelta, bool zoomIn)
+{
+    // Qt 每格 120。高精度设备拆成多次小增量时，累计仍是同一格。
+    const double steps = std::min(32.0, std::abs(double(angleDelta)) / 120.0);
+    return std::pow(1.25, zoomIn ? steps : -steps);
+}
+
 namespace {
 
 constexpr double kMinZoom = 1e-12;

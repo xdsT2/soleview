@@ -20,9 +20,12 @@
 //   - 逐行（含「关闭窗口」「退出」）+ 每个快捷格真实 QMouseEvent 点击恰好触发一次。
 #include "CtxMenu.h"
 #include "UiStyle.h"
+#include "ViewerMenuActions.h"
 
 #include <QAction>
 #include <QApplication>
+#include <QEventLoop>
+#include <QStyle>
 #include <QMouseEvent>
 #include <QTimer>
 #include <QWidget>
@@ -86,7 +89,7 @@ CtxMenu *buildMenu(QWidget *host, QHash<QString, int> *hits, int cells)
 }
 
 // 真实鼠标点击：press + release，落在给定坐标。
-void realClick(CtxMenu *menu, const QPoint &c)
+void realClick(QMenu *menu, const QPoint &c)
 {
     QMouseEvent press(QEvent::MouseButtonPress, c, menu->mapToGlobal(c), Qt::LeftButton,
                       Qt::LeftButton, Qt::NoModifier);
@@ -94,6 +97,80 @@ void realClick(CtxMenu *menu, const QPoint &c)
     QMouseEvent release(QEvent::MouseButtonRelease, c, menu->mapToGlobal(c), Qt::LeftButton,
                         Qt::NoButton, Qt::NoModifier);
     QApplication::sendEvent(menu, &release);
+}
+
+void settle(int ms)
+{
+    QEventLoop loop;
+    QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
+// Qt 将弹层链的鼠标事件先送给当前弹层，再由它转发到父菜单。
+void hoverAt(const QPoint &global)
+{
+    QCursor::setPos(global);
+    QApplication::processEvents();
+    if (auto *popup = QApplication::activePopupWidget()) {
+        QMouseEvent move(QEvent::MouseMove, popup->mapFromGlobal(global), global,
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(popup, &move);
+    }
+}
+
+void repeatSubmenu(QWidget *host, bool left)
+{
+    auto *root = ViewerMenu::create(host, StyledMenu::kHamburgerMinWidth);
+    root->addAction("Open");
+    auto *a = ViewerMenu::addSubmenu(root, "Bookmarks", "bookmark", "bookmarks");
+    auto *b = ViewerMenu::addSubmenu(root, "Display", "browse", "browse");
+    int hits = 0;
+    for (auto *child : {a, b}) {
+        child->addAction("First");
+        child->addAction("Second");
+        child->addAction("Third");
+        child->addAction("Fourth", child, [&hits] { ++hits; });
+    }
+    const int delay = root->style()->styleHint(QStyle::SH_Menu_SubMenuPopupDelay, nullptr, root);
+    const auto pos = [](QMenu *menu, QAction *item) {
+        return menu->mapToGlobal(menu->actionGeometry(item).center());
+    };
+    for (int pass = 1; pass <= 2; ++pass) {
+        root->popup(QPoint(left ? 750 : 25, 50));
+        settle(20);
+        hoverAt(pos(root, root->actions().first()));
+        for (auto *child : {a, b, a}) {
+            const QPoint from = pos(root, child->menuAction());
+            hoverAt(from);
+            settle(delay + 120);
+            check(child->isVisible(), "hover opens and reopens submenu");
+            if (!child->isVisible())
+                continue;
+            const QPoint to = pos(child, child->actions().last());
+            const int step = from.x() < to.x() ? 1 : -1;
+            const int edge = step > 0 ? root->geometry().right() : root->geometry().left();
+            const int childEdge = step > 0 ? child->geometry().left() : child->geometry().right();
+            check((childEdge - edge) * step <= 1, "no dead space between parent and child");
+            for (int x = from.x(); x != to.x(); x += step) {
+                const int dy = pass == 1 ? 0 : (to.y() - from.y()) * (x - from.x()) / (to.x() - from.x());
+                hoverAt(QPoint(x, from.y() + dy));
+                // 第二次斜着移到最后一行，越过父菜单边缘后停顿。
+                if (pass == 2 && x == edge + step * 2)
+                    settle(650);
+                if (x % 16 == 0)
+                    settle(15);
+            }
+            hoverAt(to);
+            settle(70);
+            check(child->isVisible() && child->activeAction() == child->actions().last(),
+                  "last row remains selectable across menu boundary");
+        }
+        if (a->isVisible())
+            realClick(a, a->actionGeometry(a->actions().last()).center());
+        check(hits == pass && !root->isVisible(), "submenu triggers once on each opening");
+        root->hide();
+    }
+    delete root;
 }
 
 void ensureShown(CtxMenu *menu, QWidget *host)
@@ -298,12 +375,21 @@ void checkQuickAreaCleared(QWidget *host)
 
 int main(int argc, char **argv)
 {
+    const bool submenus = argc == 2 && QByteArray(argv[1]) == "--submenus";
+    if (submenus)
+        qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     qApp->setStyleSheet(UiStyle::appQss());
 
     QWidget host;
     host.resize(1080, 815);
     host.show();
+
+    if (submenus) {
+        repeatSubmenu(&host, false);
+        repeatSubmenu(&host, true);
+        return g_failures ? 1 : 0;
+    }
 
     QTimer::singleShot(400, &app, [&]() {
         runScenario(&host, 5);

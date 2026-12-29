@@ -268,7 +268,8 @@ class PlayBar : public QWidget
 {
     Q_OBJECT
 public:
-    explicit PlayBar(QWidget *parent = nullptr);
+    enum class Kind { Animation, Live };
+    explicit PlayBar(QWidget *parent = nullptr, Kind kind = Kind::Animation);
 
     // index 0-based；total=0 表示顺序模式帧数未知。playing = 当前是否自动播放。
     void setState(int index, int total, bool playing);
@@ -292,6 +293,8 @@ signals:
     void lastClicked();
     // 复制当前帧（J-4）：由主窗口把「正在显示的那一帧」放进剪贴板。
     void copyFrameClicked();
+    void saveFrameClicked();
+    void closeClicked();
     // 拖动松手：定位到目标帧（0-based），保持暂停；播放从该帧继续。
     void frameRequested(int index);
     // 拖动跟手预览：经过的帧即时上屏（Chrome 侧已节流），松手仍由 frameRequested 落一次。
@@ -307,7 +310,7 @@ protected:
 
 private:
     enum class Action {
-        None, First, Prev, Play, Next, Last, CopyFrame, FrameSlider
+        None, First, Prev, Play, Next, Last, CopyFrame, FrameSlider, SaveFrame, Close
     };
     struct Item {
         Action action = Action::None;
@@ -319,6 +322,7 @@ private:
     int frameFromX(int x) const;
     void activate(Action action);
 
+    const Kind m_kind;
     int m_index = 0;
     int m_total = 0;
     bool m_playing = false;

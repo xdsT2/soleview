@@ -1347,16 +1347,18 @@ constexpr int kPlayBarSliderGap = 12;
 constexpr qreal kPlayBarRadius = 14.0;
 } // namespace
 
-PlayBar::PlayBar(QWidget *parent)
-    : QWidget(parent)
+PlayBar::PlayBar(QWidget *parent, Kind kind)
+    : QWidget(parent), m_kind(kind)
 {
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
     setFocusPolicy(Qt::NoFocus);
-    setFixedHeight(kPlayBarH);
+    setFixedHeight(kind == Kind::Live ? 60 : kPlayBarH);
     setGraphicsEffect(new HudEffect(this, kPlayBarRadius));
-    setAccessibleName(tr("动画播放控制栏"));
-    setAccessibleDescription(tr("首帧、上一帧、播放暂停、下一帧、末帧、复制当前帧与帧进度滑条"));
+    setAccessibleName(kind == Kind::Live ? tr("实况播放控制栏") : tr("动画播放控制栏"));
+    setAccessibleDescription(kind == Kind::Live
+        ? tr("上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条")
+        : tr("首帧、上一帧、播放暂停、下一帧、末帧、复制当前帧与帧进度滑条"));
     m_feedback = new ButtonFeedback(this);
     connect(m_feedback, &ButtonFeedback::changed, this, [this]() { update(); });
     m_tip = new TooltipHint(this);
@@ -1364,6 +1366,8 @@ PlayBar::PlayBar(QWidget *parent)
 
 int PlayBar::preferredWidth() const
 {
+    if (m_kind == Kind::Live)
+        return 280;
     return 2 * kPlayBarPadX + 6 * kPlayBarBtn + 5 * kPlayBarGap
            + kPlayBarSliderGap + kPlayBarSliderW;
 }
@@ -1385,6 +1389,16 @@ QVector<PlayBar::Item> PlayBar::items() const
         out.append(Item{ a, QRect(x, y, kPlayBarBtn, kPlayBarBtn) });
         x += kPlayBarBtn + kPlayBarGap;
     };
+    if (m_kind == Kind::Live) {
+        place(Action::Prev);
+        place(Action::Play);
+        place(Action::Next);
+        place(Action::SaveFrame);
+        out.append({Action::Close, QRect(width() - kPlayBarPadX - kPlayBarBtn, y,
+                                         kPlayBarBtn, kPlayBarBtn)});
+        out.append({Action::FrameSlider, QRect(10, 36, width() - 20, 22)});
+        return out;
+    }
     place(Action::First);
     place(Action::Prev);
     place(Action::Play);
@@ -1451,6 +1465,8 @@ QString PlayBar::tipText(Action action) const
     case Action::Next: return tr("下一帧");
     case Action::Last: return canJumpEnds() ? tr("末帧") : tr("末帧（帧数未知）");
     case Action::CopyFrame: return tr("复制当前帧");
+    case Action::SaveFrame: return tr("保存当前帧…");
+    case Action::Close: return tr("结束实况，返回照片 (Esc)");
     case Action::FrameSlider:
         return sliderEnabled() ? tr("帧进度：拖动定位到帧") : tr("帧进度：帧数未知");
     default: break;
@@ -1474,6 +1490,8 @@ QString PlayBar::layoutDump() const
         case Action::Next: name = "next"; break;
         case Action::Last: name = "last"; break;
         case Action::CopyFrame: name = "copyframe"; break;
+        case Action::SaveFrame: name = "saveframe"; break;
+        case Action::Close: name = "close"; break;
         case Action::FrameSlider: name = "slider"; break;
         default: break;
         }
@@ -1496,6 +1514,8 @@ void PlayBar::activate(Action action)
         if (canJumpEnds()) emit lastClicked();
         break;
     case Action::CopyFrame: emit copyFrameClicked(); break;
+    case Action::SaveFrame: emit saveFrameClicked(); break;
+    case Action::Close: emit closeClicked(); break;
     default: break;
     }
 }
@@ -1505,7 +1525,7 @@ void PlayBar::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QRectF capsule(0.5, 0.5, width() - 1.0, kPlayBarH - 1.0);
+    const QRectF capsule(0.5, 0.5, width() - 1.0, height() - 1.0);
     p.setPen(QPen((UiStyle::isLight() ? QColor(0, 0, 0, 28) : QColor(255, 255, 255, 30)), 1));
     p.setBrush(UiStyle::isLight() ? QColor(250, 250, 251, 242)
                                   : QColor(31, 32, 35, 227));
@@ -1514,6 +1534,18 @@ void PlayBar::paintEvent(QPaintEvent *)
     const QVector<Item> list = items();
     const QColor ink = QColor(QString::fromLatin1(UiStyle::pick("#d7d9dc", "#26282a")));
     const QColor accent = UiStyle::accent();
+
+    if (m_kind == Kind::Live) {
+        const int left = kPlayBarPadX + 4 * (kPlayBarBtn + kPlayBarGap);
+        const int right = width() - kPlayBarPadX - kPlayBarBtn;
+        const QString counter = m_total > 0 ? QStringLiteral("%1 / %2").arg(m_index + 1).arg(m_total)
+                                             : QStringLiteral("—");
+        p.setFont(UiStyle::font(12));
+        p.setPen(ink);
+        if (right > left)
+            p.drawText(QRect(left, 0, right - left, kPlayBarH), Qt::AlignCenter,
+                       p.fontMetrics().elidedText(counter, Qt::ElideRight, right - left));
+    }
 
     for (int i = 0; i < list.size(); ++i) {
         const Item &it = list.at(i);
@@ -1593,6 +1625,8 @@ void PlayBar::paintEvent(QPaintEvent *)
         case Action::Next: drawIcon(p, "chevron-right", icon, drawInk, iconStyle); break;
         case Action::Last: drawIcon(p, "last", icon, drawInk, iconStyle); break;
         case Action::CopyFrame: drawIcon(p, "copy", icon, drawInk, iconStyle); break;
+        case Action::SaveFrame: drawIcon(p, "save", icon, drawInk, iconStyle); break;
+        case Action::Close: drawIcon(p, "x", icon, drawInk, iconStyle); break;
         default: break;
         }
         endButton(p);

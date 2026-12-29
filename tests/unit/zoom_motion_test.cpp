@@ -21,6 +21,11 @@ static bool near(double a, double b, double tol = 1e-9)
 
 int main()
 {
+    CHECK(near(ZoomMotion::wheelFactor(120, true), 1.25));
+    CHECK(near(ZoomMotion::wheelFactor(120, false), 0.8));
+    CHECK(near(std::pow(ZoomMotion::wheelFactor(15, true), 8), 1.25));
+    CHECK(near(ZoomMotion::wheelFactor(-240, false), 0.64));
+    CHECK(near(ZoomMotion::wheelFactor(30, false) * ZoomMotion::wheelFactor(-30, true), 1));
     // 1. 单步收敛到精确目标
     {
         ZoomMotion::State s;

@@ -161,6 +161,8 @@ QString StyledMenu::itemHint(const QAction *action) const
     if (!action || action->isSeparator())
         return {};
     const auto found = m_items.constFind(action);
+    if (found != m_items.cend() && !found->hint.isEmpty())
+        return found->hint;
     return MenuHints::forCommand(found == m_items.cend() || found->hintId.isEmpty()
                                    ? propText(action, kIdProp) : found->hintId);
 }
@@ -408,28 +410,18 @@ bool StyledMenu::event(QEvent *event)
 
 void StyledMenu::showEvent(QShowEvent *event)
 {
-    // 子菜单贴合父菜单右缘（设计原型：与一级菜单边缘间距 5px）。
-    // Qt 内部按 QMenuPrivate::actionRect 的右缘定位子菜单，而 actionRect 的宽度
-    // 来自样式按原生 item 内容估算的 max_column_width，比本类自绘布局后的菜单
-    // 实际宽度大 17px 左右，导致子菜单被额外推远，出现 20~36px 的空隙。
-    // 在窗口映射前按父菜单实际宽度重算一次 X 坐标；右侧放不下时翻到左侧。
+    m_keyboardNavigation = false;
+    // 父子弹层的命中区域必须相接。斜移经过空隙时，Qt 会在延迟结束后
+    // 关掉刚打开的子菜单。按父窗口实际边缘定位，不依赖原生 actionRect 宽度。
     if (auto *parentMenu = qobject_cast<StyledMenu *>(parentWidget())) {
-        if (parentMenu->isVisible()) {
-            for (QAction *a : parentMenu->actions()) {
-                if (a->menu() != this)
-                    continue;
-                constexpr int kSubmenuGap = 5;
-                QScreen *scr = screen() ? screen() : QGuiApplication::primaryScreen();
-                const QRect avail = scr ? scr->availableGeometry() : QRect();
-                QPoint target = parentMenu->mapToGlobal(QPoint(parentMenu->width() + kSubmenuGap, 0));
-                target.setY(y());
-                if (avail.isValid() && target.x() + width() > avail.right() + 1)
-                    target.setX(parentMenu->mapToGlobal(QPoint(-width() - kSubmenuGap, 0)).x());
-                if (avail.isValid() && target.x() < avail.left())
-                    target.setX(avail.left());
-                move(target);
-                break;
-            }
+        if (parentMenu->isVisible() && parentMenu->actions().contains(menuAction())) {
+            QToolTip::hideText();
+            QScreen *scr = parentMenu->screen();
+            const QRect avail = scr ? scr->availableGeometry() : QRect();
+            int left = parentMenu->mapToGlobal(QPoint(parentMenu->width(), 0)).x();
+            if (avail.isValid() && left + width() > avail.right() + 1)
+                left = qMax(avail.left(), parentMenu->mapToGlobal(QPoint(-width(), 0)).x());
+            move(left, y());
         }
     }
 

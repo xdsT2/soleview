@@ -275,9 +275,9 @@ QString ControlBar::tipText(Action action) const
         const QString base = QStringLiteral("%1 / %2")
                                  .arg(clampedPage(m_page))
                                  .arg(qMax(1, m_pageCount));
-        return m_currentFileName.isEmpty()
-                   ? base
-                   : QStringLiteral("%1 · %2").arg(base, m_currentFileName);
+        const auto page = m_currentFileName.isEmpty()
+                              ? base : QStringLiteral("%1 · %2").arg(base, m_currentFileName);
+        return !m_dragging && sliderEnabled() ? tr("%1 · 右键查看跳转记录").arg(page) : page;
     }
     case Action::PageValue: return tr("当前页码 / 总页数");
     case Action::Next: return tr("下一张图片 (→)");
@@ -426,6 +426,11 @@ void ControlBar::mousePressEvent(QMouseEvent *e)
     const Action action = (idx >= 0 && idx < list.size()) ? list[idx].action : Action::None;
 
     if (e->button() == Qt::RightButton) {
+        if (action == Action::PageSlider && sliderEnabled() && !m_dragging) {
+            e->accept();
+            emit pageHistoryRequested(mapToGlobal(sliderRect().center()));
+            return;
+        }
         // 右键语义全部在本栏消费掉：不 accept 的话松开右键会继续向上冒泡，
         // 主窗口 contextMenuEvent 会在旋转/翻页按钮上弹出画布右键菜单。
         if (action == Action::Prev) { e->accept(); emit prev10Clicked(); return; }
@@ -445,7 +450,6 @@ void ControlBar::mousePressEvent(QMouseEvent *e)
         m_feedback->setPressed(idx);
         if (action == Action::PageSlider && sliderEnabled()) {
             m_dragging = true;
-            m_pressPage = m_page;
             m_previewClock.invalidate();
             applyPageFromX(e->pos().x());
             showCapsulePageWhileDragging();
@@ -480,10 +484,10 @@ void ControlBar::mouseReleaseEvent(QMouseEvent *e)
         update();
         if (pressedIndex >= 0 && pressedIndex < items().size()
             && items()[pressedIndex].action == Action::PageSlider
-            && m_page != m_pressPage) {
+            && m_previewClock.isValid()) {
+            // 即使拖回原页，也要让画布退出跟手预览并取消尚未返回的解码。
             emit pageRequested(m_page);
         }
-        m_pressPage = m_page;
         QWidget::mouseReleaseEvent(e);
         return;
     }

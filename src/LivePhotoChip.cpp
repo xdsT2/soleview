@@ -45,7 +45,7 @@ LivePhotoChip::LivePhotoChip(QWidget *parent)
 
 QString LivePhotoChip::currentLabel() const
 {
-    return m_playing ? tr("正在播放实况…") : tr("实况播放");
+    return m_playing ? tr("正在加载实况…") : tr("播放实况");
 }
 
 QSize LivePhotoChip::sizeHint() const

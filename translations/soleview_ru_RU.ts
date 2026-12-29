@@ -940,6 +940,62 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>浏览记录</source>
+            <translation>История просмотра</translation>
+        </message>
+        <message>
+            <source>进度条跳转记录</source>
+            <translation>История переходов</translation>
+        </message>
+        <message>
+            <source>暂无浏览记录</source>
+            <translation>История пуста</translation>
+        </message>
+        <message>
+            <source>已关闭浏览记录</source>
+            <translation>История отключена</translation>
+        </message>
+        <message>
+            <source>清空记录</source>
+            <translation>Очистить историю</translation>
+        </message>
+        <message>
+            <source>已清空浏览记录和跳转记录</source>
+            <translation>История просмотров и переходов очищена</translation>
+        </message>
+        <message>
+            <source>第 %1 张 · %2</source>
+            <translation>Снимок %1 · %2</translation>
+        </message>
+        <message>
+            <source>这张图片已不在当前列表中</source>
+            <translation>Этого снимка больше нет в списке</translation>
+        </message>
+        <message>
+            <source>暂无跳转记录</source>
+            <translation>Переходов пока нет</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」安装匹配的实况照片组件</source>
+            <translation>Установите совместимый модуль Live Photo в меню «Настройки → Расширения»</translation>
+        </message>
+        <message>
+            <source>保存当前帧</source>
+            <translation>Сохранить текущий кадр</translation>
+        </message>
+        <message>
+            <source>PNG 图片 (*.png)</source>
+            <translation>Изображение PNG (*.png)</translation>
+        </message>
+        <message>
+            <source>无法保存当前帧，请换一个文件名或位置</source>
+            <translation>Не удалось сохранить кадр. Измените имя файла или папку.</translation>
+        </message>
+        <message>
+            <source>当前帧已保存</source>
+            <translation>Кадр сохранён</translation>
+        </message>
+        <message>
             <source>未打开图片</source>
             <translation>Изображение не открыто</translation>
         </message>
@@ -2851,6 +2907,14 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>检查成功后间隔 24 小时，失败后间隔 1 小时</source>
+            <translation>Интервал после успешной проверки — 24 ч, после ошибки — 1 ч</translation>
+        </message>
+        <message>
+            <source>启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。</source>
+            <translation>При запуске проверять стабильные версии онлайн и сообщать об обновлениях. Проверить вручную можно в любой момент.</translation>
+        </message>
         <message>
             <source>一级主菜单</source>
             <translation>Главное меню</translation>
@@ -5086,6 +5150,10 @@ https://github.com/xdsT2/soleview</translation>
         <context>
         <name>UpdateNotifier</name>
         <message>
+            <source>暂时无法获取版本，请稍后重试</source>
+            <translation>Не удалось узнать версию. Повторите попытку позже.</translation>
+        </message>
+        <message>
             <source>发现新版本 %1</source>
             <translation>Найдена новая версия %1</translation>
         </message>
@@ -5609,6 +5677,22 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>MenuHints</name>
         <message>
+            <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
+            <translation>Открыть недавние снимки или вернуться к месту до перехода</translation>
+        </message>
+        <message>
+            <source>返回最近六次跳转前的位置，也可右键单击底部进度条</source>
+            <translation>Возврат к одной из шести последних позиций. Также доступно по правому щелчку на нижнем ползунке.</translation>
+        </message>
+        <message>
+            <source>清空浏览记录和跳转记录，保留图片与书签</source>
+            <translation>Очистить обе истории, сохранив снимки и закладки</translation>
+        </message>
+        <message>
+            <source>打开图片后，可在这里重新查看</source>
+            <translation>Здесь можно снова открыть просмотренные снимки</translation>
+        </message>
+        <message>
             <source>选择要打开的图片或文件夹</source>
             <translation>Выбрать изображение или папку для открытия.</translation>
         </message>
@@ -6067,6 +6151,113 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>Не скрывать нижнюю панель управления, когда указатель мыши покидает её.</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::ControlBar</name>
+        <message>
+            <source>%1 · 右键查看跳转记录</source>
+            <translation>%1 · Правый щелчок для истории переходов</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoChip</name>
+        <message>
+            <source>播放实况</source>
+            <translation>Смотреть Live</translation>
+        </message>
+        <message>
+            <source>正在加载实况…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>实况播放</source>
+            <translation>Воспроизведение Live Photo</translation>
+        </message>
+        <message>
+            <source>播放这张实况照片的动态片段，并可逐帧选存（可选组件）</source>
+            <translation>Воспроизвести ролик и сохранить отдельные кадры (дополнительный модуль)</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::PlayBar</name>
+        <message>
+            <source>上一帧</source>
+            <translation>Предыдущий кадр</translation>
+        </message>
+        <message>
+            <source>下一帧</source>
+            <translation>Следующий кадр</translation>
+        </message>
+        <message>
+            <source>播放</source>
+            <translation>Воспроизвести</translation>
+        </message>
+        <message>
+            <source>暂停</source>
+            <translation>Пауза</translation>
+        </message>
+        <message>
+            <source>保存当前帧…</source>
+            <translation>Сохранить текущий кадр…</translation>
+        </message>
+        <message>
+            <source>结束实况，返回照片 (Esc)</source>
+            <translation>Вернуться к фото (Esc)</translation>
+        </message>
+        <message>
+            <source>帧进度：拖动定位到帧</source>
+            <translation>Перетащите для выбора кадра</translation>
+        </message>
+        <message>
+            <source>帧进度：帧数未知</source>
+            <translation>Число кадров неизвестно</translation>
+        </message>
+        <message>
+            <source>实况播放控制栏</source>
+            <translation>Управление Live Photo</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条</source>
+            <translation>Предыдущий кадр, воспроизведение или пауза, следующий кадр, сохранение, остановка и ползунок</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePlayback</name>
+        <message>
+            <source>实况解码超时</source>
+            <translation>Время декодирования истекло</translation>
+        </message>
+        <message>
+            <source>无法启动实况解码，请检查实况组件</source>
+            <translation>Не удалось начать воспроизведение. Проверьте модуль Live Photo.</translation>
+        </message>
+        <message>
+            <source>实况解码已中断，请检查实况组件</source>
+            <translation>Воспроизведение прервано. Проверьте модуль Live Photo.</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」更新实况组件</source>
+            <translation>Обновите модуль Live Photo в меню «Настройки → Расширения»</translation>
+        </message>
+        <message>
+            <source>无法读取实况画面</source>
+            <translation>Не удалось прочитать кадры Live Photo</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoExt::Manager</name>
+        <message>
+            <source>旧组件仍在使用中，已保留原有状态，请结束实况播放后重试</source>
+            <translation>Используемый модуль сохранён без изменений. Завершите просмотр Live Photo и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>旧组件仍在使用中，请结束实况播放后重试</source>
+            <translation>Старый модуль используется. Завершите просмотр Live Photo и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>组件仍在使用中，请结束实况播放后再卸载</source>
+            <translation>Перед удалением модуля завершите просмотр Live Photo.</translation>
         </message>
     </context>
 </TS>

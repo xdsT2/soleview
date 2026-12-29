@@ -940,6 +940,62 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>浏览记录</source>
+            <translation>瀏覽記錄</translation>
+        </message>
+        <message>
+            <source>进度条跳转记录</source>
+            <translation>進度列跳轉記錄</translation>
+        </message>
+        <message>
+            <source>暂无浏览记录</source>
+            <translation>尚無瀏覽記錄</translation>
+        </message>
+        <message>
+            <source>已关闭浏览记录</source>
+            <translation>已關閉瀏覽記錄</translation>
+        </message>
+        <message>
+            <source>清空记录</source>
+            <translation>清除記錄</translation>
+        </message>
+        <message>
+            <source>已清空浏览记录和跳转记录</source>
+            <translation>已清除瀏覽及跳轉記錄</translation>
+        </message>
+        <message>
+            <source>第 %1 张 · %2</source>
+            <translation>第 %1 張 · %2</translation>
+        </message>
+        <message>
+            <source>这张图片已不在当前列表中</source>
+            <translation>這張圖片已不在目前清單中</translation>
+        </message>
+        <message>
+            <source>暂无跳转记录</source>
+            <translation>尚無跳轉記錄</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」安装匹配的实况照片组件</source>
+            <translation>請在「設定 → 擴充功能」安裝相符的原況照片元件</translation>
+        </message>
+        <message>
+            <source>保存当前帧</source>
+            <translation>儲存目前影格</translation>
+        </message>
+        <message>
+            <source>PNG 图片 (*.png)</source>
+            <translation>PNG 圖片 (*.png)</translation>
+        </message>
+        <message>
+            <source>无法保存当前帧，请换一个文件名或位置</source>
+            <translation>無法儲存目前影格，請更換檔名或位置</translation>
+        </message>
+        <message>
+            <source>当前帧已保存</source>
+            <translation>已儲存目前影格</translation>
+        </message>
+        <message>
             <source>未打开图片</source>
             <translation>未開啟圖片</translation>
         </message>
@@ -2851,6 +2907,14 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>检查成功后间隔 24 小时，失败后间隔 1 小时</source>
+            <translation>檢查成功後間隔 24 小時，失敗後間隔 1 小時</translation>
+        </message>
+        <message>
+            <source>启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。</source>
+            <translation>啟動時會連線檢查正式版，有新版時通知。也可以隨時手動檢查。</translation>
+        </message>
         <message>
             <source>一级主菜单</source>
             <translation>第一層選單</translation>
@@ -5086,6 +5150,10 @@ https://github.com/xdsT2/soleview</translation>
         <context>
         <name>UpdateNotifier</name>
         <message>
+            <source>暂时无法获取版本，请稍后重试</source>
+            <translation>暫時無法取得版本，請稍後重試</translation>
+        </message>
+        <message>
             <source>发现新版本 %1</source>
             <translation>發現新版本 %1</translation>
         </message>
@@ -5609,6 +5677,22 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>MenuHints</name>
         <message>
+            <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
+            <translation>重新開啟最近瀏覽的圖片，或返回拖曳進度列前的位置</translation>
+        </message>
+        <message>
+            <source>返回最近六次跳转前的位置，也可右键单击底部进度条</source>
+            <translation>回到最近六次跳轉前的位置，也可在底部進度列按右鍵</translation>
+        </message>
+        <message>
+            <source>清空浏览记录和跳转记录，保留图片与书签</source>
+            <translation>清除瀏覽與跳轉記錄，保留圖片及書籤</translation>
+        </message>
+        <message>
+            <source>打开图片后，可在这里重新查看</source>
+            <translation>開啟圖片後，可在這裡重新查看</translation>
+        </message>
+        <message>
             <source>选择要打开的图片或文件夹</source>
             <translation>選擇要開啟的圖片或資料夾</translation>
         </message>
@@ -6067,6 +6151,113 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>讓底部控制列保持顯示，移開滑鼠指標後也不隱藏</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::ControlBar</name>
+        <message>
+            <source>%1 · 右键查看跳转记录</source>
+            <translation>%1 · 按右鍵查看跳轉記錄</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoChip</name>
+        <message>
+            <source>播放实况</source>
+            <translation>播放原況</translation>
+        </message>
+        <message>
+            <source>正在加载实况…</source>
+            <translation>載入中…</translation>
+        </message>
+        <message>
+            <source>实况播放</source>
+            <translation>原況照片播放</translation>
+        </message>
+        <message>
+            <source>播放这张实况照片的动态片段，并可逐帧选存（可选组件）</source>
+            <translation>播放這張原況照片的動態片段，並可逐格選存（選用元件）</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::PlayBar</name>
+        <message>
+            <source>上一帧</source>
+            <translation>上一影格</translation>
+        </message>
+        <message>
+            <source>下一帧</source>
+            <translation>下一影格</translation>
+        </message>
+        <message>
+            <source>播放</source>
+            <translation>播放</translation>
+        </message>
+        <message>
+            <source>暂停</source>
+            <translation>暫停</translation>
+        </message>
+        <message>
+            <source>保存当前帧…</source>
+            <translation>儲存目前影格…</translation>
+        </message>
+        <message>
+            <source>结束实况，返回照片 (Esc)</source>
+            <translation>結束原況，返回照片 (Esc)</translation>
+        </message>
+        <message>
+            <source>帧进度：拖动定位到帧</source>
+            <translation>拖曳至指定影格</translation>
+        </message>
+        <message>
+            <source>帧进度：帧数未知</source>
+            <translation>影格數未知</translation>
+        </message>
+        <message>
+            <source>实况播放控制栏</source>
+            <translation>原況播放控制列</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条</source>
+            <translation>上一影格、播放暫停、下一影格、儲存影格、結束及進度列</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePlayback</name>
+        <message>
+            <source>实况解码超时</source>
+            <translation>原況解碼逾時</translation>
+        </message>
+        <message>
+            <source>无法启动实况解码，请检查实况组件</source>
+            <translation>無法啟動解碼，請檢查原況元件</translation>
+        </message>
+        <message>
+            <source>实况解码已中断，请检查实况组件</source>
+            <translation>原況解碼中斷，請檢查原況元件</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」更新实况组件</source>
+            <translation>請在「設定 → 擴充功能」更新原況元件</translation>
+        </message>
+        <message>
+            <source>无法读取实况画面</source>
+            <translation>無法讀取原況畫面</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoExt::Manager</name>
+        <message>
+            <source>旧组件仍在使用中，已保留原有状态，请结束实况播放后重试</source>
+            <translation>舊元件仍在使用中，已保留原有狀態，請結束原況播放後重試</translation>
+        </message>
+        <message>
+            <source>旧组件仍在使用中，请结束实况播放后重试</source>
+            <translation>舊元件仍在使用中，請結束原況播放後重試</translation>
+        </message>
+        <message>
+            <source>组件仍在使用中，请结束实况播放后再卸载</source>
+            <translation>元件仍在使用中，請結束原況播放後再解除安裝</translation>
         </message>
     </context>
 </TS>

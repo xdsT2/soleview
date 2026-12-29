@@ -158,6 +158,7 @@
 #include "PanoExtension.h"
 #include "PanoMetadata.h"
 #include "LivePhotoChip.h"
+#include "LivePlayback.h"
 #include "LivePhotoExtension.h"
 #include "LivePhotoMetadata.h"
 #include "HdrExrDecode.h"
@@ -242,8 +243,128 @@ QList<QAction *> appMenuBodyActions(QMenu *m)
 }
 } // namespace
 
+// 使用隔离的实况组件和临时素材，核对真实控件点击、缩放几何、自动收回与换图。
+void MainWindow::smokeInlineLive(bool uninterrupted)
+{
+    QFile file(QStringLiteral("Temp/live-assert.txt"));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return;
+    QTextStream out(&file);
+    auto wait = [](auto ready, int timeout = 5000) {
+        QElapsedTimer t;
+        t.start();
+        while (!ready() && t.elapsed() < timeout) {
+            QApplication::processEvents(QEventLoop::AllEvents, 15);
+            QThread::msleep(5);
+        }
+        return ready();
+    };
+    auto click = [](QWidget *widget, const QPoint &p) {
+        const auto g = widget->mapToGlobal(p);
+        QMouseEvent down(QEvent::MouseButtonPress, p, g, Qt::LeftButton, Qt::LeftButton, {});
+        QMouseEvent up(QEvent::MouseButtonRelease, p, g, Qt::LeftButton, Qt::NoButton, {});
+        QApplication::sendEvent(widget, &down);
+        QApplication::sendEvent(widget, &up);
+    };
+    const auto status = LivePhotoExt::Manager::instance().status();
+    if (!m_liveChip->isVisible() || status.state != LivePhotoExt::State::Installed
+        || !status.compatible)
+        return;
+    const QRect initial = m_canvas->imageViewportRect();
+    const auto style = m_control->style();
+    const auto pano = m_pano;
+    m_pano.autoEntry = true; // 同图两入口，三种底栏和胶片栏均不能遮挡。
+    for (auto kind : {Chrome::ControlBar::Style::Floating, Chrome::ControlBar::Style::Capsule,
+                      Chrome::ControlBar::Style::Edge}) {
+        m_control->setStyle(kind);
+        for (bool film : {false, true}) {
+            m_browser->setExpanded(film);
+            setDockVisible(false, false);
+            applyChromeLayout();
+            const QRect button = m_liveChip->geometry(), sphere = m_panoChip->geometry();
+            setDockVisible(true, false);
+            if (!m_panoChip->isVisible() || sphere != m_panoChip->geometry()
+                || button != m_liveChip->geometry() || button.intersects(sphere)
+                || button.intersects(m_control->geometry()) || sphere.intersects(m_control->geometry())
+                || (film && (button.intersects(m_browser->geometry()) || sphere.intersects(m_browser->geometry()))))
+                return;
+        }
+    }
+    m_browser->setExpanded(false);
+    m_pano = pano;
+    m_control->setStyle(style);
+    applyChromeLayout();
+    out << "dock clear" << Qt::endl;
+    int frames = 0;
+    QString failure;
+    QObject guard;
+    connect(m_livePlayback, &LivePlayback::frameReady, &guard, [&] { ++frames; });
+    connect(m_livePlayback, &LivePlayback::finished, &guard, [&](const QString &error) {
+        failure = error;
+        out << "end " << error << Qt::endl;
+    });
+    QElapsedTimer elapsed;
+    elapsed.start();
+    click(m_liveChip, m_liveChip->rect().center());
+    if (!wait([&] { return frames >= 2 || !m_livePlayback->active(); }) || frames < 2
+        || !m_liveBar->isVisible() || m_liveChip->isVisible()
+        || m_liveBar->geometry().intersects(m_control->geometry()))
+        return;
+    if (uninterrupted) {
+        const QSize video = m_livePlayback->frame().size();
+        out << "photo=" << initial.width() << "x" << initial.height()
+            << " frame=" << video.width() << "x" << video.height()
+            << " ready_ms=" << elapsed.elapsed() << Qt::endl;
+        if (wait([&] { return !m_livePlayback->active(); }, 15000) && failure.isEmpty()
+            && m_liveChip->isVisible() && !m_liveBar->isVisible()
+            && m_canvas->imageViewportRect() == initial && frames > 2)
+            out << "auto-return frames=" << frames << " total_ms=" << elapsed.elapsed() << " PASS" << Qt::endl;
+        return;
+    }
+    click(m_liveBar, m_liveBar->playButtonRect().center());
+    if (m_livePlayback->playing())
+        return;
+    const int before = frames;
+    click(m_liveBar, m_liveBar->sliderRect().center());
+    if (!wait([&] { return frames > before; }) || m_livePlayback->playing())
+        return;
+    out << "paused at " << m_livePlayback->index() << "/" << m_livePlayback->count() << Qt::endl;
+    grab().save(QStringLiteral("Temp/live-paused.png"));
+    const int middle = m_livePlayback->index();
+    auto seekPaused = [&](int target) {
+        m_livePlayback->seek(target);
+        return wait([&] { return m_livePlayback->index() == target; })
+               && m_livePlayback->active() && !m_livePlayback->playing();
+    };
+    if (!seekPaused(m_livePlayback->count() - 1) || !seekPaused(0))
+        return;
+    m_livePlayback->step(1);
+    m_livePlayback->step(1);
+    if (!wait([&] { return m_livePlayback->index() == 2; }) || !seekPaused(middle))
+        return;
+    click(m_liveBar, m_liveBar->playButtonRect().center());
+    if (!wait([&] { return !m_livePlayback->active(); }) || !failure.isEmpty()
+        || !m_liveChip->isVisible() || m_liveBar->isVisible()
+        || m_canvas->imageViewportRect() != initial || frames <= before + 1)
+        return;
+    out << "auto-return frames=" << frames << Qt::endl;
+    click(m_liveChip, m_liveChip->rect().center());
+    if (!wait([&] { return m_liveBar->isVisible(); }))
+        return;
+    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(this, &esc);
+    if (m_livePlayback->active() || !m_liveChip->isVisible() || m_liveBar->isVisible())
+        return;
+    click(m_liveChip, m_liveChip->rect().center());
+    if (!wait([&] { return m_liveBar->isVisible(); }) || m_dir->count() < 2)
+        return;
+    jumpFromSlider((m_dir->index() + 1) % m_dir->count());
+    if (wait([&] { return m_currentPath == m_displayedPath; })
+        && !m_livePlayback->active() && !m_liveChip->isVisible() && !m_liveBar->isVisible())
+        out << "PASS" << Qt::endl;
+}
+
 // 冒烟自动化：单命令驱动（--smoke next10 等）。命令在首图就绪后由 main() 调度。
-// 命令集随 P0 任务扩展：翻页/浏览方式/排序/文件夹跳转/幻灯片。
 void MainWindow::runSmokeCommand(const QString &cmd)
 {
     const QString c = cmd.trimmed();
@@ -555,6 +676,32 @@ void MainWindow::runSmokeCommand(const QString &cmd)
             const qreal z2 = m_canvas->zoom();
             expect(z1 > z0 * 1.001, "zoom_in action increases canvas zoom");
             expect(z2 < z1 * 0.999, "zoom_out action decreases canvas zoom");
+            // 同路径的快帧、高清和窗口缩放都要保留宽度模式与阅读位置。
+            if (qApp->platformName() == QLatin1String("offscreen")) {
+                const auto fullWidth = [&] {
+                    return m_canvas->isFitToWidth()
+                           && qAbs(m_canvas->imageViewportRect().width()
+                                   - m_canvas->viewport()->width()) <= 1;
+                };
+                actFitWidth->trigger();
+                QImage preview(240, 420, QImage::Format_RGB32);
+                preview.fill(Qt::darkBlue);
+                onFullReady(m_currentPath, preview, true);
+                expect(fullWidth(), "fit-width on preview");
+                m_canvas->centerImageAt(QPointF(0.5, 0.6));
+                const auto center = m_canvas->viewCenterNormalized();
+                QImage full(960, 1680, QImage::Format_RGB32);
+                full.fill(Qt::blue);
+                onFullReady(m_currentPath, full, false);
+                expect(fullWidth(), "fit-width on full-resolution upgrade");
+                expect(qAbs(m_canvas->viewCenterNormalized().y() - center.y()) < 0.005,
+                       "upgrade keeps reading position");
+                const auto top = m_canvas->mapToScene(QPoint(0, 0)).y();
+                resize(width() - 160, height() - 60);
+                expect(fullWidth(), "fit-width after resize");
+                expect(qAbs(m_canvas->mapToScene(QPoint(0, 0)).y() - top) <= 2,
+                       "resize keeps reading position");
+            }
             lines << QStringLiteral("zoom0=%1 zoom1=%2 zoom2=%3")
                          .arg(QString::number(z0, 'f', 6),
                               QString::number(z1, 'f', 6),
@@ -777,9 +924,58 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         const bool ok = LivePhotoExt::Manager::instance().uninstall(&error);
         m_lastLoadError = ok ? QStringLiteral("uninstalled") : error;
     }
-    // liveopen —— 走入口真实链路（未装会定位「设置 → 扩展」，已装拉起组件）
+    // liveopen —— 走入口真实链路（未装会定位「设置 → 扩展」，已装原位播放）
     else if (c == QLatin1String("liveopen")) {
         onOpenLive();
+    }
+    else if ((c == QLatin1String("liveassert") || c == QLatin1String("livecycle"))
+             && qApp->platformName() == QLatin1String("offscreen")) {
+        smokeInlineLive(c == QLatin1String("livecycle"));
+    }
+    else if (c == QLatin1String("historyassert") && qApp->platformName() == QLatin1String("offscreen")) {
+        QFile file(QStringLiteral("Temp/history-assert.txt"));
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text) || m_dir->count() < 8)
+            return;
+        QTextStream out(&file);
+        const auto paths = m_dir->files();
+        const int start = m_dir->index();
+        m_control->pagePreviewRequested((start + 1) % paths.size() + 1);
+        if (!m_history.jumps().isEmpty())
+            return;
+        for (int i = 1; i <= 7; ++i)
+            m_control->pageRequested((start + i) % paths.size() + 1);
+        const auto target = paths.at((start + 6) % paths.size());
+        if (m_history.jumps().size() != 6 || m_history.jumps().first() != target
+            || m_history.jumps().contains(paths.at(start)))
+            return;
+        out << "six origins, no previews" << Qt::endl;
+        setDockVisible(true, false);
+        const QPoint p = m_control->sliderRect().center();
+        QMouseEvent right(QEvent::MouseButtonPress, p, m_control->mapToGlobal(p),
+                          Qt::RightButton, Qt::RightButton, {});
+        QApplication::sendEvent(m_control, &right);
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        if (!menu || menu->actions().size() != 6)
+            return;
+        menu->actions().first()->trigger();
+        menu->close();
+        if (m_currentPath != target || m_history.jumps().first() != paths.at((start + 7) % paths.size()))
+            return;
+        out << "back and forward" << Qt::endl;
+        const auto opened = Config::instance().recentFiles();
+        BrowseHistory memory;
+        memory.enter(QStringLiteral("folder"), false);
+        for (const auto &path : paths)
+            memory.visit(path);
+        memory.visit(paths.first());
+        const auto recent = memory.recent(opened);
+        if (recent.first() != paths.first() || recent.count(paths.first()) != 1 || recent.size() > 10)
+            return;
+        memory.jump(paths[0], paths[1]);
+        memory.enter(QStringLiteral("temporary"), true);
+        memory.visit(QStringLiteral("transient"));
+        if (memory.jumps().isEmpty() && memory.recent(opened) == recent)
+            out << "PASS" << Qt::endl;
     }
     // liveexport:<dest> —— 当前图直接无损导出到 dest（不开保存框），结果落盘。
     else if (c.startsWith(QLatin1String("liveexport:"))) {

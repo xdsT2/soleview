@@ -6,6 +6,9 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QElapsedTimer>
+#include <QTransform>
+#include <QtEndian>
 
 #include <cstring>
 
@@ -37,6 +40,9 @@ struct LiveVideoDecoder::MfState
     bool mfStarted = false;
     // 带视频处理 MFT 的读取器 seek 不可靠：true 时定位走「重开 + 前滚」。
     bool reopenSeek = false;
+    QSize rawSize;
+    qint64 stride = 0;
+    int rotation = 0;
 #endif
 };
 
@@ -102,6 +108,7 @@ bool LiveVideoDecoder::open(const QString &videoPath, QString *error)
 
 void LiveVideoDecoder::close()
 {
+    stopFfmpeg();
     releaseMf();
     m_backend = Backend::None;
     m_frameSize = QSize();
@@ -203,6 +210,8 @@ bool LiveVideoDecoder::openMf(const QString &path, QString *error)
         UINT32 frNum = 0;
         UINT32 frDen = 0;
         MFGetAttributeRatio(native, MF_MT_FRAME_RATE, &frNum, &frDen);
+        UINT32 rotation = 0;
+        native->GetUINT32(MF_MT_VIDEO_ROTATION, &rotation);
         native->Release();
         if (nativeW == 0 || nativeH == 0) {
             reader->Release();
@@ -244,7 +253,7 @@ bool LiveVideoDecoder::openMf(const QString &path, QString *error)
             MFGetAttributeSize(actual, MF_MT_FRAME_SIZE, &w, &h);
             actual->Release();
         }
-        if (w == 0 || h == 0) {
+        if (w == 0 || h == 0 || quint64(w) * h > 4096ULL * 4096) {
             reader->Release();
             m_mf->reader = nullptr;
             lastError = QStringLiteral("视频输出尺寸无效");
@@ -252,7 +261,11 @@ bool LiveVideoDecoder::openMf(const QString &path, QString *error)
         }
         if (frNum > 0 && frDen > 0)
             m_fps = double(frNum) / double(frDen);
-        m_frameSize = QSize(int(w), int(h));
+        m_mf->rawSize = QSize(int(w), int(h));
+        m_mf->rotation = (w == nativeW && h == nativeH
+                          && (rotation == 90 || rotation == 180 || rotation == 270))
+                             ? int(rotation) : 0;
+        m_frameSize = m_mf->rotation % 180 ? m_mf->rawSize.transposed() : m_mf->rawSize;
 
         PROPVARIANT var;
         PropVariantInit(&var);
@@ -347,16 +360,35 @@ QImage LiveVideoDecoder::readMfSample(qint64 *tsOut, bool *atEnd, QString *error
     if (tsOut)
         *tsOut = qint64(ts / 10000);
 
-    const int w = m_frameSize.width();
-    const int h = m_frameSize.height();
+    const int w = m_mf->rawSize.width();
+    const int h = m_mf->rawSize.height();
+    const int expect = w * 4;
+    // 首帧解码后 MF 会重协商缓冲区，例如 1080×1080 变为 1088×1088。
+    // 画面仍取原始可见尺寸。行距从新类型读取，不能用总字节数除以可见高度。
+    if (!m_mf->stride || (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) {
+        IMFMediaType *actual = nullptr;
+        UINT32 pitch = 0, width = 0, height = 0;
+        if (SUCCEEDED(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &actual))
+            && actual) {
+            actual->GetUINT32(MF_MT_DEFAULT_STRIDE, &pitch);
+            MFGetAttributeSize(actual, MF_MT_FRAME_SIZE, &width, &height);
+            actual->Release();
+        }
+        m_mf->stride = pitch ? qint64(qint32(pitch)) : qint64(width) * 4;
+        if (width < UINT32(w) || height < UINT32(h) || qAbs(m_mf->stride) < expect) {
+            sample->Release();
+            if (error)
+                *error = QStringLiteral("视频帧行距异常，无法转换为图像");
+            return {};
+        }
+    }
     QImage out(w, h, QImage::Format_RGB32);
-    if (out.isNull() || w <= 0 || h <= 0) {
+    if (out.isNull()) {
         sample->Release();
         if (error)
             *error = QStringLiteral("视频帧尺寸无效");
-        return QImage();
+        return {};
     }
-    const int expect = w * 4;
 
     IMFMediaBuffer *buffer = nullptr;
     HRESULT bhr = sample->ConvertToContiguousBuffer(&buffer);
@@ -367,19 +399,20 @@ QImage LiveVideoDecoder::readMfSample(qint64 *tsOut, bool *atEnd, QString *error
         return QImage();
     }
 
+    auto copyRows = [&](const BYTE *first, qint64 step) {
+        for (int y = 0; y < h; ++y)
+            std::memcpy(out.scanLine(y), first + y * step, size_t(expect));
+    };
     bool filled = false;
     IMF2DBuffer *buffer2d = nullptr;
     if (SUCCEEDED(buffer->QueryInterface(IID_PPV_ARGS(&buffer2d))) && buffer2d) {
         BYTE *scan = nullptr;
         LONG stride = 0;
-        if (SUCCEEDED(buffer2d->Lock2D(&scan, &stride)) && scan
-            && qAbs(stride) >= expect) {
-            const BYTE *start = stride < 0 ? scan + qint64(stride) * (h - 1) : scan;
-            const int step = stride < 0 ? -stride : stride;
-            for (int y = 0; y < h; ++y) {
-                std::memcpy(out.scanLine(y), start + qint64(y) * step, size_t(expect));
+        if (SUCCEEDED(buffer2d->Lock2D(&scan, &stride))) {
+            if (scan && qAbs(qint64(stride)) >= expect) {
+                copyRows(scan, stride);
+                filled = true;
             }
-            filled = true;
             buffer2d->Unlock2D();
         }
         buffer2d->Release();
@@ -388,12 +421,13 @@ QImage LiveVideoDecoder::readMfSample(qint64 *tsOut, bool *atEnd, QString *error
         BYTE *data = nullptr;
         DWORD maxLen = 0;
         DWORD curLen = 0;
-        if (SUCCEEDED(buffer->Lock(&data, &maxLen, &curLen)) && data
-            && curLen >= DWORD(w) * DWORD(h) * 4u) {
-            for (int y = 0; y < h; ++y) {
-                std::memcpy(out.scanLine(y), data + size_t(y) * size_t(expect), size_t(expect));
+        if (SUCCEEDED(buffer->Lock(&data, &maxLen, &curLen))) {
+            const qint64 stride = m_mf->stride;
+            const qint64 last = qAbs(stride) * (h - 1);
+            if (data && last + expect <= curLen) {
+                copyRows(stride < 0 ? data + last : data, stride);
+                filled = true;
             }
-            filled = true;
             buffer->Unlock();
         }
     }
@@ -405,7 +439,8 @@ QImage LiveVideoDecoder::readMfSample(qint64 *tsOut, bool *atEnd, QString *error
             *error = QStringLiteral("视频帧行距异常，无法转换为图像");
         return QImage();
     }
-    return out;
+    // 手机视频常把竖拍方向留在轨道元数据里，MF 的 RGB32 样本仍是编码方向。
+    return m_mf->rotation ? out.transformed(QTransform().rotate(m_mf->rotation)) : out;
 #else
     Q_UNUSED(tsOut);
     Q_UNUSED(atEnd);
@@ -464,15 +499,8 @@ QImage LiveVideoDecoder::nextFrame(bool *atEnd, QString *error)
         *atEnd = false;
     if (m_backend == Backend::MediaFoundation)
         return readMf(0, false, error, atEnd);
-    if (m_backend == Backend::Ffmpeg) {
-        const qint64 next = m_currentMs + frameDurationMs();
-        if (m_durationMs > 0 && next >= m_durationMs) {
-            if (atEnd)
-                *atEnd = true;
-            return QImage();
-        }
-        return readFfmpeg(next, error);
-    }
+    if (m_backend == Backend::Ffmpeg)
+        return readFfmpeg(-1, error, atEnd);
     if (error)
         *error = QStringLiteral("解码器未打开");
     return QImage();
@@ -613,37 +641,77 @@ bool LiveVideoDecoder::openFfmpeg(const QString &path, QString *error)
     return true;
 }
 
-QImage LiveVideoDecoder::readFfmpeg(qint64 ms, QString *error)
+void LiveVideoDecoder::stopFfmpeg()
 {
-    if (!m_ffTemp.isValid()) {
-        if (error)
-            *error = QStringLiteral("无法创建临时目录");
-        return QImage();
+    if (!m_ffStream)
+        return;
+    if (m_ffStream->state() != QProcess::NotRunning) {
+        m_ffStream->kill();
+        m_ffStream->waitForFinished(2000);
     }
-    const QString outPath = m_ffTemp.filePath(QStringLiteral("frame.png"));
-    QFile::remove(outPath);
-    const QString sec = QString::number(double(qMax<qint64>(0, ms)) / 1000.0, 'f', 3);
-    QProcess p;
-    p.start(m_ffmpeg, { QStringLiteral("-hide_banner"), QStringLiteral("-loglevel"),
-                        QStringLiteral("error"), QStringLiteral("-y"),
-                        QStringLiteral("-ss"), sec,
-                        QStringLiteral("-i"), m_path,
-                        QStringLiteral("-frames:v"), QStringLiteral("1"),
-                        QStringLiteral("-f"), QStringLiteral("image2"), outPath });
-    if (!p.waitForFinished(20000)) {
-        p.kill();
-        p.waitForFinished(2000);
-        if (error)
-            *error = QStringLiteral("ffmpeg 解码超时");
-        return QImage();
+    m_ffStream.reset();
+}
+
+// 顺序播放只启动一次进程。BMP 自带帧长和实际画幅，能处理 MOV 中的裁边、
+// 旋转和多路视频；只取第一条视频轨，不会把深度图误当照片。
+QImage LiveVideoDecoder::readFfmpeg(qint64 ms, QString *error, bool *atEnd)
+{
+    if (!m_ffStream || ms >= 0) {
+        stopFfmpeg();
+        m_ffStart = qMax<qint64>(0, ms);
+        m_ffIndex = 0;
+        m_ffStream = std::make_unique<QProcess>();
+        const auto sec = QString::number(m_ffStart / 1000.0, 'f', 3);
+        m_ffStream->start(m_ffmpeg, {
+            QStringLiteral("-nostdin"), QStringLiteral("-v"), QStringLiteral("error"),
+            QStringLiteral("-ss"), sec, QStringLiteral("-i"), m_path,
+            QStringLiteral("-map"), QStringLiteral("0:v:0"),
+            QStringLiteral("-vsync"), QStringLiteral("0"),
+            QStringLiteral("-pix_fmt"), QStringLiteral("bgra"),
+            QStringLiteral("-c:v"), QStringLiteral("bmp"),
+            QStringLiteral("-f"), QStringLiteral("image2pipe"), QStringLiteral("pipe:1")
+        }, QIODevice::ReadOnly);
     }
-    QImage img(outPath);
-    QFile::remove(outPath);
-    if (img.isNull()) {
-        if (error)
-            *error = QStringLiteral("ffmpeg 未能解出这一帧");
-        return QImage();
+
+    QElapsedTimer elapsed;
+    elapsed.start();
+    auto readBytes = [&](qsizetype count) {
+        QByteArray bytes(count, Qt::Uninitialized);
+        qsizetype done = 0;
+        while (done < count) {
+            const qint64 n = m_ffStream->read(bytes.data() + done, count - done);
+            if (n > 0) {
+                done += n;
+                continue;
+            }
+            const int left = 15000 - int(elapsed.elapsed());
+            if (n < 0 || left <= 0 || !m_ffStream->waitForReadyRead(left))
+                break;
+        }
+        bytes.truncate(done);
+        return bytes;
+    };
+    const QByteArray header = readBytes(14);
+    if (header.isEmpty() && atEnd && m_ffIndex > 0
+        && m_ffStream->state() == QProcess::NotRunning
+        && m_ffStream->exitStatus() == QProcess::NormalExit && m_ffStream->exitCode() == 0) {
+        *atEnd = true;
+        return {};
     }
-    m_currentMs = ms;
-    return img;
+    const quint32 len = header.size() == 14 && header.startsWith("BM")
+                            ? qFromLittleEndian<quint32>(header.constData() + 2) : 0;
+    if (len >= 54 && len <= 4096u * 4096u * 4u + 4096u) {
+        const auto payload = readBytes(len - 14);
+        if (payload.size() == len - 14) {
+            const auto frame = QImage::fromData(header + payload, "BMP");
+            if (!frame.isNull()) {
+                m_currentMs = m_ffStart + qRound64(m_ffIndex++ * 1000.0 / m_fps);
+                m_frameSize = frame.size();
+                return frame;
+            }
+        }
+    }
+    if (error)
+        *error = QStringLiteral("ffmpeg 未能解出这一帧");
+    return {};
 }

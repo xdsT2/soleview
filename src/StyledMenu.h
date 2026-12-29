@@ -49,6 +49,7 @@ public:
     void setActionIcon(const QAction *action, const char *iconId, const char *hintId = nullptr);
     void setActionLabel(const QAction *action, const QString &label);
     void setHintId(const QAction *action, const char *hintId);
+    void setItemHint(const QAction *action, const QString &hint) { m_items[action].hint = hint; }
     QString itemHint(const QAction *action) const;
     QString displayLabel(const QAction *action) const;
     QString displayShortcut(const QAction *action) const;
@@ -103,6 +104,7 @@ protected:
     Presentation m_presentation;
     bool m_keyboardNavigation = false;
     struct ItemText {
+        QString hint;
         QString icon;
         QString hintId;
         QString label;

@@ -30,5 +30,6 @@ bool step(State &s, double dtMs);
 double current(const State &s);
 double target(const State &s);
 double rate(const State &s);
+double wheelFactor(int angleDelta, bool zoomIn);
 
 } // namespace ZoomMotion

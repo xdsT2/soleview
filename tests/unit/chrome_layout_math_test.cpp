@@ -104,13 +104,12 @@ int main()
         // 位于底栏下方（y 更大），互不遮挡；Edge 文字在 y=850，位于底栏顶边 856 之上。
         CHECK(ChromeLayoutMath::statusBottomGap(true, false) < 25);
         CHECK(ChromeLayoutMath::statusBottomGap(true, true) > 44);
-        // 实况芯片各态锚点（原型 .sv-live-chip）。
-        CHECK(ChromeLayoutMath::liveChipBottom(true, false, false) == 78);
-        CHECK(ChromeLayoutMath::liveChipBottom(false, false, false) == 28);
-        CHECK(ChromeLayoutMath::liveChipBottom(true, false, true) == 156);
-        CHECK(ChromeLayoutMath::liveChipBottom(true, true, false) == 56);
-        CHECK(ChromeLayoutMath::liveChipBottom(false, true, false) == 26);
-        CHECK(ChromeLayoutMath::liveChipBottom(true, true, true) == 136);
+        // 同一位置兼容悬浮/长胶囊/贴边，底栏显隐不改变锚点。
+        for (const int top : {817, 835, 856}) {
+            CHECK(ChromeLayoutMath::mediaBottom(top, 0, 0) == top - 8);
+            CHECK(ChromeLayoutMath::mediaBottom(top, 90, 0) == top - 106);
+            CHECK(ChromeLayoutMath::mediaBottom(top, 90, 40) == top - 154);
+        }
     }
 
     if (g_failures == 0) {

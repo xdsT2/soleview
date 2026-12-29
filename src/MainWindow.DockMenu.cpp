@@ -34,6 +34,15 @@ void popupAboveDock(QMenu *menu, const QPoint &anchor)
 
 } // namespace
 
+void MainWindow::showJumpHistory(const QPoint &anchor)
+{
+    auto *menu = ViewerMenu::create(this, 224);
+    menu->setProperty("dockOwnedPopup", true);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    populateJumpHistory(menu);
+    popupAboveDock(menu, anchor);
+}
+
 // 总览内的「分组方式」单选菜单（2026-11-22 派单 §入口和初始值）：
 // 三项单选、当前项打勾；当前分组项右侧标排序方向，再点它即反转。
 // 菜单只从底栏同一格位弹出，不改按钮尺寸与位置。
