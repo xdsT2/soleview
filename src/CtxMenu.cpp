@@ -23,7 +23,6 @@ constexpr int kQuickBtnH      = 44;  // 单格高：上 6 + 图标 16 + 间距 3
 constexpr int kQuickGap       = 3;   // 格间隔（原型 grid gap 3px）
 constexpr int kQuickTopPad    = 2;   // 区域顶部余量（原型 2px）
 constexpr int kQuickBottomPad = 3;   // 区域底部余量（原型 3px）
-constexpr int kQuickInsetX    = 2;   // 区域左右内收（对齐 6px 视觉胶囊内缘）
 constexpr int kQuickMinBtnW   = 40;  // 每格最小宽（5 格 + 间距 + 内边距 ≤ 228，适配 245）
 constexpr int kQuickIcon      = 16;  // 图标边长（原型 16px 线性图标）
 constexpr int kQuickIconTop   = 6;   // 图标距格顶（原型 padding-top 6）
@@ -132,8 +131,8 @@ void CtxMenu::setQuickActions(const QList<QAction *> &acts)
     // 正文行最小宽按**实际格数**算：让正文行和快捷区同宽，同时适配 #115 的
     // Apple 紧凑格宽（5 格最小 228px，245px 菜单下均分铺满）。
     const int cells = int(acts.size());
-    const int quickRowW = 2 * kQuickInsetX + cells * kQuickMinBtnW
-                          + (cells - 1) * kQuickGap + 14;
+    const int quickRowW = 2 * kMenuPadX + cells * kQuickMinBtnW
+                          + (cells - 1) * kQuickGap;
     const QList<QAction *> current = actions();
     const int content = contentWidth(current, hasShortcutColumn(current),
                                      hasArrowColumn(current));
@@ -200,32 +199,20 @@ void CtxMenu::quickGeometry(QVector<QRect> *buttons, int *sepBelowY) const
 {
     buttons->clear();
     const int bodyTop = quickBodyTop();
-    int bodyLeft = 0;
-    int bodyRight = width();
-    for (QAction *a : actions()) {
-        if (isQuickSpacer(a) || a->isSeparator()) {
-            continue;
-        }
-        const QRect g = actionGeometry(a);
-        bodyLeft = g.left();
-        // Qt 原生口径的右边界可能越过自绘窗口右缘；快捷格必须收口在窗口内，
-        // 否则 1~5 格按钮会画到菜单外（#98 同源）。
-        bodyRight = qMin(g.right(), rect().right());
-        break;
-    }
+    // 正文胶囊按面板宽度对称内收。原生 actionGeometry 可能比面板更宽，
+    // 不能把它的右缘当作末格的边界，否则悬停设置时会贴住圆角。
     // 快捷区在首条正文行上方：49px 区域 + 分隔线上下 5px + 1px = 60px 预留
     // （由顶部占位动作提供，见 QuickSpacerWidget）。5 格按正文行宽等分，
     // 余数补给前几格，从而横向铺满、不再留右侧空白；窄菜单由 sizeHint 的最小宽兜底。
     const int areaTop = bodyTop - kQuickReserve;
     const int y = areaTop + kQuickTopPad;
-    const int contentLeft = bodyLeft + kQuickInsetX;
-    const int contentRight = bodyRight - kQuickInsetX;
+    const int contentLeft = kMenuPadX;
+    const int contentRight = rect().right() - kMenuPadX;
     const int count = m_quick.size();
     if (count > 0) {
-        const int available = qMax(0, contentRight - contentLeft + 1)
-                              - (count - 1) * kQuickGap;
-        const int base = qMax(kQuickMinBtnW, available / count);
-        const int rem = qMax(0, available - base * count);
+        const int available = qMax(0, contentRight - contentLeft + 1 - (count - 1) * kQuickGap);
+        const int base = available / count;
+        const int rem = available % count;
         int x = contentLeft;
         for (int i = 0; i < count; ++i) {
             const int w = base + (i < rem ? 1 : 0);
@@ -461,8 +448,8 @@ QSize CtxMenu::sizeHint() const
     const QList<QAction *> acts = actions();
     const int content = contentWidth(acts, hasShortcutColumn(acts), hasArrowColumn(acts));
     // 快捷区一行所需宽度（按实际格数，窄窗下不被正文行宽挤压）。
-    const int quickRowW = 2 * kQuickInsetX + int(m_quick.size()) * kQuickMinBtnW
-                          + (int(m_quick.size()) - 1) * kQuickGap + 14;
+    const int quickRowW = 2 * kMenuPadX + int(m_quick.size()) * kQuickMinBtnW
+                          + (int(m_quick.size()) - 1) * kQuickGap;
     QSize sh = QMenu::sizeHint();
     // 1~5 格：宽度按内容定（快捷行 / 正文最宽行 / m_minWidth 三者取大），
     // **不**套用 QMenu::sizeHint().width() 下限——带 QSS 单侧 padding 且只剩 1 格时
@@ -534,7 +521,7 @@ void CtxMenu::paintQuickArea(QPainter &p)
         }
         const QColor ink = !enabled ? colDisabled : (danger ? colDanger : colText);
         const QString iconId = propText(qa, kIconProp);
-        const QRectF iconRect(r.center().x() - kQuickIcon / 2.0,
+        const QRectF iconRect(QRectF(r).center().x() - kQuickIcon / 2.0,
                               r.top() + kQuickIconTop, kQuickIcon, kQuickIcon);
         if (!iconId.isEmpty()) {
             MenuIcons::paint(p, iconId, iconRect, ink);
