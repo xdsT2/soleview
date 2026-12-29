@@ -593,7 +593,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     });
     // 旧布尔恒 false（Config::hdrTonemap 不再读旧键）：HDR／EXR 的画面由解码侧的
     // HdrExrDecode + HdrPreview 自动白点曲线出 SDR 预览，曝光 EV 与三档选择由顶栏
-    // HDR 浮层接管。loader 口保留，等原生 HDR 输出接回来时再按新语义使用。
+    // HDR 浮层接管。原生呈现由 HdrPolicy 和当前屏幕状态决定。
     m_hdrTonemap = Config::instance().hdrTonemap();
 
     m_control = new Chrome::ControlBar(this);
@@ -935,8 +935,11 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         }
         // K5/A6′④：旧版本目录（tiles/v0|v2）在首帧之后延迟 1.5s 清一次，
         // 后台车道执行；绝不放进 openImage 同步路径。
-        // 首帧完成前不在界面线程枚举图形适配器。
-        QTimer::singleShot(400, this, &MainWindow::refreshHdrScreen);
+        // 普通图片不在首帧路径枚举显卡。已知的 HDR 文件在发起解码前做一次探测。
+        QTimer::singleShot(400, this, [this] {
+            if (!m_hdrScreen.monitor)
+                refreshHdrScreen();
+        });
         QTimer::singleShot(1500, this, []() {
             DecodeService::instance().submit(DecodeService::Lane::Background, []() {
                 TileStore::sweepOldVersions();
@@ -3648,6 +3651,8 @@ void MainWindow::loadAsync(const QString &path, bool preempt)
     // 包括从“关闭”切回“自动”的情况。超限或物理内存不足仍使用流式瓦片。
     const bool gainMapCandidate = tileInfo.gainMapHint && UltraHdrLoader::supportsSize(factsSize)
         && !DecodeLimits::estimateMemory(factsSize, 20).short_;
+    if (!m_hdrScreen.monitor)
+        prepareHdrScreen(path, gainMapCandidate);
     // TIFF 一律交后台 PyramidEngine 探测：分块 TIFF 走瓦片引擎、条带 TIFF 再在探测
     // 回调里按 stripTileEligible 决定是否流式建层。此处不得把 TIFF 直接送进 openTiledStore，
     // 否则会绕过「PyramidEngine 优先」的唯一分流点，分块 TIFF 也会被误抢。
@@ -5742,9 +5747,14 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
         m_previewOnlyPath.clear();
     }
     m_firstLoadPending = false;
-    const bool hdrRefresh = path == m_hdrRefreshPath && path == m_displayedPath;
-    if (path == m_hdrRefreshPath) {
+    if (!m_hdrRefreshPath.isEmpty() && path == m_hdrRefreshPath) {
         m_hdrRefreshPath.clear();
+        if (path == m_displayedPath && frame.size() == m_sourceImage.size()
+            && !isSpreadMode() && !pyramidActive()) {
+            replaceHdrFrame(frame);
+            m_zoomSaveGuard = false;
+            return;
+        }
     }
     // P0-a：image 已是后台解码链路产出的显示就绪帧（ICC→sRGB / HDR tone map 已在
     // worker 线程完成，顺序与旧路径一致）；主线程这里只剩双页合成与上屏，不再整图转换。
@@ -5872,9 +5882,7 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     PerfProbe::markImageShown();
     PerfProbe::mark(PerfProbe::currentSeq(), "show-full", "");
     // 减少动效：切图直接完成，只保留选中描边等颜色/文字状态反馈。
-    if (hdrRefresh) {
-        m_canvas->replacePixmapInPlace(QPixmap::fromImage(display));
-    } else if (pageTurn && pageFx > 0 && !m_zoomLocked && !Chrome::reducedMotion()) {
+    if (pageTurn && pageFx > 0 && !m_zoomLocked && !Chrome::reducedMotion()) {
         m_canvas->setPixmapAnimated(QPixmap::fromImage(display), pageFx, /*fitAfter=*/false);
         m_lastPageTurnFxUsed = pageFx;   // 验收：这一次换页真的用了哪一档
     } else {
@@ -5889,12 +5897,10 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
     // 这段适配必须整段跳过，否则会被重新 fit 覆盖。
     QString savedState;
     if (fitAfter) {
-    if (!hdrRefresh && Config::instance().saveZoomState() && !m_zoomLocked) {
+    if (Config::instance().saveZoomState() && !m_zoomLocked) {
         savedState = Config::instance().savedViewState(path);
     }
-    if (hdrRefresh) {
-        // 原地换帧已保留倍率和视口中心。
-    } else if (upgradeWidth) {
+    if (upgradeWidth) {
         // 预览换高清不能把宽度模式固化成一次性的数值倍率。
         m_canvas->fitToWidth();
         m_canvas->centerImageAt(upgradeCenter);
@@ -7374,13 +7380,8 @@ void MainWindow::rotateImage(int degrees)
     rebuildFromSource(anchor);
 }
 
-// 从源图重新应用「净旋转 + 翻转」，再走一遍反相 / Gamma / 图片效果，最后保视图刷新。
-// 所有几何类操作（旋转、翻转、不旋转）都收敛到这一个入口，规则只有一份。
-void MainWindow::rebuildFromSource(const QPointF &anchor)
+QImage MainWindow::sourceWithGeometry() const
 {
-    if (m_sourceImage.isNull() || !m_canvas) {
-        return;
-    }
     QTransform t;
     t.rotate(m_netRotation);
     if (m_flipH) {
@@ -7389,7 +7390,16 @@ void MainWindow::rebuildFromSource(const QPointF &anchor)
     if (m_flipV) {
         t.scale(1, -1);
     }
-    m_originalImage = m_sourceImage.transformed(t);
+    return t.isIdentity() ? m_sourceImage : m_sourceImage.transformed(t);
+}
+
+// 从源图重新应用「净旋转 + 翻转」，再走一遍反相 / Gamma / 图片效果，最后保视图刷新。
+void MainWindow::rebuildFromSource(const QPointF &anchor)
+{
+    if (m_sourceImage.isNull() || !m_canvas) {
+        return;
+    }
+    m_originalImage = sourceWithGeometry();
     onGeometryChanged();   // #6：按三模式处理待写回变更；写回成功会把源图与净角度归位
     m_effect = 0;
     if (actEffectNone) {
@@ -7563,15 +7573,8 @@ void MainWindow::applyEffect()
 // 统一渲染管线：m_originalImage（几何已就位）→ 反相 → Gamma → 减淡/锐化 → 画布。
 // 顺序固定，每一步都读上一步的副本、不写回 m_originalImage，
 // 所以反复切换（反相开关几十次、Gamma 拖着滑）不会累积误差或越调越糊。
-void MainWindow::applyAdjustments(const QPointF &anchor)
+QImage MainWindow::adjustedImage() const
 {
-    if (m_originalImage.isNull()) {
-        return;
-    }
-    // 最后一道防线：预览/总览未装源时，任何像素派生都不得覆盖画面。
-    if (previewPixelsPending()) {
-        return;
-    }
     QImage img = m_originalImage;
     if (m_negative) {
         img = applyNegative(img);
@@ -7589,9 +7592,20 @@ void MainWindow::applyAdjustments(const QPointF &anchor)
     default:
         break;
     }
-    m_currentImage = img;
-    if (!m_canvas) {
+    return img;
+}
+
+void MainWindow::applyAdjustments(const QPointF &anchor)
+{
+    // 最后一道防线：预览/总览未装源时，任何像素派生都不得覆盖画面。
+    if (m_originalImage.isNull() || previewPixelsPending())
         return;
+    m_currentImage = adjustedImage();
+    if (!m_canvas)
+        return;
+    if (!m_hdrFrame.linear.isNull() || !m_hdrFrame.sample.pixels.isNull()) {
+        m_canvas->setExposurePreview({});
+        scheduleHdrPresent();
     }
     m_canvas->setPixmapPreservingView(QPixmap::fromImage(m_currentImage), anchor,
                                       m_canvas->zoom(), m_canvas->isFitToWindow(),

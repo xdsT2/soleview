@@ -43,12 +43,19 @@ int main(int argc, char **argv)
         HdrOutput::Layout layout{QSize(64, 64), QRect(0, 0, 48, 48), QRegion(2, 2, 24, 24)};
         const auto id = reinterpret_cast<quintptr>(hwnd);
         const bool present = output.present(id, testScreen, black, layout);
+        output.testOccludeNextPresent();
+        layout.exposure = 2.0f;
+        const bool paused = !output.present(id, testScreen, black, layout)
+            && output.occluded() && !output.active();
+        const bool resumed = output.present(id, testScreen, black, layout)
+            && !output.occluded() && output.active();
         layout.size = QSize(128, 96);
         const bool resized = output.present(id, testScreen, black, layout);
         const bool reset = !output.present(id, {}, black, layout) && !output.active();
         DestroyWindow(hwnd);
-        std::printf("composition present=%d resize=%d reset=%d\n", present, resized, reset);
-        if (!present || !resized || !reset)
+        std::printf("composition present=%d pause=%d resume=%d resize=%d reset=%d\n",
+                    present, paused, resumed, resized, reset);
+        if (!present || !paused || !resumed || !resized || !reset)
             return 5;
     }
 #endif

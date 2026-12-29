@@ -256,6 +256,9 @@ private slots:
     // 面板定位：贴顶栏左组下方，约束在顶栏所在屏幕的可用区内。
     void placeHdrPanel();
     bool currentIsHdrImage() const;
+    bool canUseHdrSourcePixels() const;
+    void prepareHdrScreen(const QString &path, bool gainMapCandidate);
+    void replaceHdrFrame(const QImage &frame);
     void refreshHdrScreen();
     void updateHdrPolicy();
     void reloadHdrImage();
@@ -511,6 +514,8 @@ private:
     void syncOverviewPage(int fileIndex);
     void rotateImage(int degrees);           // 原地旋转（保持缩放与视图中心）
     void resetGeometry();                    // 不旋转：清空旋转/翻转，回到源图
+    QImage sourceWithGeometry() const;
+    QImage adjustedImage() const;
     void rebuildFromSource(const QPointF &anchor);   // 从源图重算净几何变换
     void applyAdjustments(const QPointF &anchor);    // 反相 + Gamma + 效果，保视图刷新
     void onNegative();
@@ -995,6 +1000,7 @@ private:
     bool m_hdrPreviewBusy = false;
     float m_hdrEv = 0;
     bool m_hdrPresentQueued = false;
+    bool m_hdrResumeQueued = false;
     bool m_hdrPresentFailed = false;
     QImage m_originalImage;
     int m_effect = 0;

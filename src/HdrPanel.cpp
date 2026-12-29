@@ -378,8 +378,14 @@ void HdrPanel::paintEvent(QPaintEvent *)
     // 长状态按词折行，保留两行空间。
     p.setFont(panelFont(11));
     p.setPen(HudStyle::secondary());
+    QString note = statusText();
+    if (p.fontMetrics().horizontalAdvance(note) > kContentW) {
+        const int dot = note.indexOf(QStringLiteral(" · "));
+        if (dot > 0 && p.fontMetrics().horizontalAdvance(note.mid(dot + 3)) <= kContentW)
+            note.replace(dot, 3, QLatin1Char('\n'));
+    }
     p.drawText(QRect(kPadX, kStatusY, kContentW, kStatusH),
-               Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, statusText());
+               Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, note);
 }
 
 void HdrPanel::mousePressEvent(QMouseEvent *event)

@@ -63,8 +63,9 @@
   - 输出 8bit sRGB 时叠加确定性 **Interleaved Gradient Noise（IGN）抖动**消色带，保证多线程分块与单线程逐像素一致。
 - **主窗口 HDR 输出**由 `MainWindow.Hdr.cpp` 协调。自动模式尊重 JPEG 元数据识别开关，开启模式允许已验证的增益图，关闭模式使用 JPEG 底图。Radiance 和 OpenEXR 在关闭模式仍有正常的 SDR 预览。曝光只在当前会话有效。大尺寸 JPEG 先检查 APP1/APP2，避免增益图被只读底图的分块路径截走。
   - 屏幕状态按窗口所在的显示器查询。Windows HDR 激活、内存足够时，主解码保留线性 Rec.709 半浮点像素。D3D11 使用 [scRGB 浮点交换链](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range)和[当前屏幕的 SDR 参考白](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-displayconfig_sdr_white_level)，由 DirectComposition 在图片区域呈现，避开浮层和按钮。只有成功提交后面板才标记 HDR 输出。
-  - 原生帧上限为单边 16384 像素、总计 64 × 1024² 像素，还受内存预算限制。普通屏幕、驱动不支持、旋转翻转、裁剪、实况、双页及资源不足时继续显示 SDR。截图、复制、导出仍使用 SDR 帧。大幅增益图在 SDR 屏幕拖动曝光时复用测光样本，松手后再更新完整分辨率。
-  - `hdr-viewer.smoke` 验证主窗口分流、开关、曝光和回退。Windows 上 `soleview-hdr-output-test.exe --composition` 验证浮点读回、控件遮挡和隐藏窗口的交换链。实际亮度和跨屏切换仍需在已开启 HDR 的系统上验收。
+  - 原生帧上限为单边 16384 像素、总计 64 × 1024² 像素，还受内存预算限制。普通屏幕、驱动不支持、旋转翻转、反色、Gamma、图片效果、裁剪、实况、双页及资源不足时继续显示 SDR。截图、复制、导出仍使用 SDR 帧。大幅增益图在 SDR 屏幕拖动曝光时复用测光样本，松手后再更新完整分辨率。同图刷新会保留视口和编辑状态。
+  - 已知 HDR 候选在发出主解码请求前探测屏幕，普通图片将首次探测推迟到开图后。如遇 [DXGI_STATUS_OCCLUDED](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-status)，保留交换链并延迟探测可见性，恢复时重新提交当前视图。切图、最小化或退出原生输出会结束重试。
+  - `hdr-viewer.smoke` 验证主窗口分流、开关、曝光、保留旋转和反色及回退。Windows 上 `soleview-hdr-output-test.exe --composition` 验证浮点读回、控件遮挡、模拟呈现中断和隐藏窗口的交换链。实际亮度和跨屏切换仍需在已开启 HDR 的系统上验收。
 - **16bit / 浮点通用回退链路（`ToneMap.cpp`，172 行）**：保留 Narkowicz 2015 ACES 近似 + 99.5% 分位白点 + 采样封顶 40 万点 + 65536 项 16bit LUT（8bit SDR 一像素不动）；该旧开关 `Config::hdrTonemap()` 当前恒为 `false`。
 
 **仍存的短板**：`HdrPreview` 与 `ToneMap` 均属于**全局算子**（零空间自适应），且 `HdrPreview::CurveKind` 的四条曲线目前尚未在 UI 暴露切换（`HdrExrDecode` / `UltraHdrLoader` 默认走 `AgX`）。面对极高对比场景（窗外过曝 + 室内偏暗），全局曲线仍只能在保亮部与保暗部之间二选一——这正是局部自适应算子要解决的问题。

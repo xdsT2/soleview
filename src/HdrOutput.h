@@ -35,8 +35,10 @@ public:
     bool present(quintptr window, const HdrScreen &screen, const QImage &linear, const Layout &layout);
     void reset();
     bool active() const;
+    bool occluded() const;
 #ifdef SOLEVIEW_HDR_TEST
     static bool testRenderer(QString *detail);
+    void testOccludeNextPresent();
 #endif
 
 private:

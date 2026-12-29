@@ -4559,6 +4559,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                << " shown=" << int(m_hdrPanel->isVisible())
                << " sample=" << int(!m_hdrFrame.sample.pixels.isNull())
                << " preview=" << int(m_canvas->hasExposurePreview())
+               << " rot=" << m_netRotation << " neg=" << int(m_negative) << " effect=" << m_effect
                << " overlap=" << int(m_metadata && m_metadata->isVisible()
                     && QRect(m_metadata->mapToGlobal(QPoint()), m_metadata->size())
                         .intersects(m_hdrPanel->frameGeometry()))

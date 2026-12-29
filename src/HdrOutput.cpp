@@ -181,6 +181,11 @@ struct HdrOutput::State {
     quintptr window = 0;
     HdrScreen screen;
     Layout layout;
+    QSize bufferSize;
+    bool occluded = false;
+#ifdef SOLEVIEW_HDR_TEST
+    bool occludeNext = false;
+#endif
 
     ~State()
     {
@@ -220,6 +225,7 @@ struct HdrOutput::State {
             || FAILED(swap3->SetColorSpace1(color)))
             return false;
         window = hwnd;
+        bufferSize = size;
         return SUCCEEDED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&comp)))
             && SUCCEEDED(comp->CreateTargetForHwnd(reinterpret_cast<HWND>(hwnd), FALSE, &target))
             && SUCCEEDED(comp->CreateVisual(&visual))
@@ -229,17 +235,34 @@ struct HdrOutput::State {
 
     bool render(const HdrScreen &output, const QImage &img, const Layout &next)
     {
-        if (gpu.sourceKey == img.cacheKey() && layout == next && screen.white == output.white
+        screen.monitor = output.monitor;
+        // 锁屏或切桌面时驱动可能暂时拒绝呈现。只探测可见性，不上传或重画；
+        // 恢复后即使内容未变也要再提交一次，不能被相同布局的快路径拦下。
+        if (occluded) {
+            const HRESULT result = swap->Present(0, DXGI_PRESENT_TEST);
+            occluded = result == DXGI_STATUS_OCCLUDED;
+            if (result != S_OK)
+                return false;
+        } else if (gpu.sourceKey == img.cacheKey() && layout == next && screen.white == output.white
             && screen.peak == output.peak && SUCCEEDED(gpu.device->GetDeviceRemovedReason()))
             return true;
-        if (layout.size.isValid() && layout.size != next.size
+        if (bufferSize != next.size
             && FAILED(swap->ResizeBuffers(0, UINT(next.size.width()), UINT(next.size.height()),
                                           DXGI_FORMAT_UNKNOWN, 0)))
             return false;
+        bufferSize = next.size;
         ComPtr<ID3D11Texture2D> buffer;
         if (!gpu.upload(img) || FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&buffer)))
-            || !gpu.draw(buffer.Get(), output, next)
-            || swap->Present(1, 0) != S_OK || FAILED(comp->Commit()))
+            || !gpu.draw(buffer.Get(), output, next))
+            return false;
+#ifdef SOLEVIEW_HDR_TEST
+        const HRESULT result = occludeNext ? DXGI_STATUS_OCCLUDED : swap->Present(1, 0);
+        occludeNext = false;
+#else
+        const HRESULT result = swap->Present(1, 0);
+#endif
+        occluded = result == DXGI_STATUS_OCCLUDED;
+        if (result != S_OK || FAILED(comp->Commit()))
             return false;
         layout = next;
         screen = output;
@@ -266,7 +289,16 @@ void HdrOutput::reset()
 
 bool HdrOutput::active() const
 {
-    return bool(m_state);
+    return m_state && !occluded();
+}
+
+bool HdrOutput::occluded() const
+{
+#ifdef Q_OS_WIN
+    return m_state && m_state->occluded;
+#else
+    return false;
+#endif
 }
 
 bool HdrOutput::present(quintptr window, const HdrScreen &screen,
@@ -285,6 +317,8 @@ bool HdrOutput::present(quintptr window, const HdrScreen &screen,
         }
         if (m_state && m_state->render(screen, linear, layout))
             return true;
+        if (occluded())
+            return false;
     }
 #else
     Q_UNUSED(window);
@@ -297,6 +331,14 @@ bool HdrOutput::present(quintptr window, const HdrScreen &screen,
 }
 
 #ifdef SOLEVIEW_HDR_TEST
+void HdrOutput::testOccludeNextPresent()
+{
+#ifdef Q_OS_WIN
+    if (m_state)
+        m_state->occludeNext = true;
+#endif
+}
+
 bool HdrOutput::testRenderer(QString *detail)
 {
 #ifdef Q_OS_WIN
