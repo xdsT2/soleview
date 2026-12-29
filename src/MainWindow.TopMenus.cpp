@@ -154,10 +154,7 @@ QMenu *MainWindow::buildEditMenu()
     add(actFlipV, "flip-v");
     add(actFlipH, "flip-h");
     menu->addSeparator();
-    // 原版"转换图片"即图片转换对话框；本项目对应 BatchConvertDialog（标题「图片转换」）
-    ViewerMenu::addMenuItem(menu, tr("转换图片 (旋转/裁剪)"), QStringLiteral("Ctrl+T"),
-                [this]() { onBatchConvert(); })
-        ->setIcon(menuActionIcon("imageproc"));
+    add(actBatchConvert, "imageproc");
     add(actWallpaper, "monitor");
     add(actPrint, "printer");
     add(actPrintPreview, "printer");

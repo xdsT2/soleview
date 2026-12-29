@@ -68,8 +68,7 @@ QMenu *MainWindow::buildHamburgerMenu()
     ViewerMenu::addAction(edit, actFlipV, "flip-v", "fx_flipv");
     ViewerMenu::addAction(edit, actFlipH, "flip-h", "fx_fliph");
     edit->addSeparator();
-    edit->setActionIcon(ViewerMenu::addMenuItem(edit, tr("批量转换…"), QStringLiteral("Ctrl+T"),
-                                   [this]() { onBatchConvert(); }), "imageproc", "batch_convert");
+    ViewerMenu::addAction(edit, actBatchConvert, "imageproc", "batch_convert");
     ViewerMenu::addAction(edit, actWallpaper, "monitor", "wallpaper");
     // 打印已提升到汉堡菜单根级文件段（见 buildHamburgerMenu），此处不再重复挂。
     ViewerMenu::addAction(edit, actOpenWithEditor, "image-edit", "open_editor");

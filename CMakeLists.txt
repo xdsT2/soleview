@@ -403,6 +403,8 @@ add_executable(soleview WIN32
     src/AppMenuPreview.h
     src/BatchConvertDialog.cpp
     src/BatchConvertDialog.h
+    src/BatchConvertJob.cpp
+    src/BatchConvertJob.h
     src/DialogShell.h
     src/GammaDialog.cpp
     src/GammaDialog.h
@@ -419,6 +421,10 @@ add_executable(soleview WIN32
     src/PrintLayout.cpp
     src/PrintRender.h
     src/PrintRender.cpp
+    src/PrintSettings.h
+    src/PrintSettings.cpp
+    src/PrintWorkflow.h
+    src/PrintWorkflow.cpp
     src/PrintPreviewDialog.h
     src/PrintPreviewDialog.cpp
     src/MainWindow.cpp
@@ -505,6 +511,7 @@ target_link_libraries(soleview PRIVATE
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::PrintSupport
+    winspool
     Qt6::Network
     # 图标统一派单 2026-11-18：菜单/工具栏/设置页图标走 Fluent SVG，
     # 唯一技术路线是 QSvgRenderer（派单 §4 方案 A），故显式依赖 Qt SVG。
@@ -860,6 +867,13 @@ if(BUILD_TESTING)
     add_test(NAME print-layout.pure COMMAND soleview-printlayout-test)
     soleview_reset_integrity_label(soleview-printlayout-test)
 
+    add_executable(soleview-print-settings-test
+        tests/unit/print_settings_test.cpp src/PrintSettings.cpp)
+    target_include_directories(soleview-print-settings-test PRIVATE src)
+    target_link_libraries(soleview-print-settings-test PRIVATE Qt6::PrintSupport winspool)
+    add_test(NAME print-settings.pure COMMAND soleview-print-settings-test)
+    soleview_reset_integrity_label(soleview-print-settings-test)
+
     # PDF 几何耗材生成器（手工验收用；不注册为 ctest，避免每次跑测试落盘）。
     add_executable(soleview-print-pdf-probe
         tests/tools/print_pdf_probe.cpp
@@ -869,6 +883,19 @@ if(BUILD_TESTING)
     target_link_libraries(soleview-print-pdf-probe PRIVATE
         Qt6::Core Qt6::Gui Qt6::PrintSupport)
     soleview_reset_integrity_label(soleview-print-pdf-probe)
+    add_test(NAME print-output.pdf COMMAND soleview-print-pdf-probe)
+    set_tests_properties(print-output.pdf PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    # 测试插件只在这个用例的进程中加载，不把自动点击或写图逻辑编进主程序。
+    add_library(soleview-batch-probe MODULE tests/tools/batch_dialog_probe.cpp)
+    target_link_libraries(soleview-batch-probe PRIVATE Qt6::Widgets)
+    set_target_properties(soleview-batch-probe PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/ctest-batch/plugins/generic")
+    add_test(NAME batch-convert.widgets COMMAND soleview -plugin svbatchtest --batch
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/format-samples/single.png"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/jxl/p3-64.png")
+    set_tests_properties(batch-convert.widgets PROPERTIES TIMEOUT 15
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=$<TARGET_FILE_DIR:soleview-batch-probe>/..;SOLEVIEW_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/ctest-batch/config.ini")
 
     # BUG-20261127-02：全量解码门限纯逻辑（DecodeLimits，header-only，只需 QSize）。
     add_executable(soleview-decodelimits-test tests/unit/decode_limits_test.cpp)

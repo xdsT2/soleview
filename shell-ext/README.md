@@ -51,10 +51,10 @@ scripts/
 ### 上下文菜单（阶段 1）
 
 - 菜单两项：分隔线 + 「用 SoleView 浏览」→ `soleview.exe "<path>"`、
-  「用 SoleView 转换」→ `soleview.exe --batch "<path>"`（`CreateProcessW`
+  「用 SoleView 转换」→ `soleview.exe --batch "<path>" ["<path2>" ...]`（`CreateProcessW`
   启动，失败返回失败 HRESULT，Explorer 静默忽略，绝不弹窗/不崩）。
-- **多选策略：只处理第一个选中文件**（交办单允许二选一；初始化只保留
-  CF_HDROP 第一项）。
+- 多选时浏览首张，转换保留全部所选路径。混入不支持的扩展名或参数队列过长时，
+  不提供不完整的转换队列。
 - 过滤：第一个选中文件扩展名不在支持列表内（见下）不注入菜单项；
   `CMF_DEFAULTONLY`（双击等默认动词场景）不注入。
 - 动词：`SoleView.Browse` / `SoleView.Convert`（`GetCommandString` 提供
@@ -79,9 +79,8 @@ png / jpg / jpeg / bmp / gif / webp / tif / tiff（系统 WIC 解码器）、psd
   更老系统该格式静默回退默认图标，不影响其它格式。
 - **PSD/PSB**：优先提取文件内嵌 JPEG 缩略图。没有内嵌缩略图时回退为系统默认文件图标。
 - **SVG**：走 DLL 内置 nanosvg 软渲染（`src/svg_raster.cpp`），仅注册缩略图（`kThumbOnlyExts` / `$ThumbOnlyExts`），主程序白名单未包含 `.svg` 故不进入右键菜单。
-- **`--batch` 现状**：主程序 `src/main.cpp` 尚未定义该选项（QCommandLineParser
-  会拒绝未知选项），「用 SoleView 转换」在主程序接线 `ctxmenu/transform_dlg`
-  之前点了不会有转换行为——属主程序批次的工作，本 DLL 按交办单口径先传参。
+- 主程序在单实例转交前解析 `--batch`，选中文件进入独立的 BatchConvertDialog，
+  等用户选择格式和输出目录并确认转换。
 - 预览窗格（交办单阶段 3，`IPreviewHandler`）不在本 DLL 范围，属后续阶段。
 
 ## 注册模型（32/64 双视图）
@@ -89,7 +88,7 @@ png / jpg / jpeg / bmp / gif / webp / tif / tiff（系统 WIC 解码器）、psd
 | 注册表项 | 内容 | 说明 |
 |---|---|---|
 | `HKLM\Software\Classes\<ext>\ShellEx\{e357fccd-…}` | `={缩略图CLSID}` | `.ext` 键为 32/64 共享视图，写一份 |
-| `HKLM\Software\Classes\<ext>\shellex\ContextMenuHandlers\SoleView` | `={上下文菜单CLSID}` | 逐扩展名一份（10 个图片/PSD 扩展）；`.ext` 键为 32/64 共享视图 |
+| `HKLM\Software\Classes\SystemFileAssociations\<ext>\shellex\ContextMenuHandlers\SoleView` | `={上下文菜单CLSID}` | 逐扩展名一份，默认打开程序为其他应用时仍可枚举 |
 | `HKLM\Software\Classes\CLSID\{…}\InprocServer32` | 64 位 DLL 路径 | 两个 CLSID 都写；`ThreadingModel=Apartment` |
 | `HKLM\Software\Classes\WOW6432Node\CLSID\{…}\InprocServer32` | 32 位 DLL 路径 | 32 位进程走这里 |
 
@@ -195,8 +194,8 @@ powershell -ExecutionPolicy Bypass -File shell-ext\scripts\Unregister-SoleThumb.
   （32 位 regsvr32 对 `Software\Classes` 的写自动落在 WOW6432Node），
   推荐用脚本一次注册 64+32 双视图。
 - 脚本逐扩展名注册 Handler（与 `module.cpp` 的 `kSupportedExts`、脚本的 `$Exts`
-  一致），并顺手清掉 0.5.3 及以前的 `*\shellex\ContextMenuHandlers\SoleView`；
-  两处都只删仍指向本产品 CLSID 的项，别家 Handler 不动。`*` 是字面键名，脚本对
+  一致），并迁移旧的扩展名直属项和通配符项。
+  只删仍指向本产品 CLSID 的旧项，别家 Handler 不动。`*` 是字面键名，脚本对
   它一律 `-LiteralPath`（否则会被 PowerShell 当通配符展开）。
 
 ## 人工验收清单（阶段 1，注册后进行）
@@ -207,7 +206,7 @@ powershell -ExecutionPolicy Bypass -File shell-ext\scripts\Unregister-SoleThumb.
 |---|---|
 | 菜单 | 右键 jpg/png/webp → 出现分隔线 + 两项，点击能打开对应文件；右键 `.txt` / 文件夹 → **不出现**本产品菜单 |
 | 多选 | 选中 3 张图右键 → 菜单项存在，点击后只处理第一张（本工程策略） |
-| 转换 | 「用 SoleView 转换」等主程序支持 `--batch` 后复测 |
+| 转换 | 单选和多选（含中文、空格）打开转换窗口，队列与选择一致，确认转换后逐张解码输出文件，核对尺寸与源文件未改动 |
 | 卸载 | 反注册后 `CLSID\{…}`（两 CLSID）与各扩展下的 `ContextMenuHandlers\SoleView`（含旧 `*`）全部消失，重启资源管理器无残留菜单 |
 | 稳定性 | 反复右键 50 次、打开 20 个文件夹，资源管理器不崩 |
 | 杀软 | 装有安全软件的环境实测一次并记录（交办单硬约束 4） |

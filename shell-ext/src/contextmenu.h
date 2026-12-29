@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <objidl.h>
 #include <shobjidl.h>
+#include <string>
 
 #include "guids.h"
 #include "prefs.h"
@@ -51,7 +52,8 @@ private:
     int CmdAtOffset(UINT offset) const;
 
     ULONG m_ref;
-    wchar_t m_file[MAX_PATH];
+    std::wstring m_file;
+    std::wstring m_batchArgs;  // 所有已选择路径，按 Windows 命令行规则逐个加引号
     bool m_hasFile;
 
     // 批次 B 产物（QueryContextMenu 时构造，析构释放）

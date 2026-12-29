@@ -217,7 +217,7 @@ LONG UnregisterClsids() {
 }
 
 // 上下文菜单 Handler：只挂在真正支持的图片扩展名上，逐扩展一份
-// （Software\Classes\.png\shellex\ContextMenuHandlers\QuikView）。
+// SystemFileAssociations\.png 跟随扩展名，不依赖当前默认程序的 ProgID。
 // 0.5.3 及以前挂在 `*`（全部文件类型）上：等于任意文件右键都要把本 DLL 注入
 // 资源管理器进程，而本 DLL 弹菜单时要做一次 WIC 解码 —— 不值得把 Shell 的
 // 稳定性押在一次解码上。`*` 键在注册时顺手清掉（只删仍指向本产品的）。
@@ -227,10 +227,10 @@ LONG WriteHandlerClsid(const wchar_t* key) {
                                     REG_OPTION_NON_VOLATILE, KEY_SET_VALUE,
                                     nullptr, &hk, nullptr);
     if (rc != ERROR_SUCCESS) return rc;
-    RegSetValueExW(hk, nullptr, 0, REG_SZ, (const BYTE*)kCtxClsidString,
-                   (DWORD)(lstrlenW(kCtxClsidString) + 1) * sizeof(wchar_t));
+    const LONG result = RegSetValueExW(hk, nullptr, 0, REG_SZ,
+                                       (const BYTE*)kCtxClsidString, sizeof(kCtxClsidString));
     RegCloseKey(hk);
-    return ERROR_SUCCESS;
+    return result;
 }
 
 // 只删仍指向本产品 CLSID 的键；别家同名项、已被别家接管的位置一律不动
@@ -266,10 +266,13 @@ void DeleteLegacyHandlers() {
                   name);
         DeleteHandlerKeyIfOurs(key);
     }
-    for (const wchar_t* ext : kSupportedExts) {
-        wsprintfW(key,
-                  L"Software\\Classes\\%s\\shellex\\ContextMenuHandlers\\%s",
-                  ext, kLegacyCtxHandlerName);
+}
+
+void DeleteOldExtensionHandlers(const wchar_t* ext) {
+    wchar_t key[288];
+    for (const wchar_t* name : { kCtxHandlerName, kLegacyCtxHandlerName }) {
+        wsprintfW(key, L"Software\\Classes\\%s\\shellex\\ContextMenuHandlers\\%s",
+                  ext, name);
         DeleteHandlerKeyIfOurs(key);
     }
 }
@@ -279,12 +282,13 @@ LONG RegisterContextMenuHandler() {
     for (const wchar_t* ext : kSupportedExts) {
         wchar_t key[288];
         wsprintfW(key,
-                  L"Software\\Classes\\%s\\shellex\\ContextMenuHandlers\\%s",
+                  L"Software\\Classes\\SystemFileAssociations\\%s\\shellex\\ContextMenuHandlers\\%s",
                   ext, kCtxHandlerName);
         const LONG rc = WriteHandlerClsid(key);
+        if (rc == ERROR_SUCCESS) DeleteOldExtensionHandlers(ext);
         if (rc != ERROR_SUCCESS && firstErr == ERROR_SUCCESS) firstErr = rc;
     }
-    DeleteLegacyHandlers();
+    if (firstErr == ERROR_SUCCESS) DeleteLegacyHandlers();
     return firstErr;
 }
 
@@ -292,9 +296,10 @@ LONG UnregisterContextMenuHandler() {
     for (const wchar_t* ext : kSupportedExts) {
         wchar_t key[288];
         wsprintfW(key,
-                  L"Software\\Classes\\%s\\shellex\\ContextMenuHandlers\\%s",
+                  L"Software\\Classes\\SystemFileAssociations\\%s\\shellex\\ContextMenuHandlers\\%s",
                   ext, kCtxHandlerName);
         DeleteHandlerKeyIfOurs(key);
+        DeleteOldExtensionHandlers(ext);
     }
     DeleteLegacyHandlers();
     return ERROR_SUCCESS;

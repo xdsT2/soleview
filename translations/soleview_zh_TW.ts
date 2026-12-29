@@ -565,6 +565,130 @@
             <source>（失败 %1 张）</source>
             <translation>（失敗 %1 張）</translation>
         </message>
+        <message>
+            <source>全选</source>
+            <translation>全選</translation>
+        </message>
+        <message>
+            <source>添加</source>
+            <translation>新增</translation>
+        </message>
+        <message>
+            <source>添加图片</source>
+            <translation>新增圖片</translation>
+        </message>
+        <message>
+            <source>格式与尺寸</source>
+            <translation>格式與尺寸</translation>
+        </message>
+        <message>
+            <source>重置转换和输出设置</source>
+            <translation>重設轉換及輸出設定</translation>
+        </message>
+        <message>
+            <source>尺寸 (px)</source>
+            <translation>尺寸 (px)</translation>
+        </message>
+        <message>
+            <source>宽度</source>
+            <translation>寬度</translation>
+        </message>
+        <message>
+            <source>高度</source>
+            <translation>高度</translation>
+        </message>
+        <message>
+            <source>留空保留原尺寸，可输入 1 至 20000</source>
+            <translation>留空保留原尺寸，可輸入 1 至 20000</translation>
+        </message>
+        <message>
+            <source>原文件夹</source>
+            <translation>原資料夾</translation>
+        </message>
+        <message>
+            <source>图片文件夹</source>
+            <translation>圖片資料夾</translation>
+        </message>
+        <message>
+            <source>自定义</source>
+            <translation>自訂</translation>
+        </message>
+        <message>
+            <source>文件名示例</source>
+            <translation>檔名範例</translation>
+        </message>
+        <message>
+            <source>已选 %1 / %2</source>
+            <translation>已選 %1 / %2</translation>
+        </message>
+        <message>
+            <source>正在预览…</source>
+            <translation>正在預覽…</translation>
+        </message>
+        <message>
+            <source>无损</source>
+            <translation>無損</translation>
+        </message>
+        <message>
+            <source>请勾选要转换的图片</source>
+            <translation>請勾選要轉換的圖片</translation>
+        </message>
+        <message>
+            <source>图片文件夹未设置或不可用，请选择其他位置</source>
+            <translation>圖片資料夾未設定或無法使用，請選擇其他位置</translation>
+        </message>
+        <message>
+            <source>请选择完整的输出路径</source>
+            <translation>請選擇完整的輸出路徑</translation>
+        </message>
+        <message>
+            <source>文件名前缀包含无效字符</source>
+            <translation>檔案名稱字首含有無效字元</translation>
+        </message>
+        <message>
+            <source>开始转换</source>
+            <translation>開始轉換</translation>
+        </message>
+        <message>
+            <source>保留原图，重名时自动改名</source>
+            <translation>保留原圖，重名時自動重新命名</translation>
+        </message>
+        <message>
+            <source>无法读取图片</source>
+            <translation>無法讀取圖片</translation>
+        </message>
+        <message>
+            <source>尺寸过大或内存不足</source>
+            <translation>尺寸過大或記憶體不足</translation>
+        </message>
+        <message>
+            <source>无法旋转或缩放</source>
+            <translation>無法旋轉或縮放</translation>
+        </message>
+        <message>
+            <source>无法创建输出文件夹</source>
+            <translation>無法建立輸出資料夾</translation>
+        </message>
+        <message>
+            <source>无法写入文件</source>
+            <translation>無法寫入檔案</translation>
+        </message>
+        <message>
+            <source>同名文件过多</source>
+            <translation>同名檔案過多</translation>
+        </message>
+        <message>
+            <source>已取消</source>
+            <translation>已取消</translation>
+        </message>
+        <message>
+            <source>成功 %1 张</source>
+            <translation>成功 %1 張</translation>
+        </message>
+        <message>
+            <source>处理完当前图片后停止</source>
+            <translation>處理完目前圖片後停止</translation>
+        </message>
     </context>
         <context>
         <name>ControlBar</name>
@@ -2299,6 +2423,10 @@
         <message>
             <source>固定底部控制栏</source>
             <translation>固定底部控制列</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>列印失敗，請檢查印表機或輸出位置。</translation>
         </message>
 </context>
         <context>
@@ -5109,6 +5237,46 @@ https://github.com/xdsT2/soleview</translation>
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>要重設所有設定嗎？
 所有頁面都將立即還原預設值，無法復原。若只要重設這一頁，請使用上方的「還原本頁預設」。</translation></message>
+        <message>
+            <source>壳扩展注册状态</source>
+            <translation>殼層擴充功能註冊狀態</translation>
+        </message>
+        <message>
+            <source>旧版注册，需更新</source>
+            <translation>舊版註冊，需更新</translation>
+        </message>
+        <message>
+            <source>部分格式已注册</source>
+            <translation>部分格式已註冊</translation>
+        </message>
+        <message>
+            <source>仅注册了 32 位扩展</source>
+            <translation>僅註冊了 32 位元擴充功能</translation>
+        </message>
+        <message>
+            <source>部分图片可能缺少右键菜单。请在新版安装程序中勾选“资源管理器集成”。</source>
+            <translation>部分圖片可能缺少 SoleView 右鍵選單項目。請在新版安裝程式中勾選「檔案總管整合」。</translation>
+        </message>
+        <message>
+            <source>开关在下次右键时生效。Windows 11 可在“显示更多选项”中查看。</source>
+            <translation>開關會在下次按滑鼠右鍵時生效。Windows 11 可在「顯示其他選項」中查看。</translation>
+        </message>
+        <message>
+            <source>支持的格式（%1 种扩展名）</source>
+            <translation>支援的格式（%1 種副檔名）</translation>
+        </message>
+        <message>
+            <source>按解码类别分组，列表只读；随 SoleView 版本更新</source>
+            <translation>依解碼類別分組的唯讀清單，隨 SoleView 版本更新</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>灰階列印</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>僅影響列印輸出，預覽保留彩色</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -5737,6 +5905,90 @@ https://github.com/xdsT2/soleview</translation>
             <source>关闭</source>
             <translation>關閉</translation>
         </message>
+        <message>
+            <source>缩小预览</source>
+            <translation>縮小預覽</translation>
+        </message>
+        <message>
+            <source>放大预览</source>
+            <translation>放大預覽</translation>
+        </message>
+        <message>
+            <source>显示整页</source>
+            <translation>顯示整頁</translation>
+        </message>
+        <message>
+            <source>重置</source>
+            <translation>重設</translation>
+        </message>
+        <message>
+            <source>页面设置</source>
+            <translation>頁面設定</translation>
+        </message>
+        <message>
+            <source>纸张大小</source>
+            <translation>紙張大小</translation>
+        </message>
+        <message>
+            <source>打印尺寸</source>
+            <translation>列印尺寸</translation>
+        </message>
+        <message>
+            <source>在打印对话框中选择打印机</source>
+            <translation>在列印對話方塊中選擇印表機</translation>
+        </message>
+        <message>
+            <source>原图 %1</source>
+            <translation>原圖 %1</translation>
+        </message>
+        <message>
+            <source>估算</source>
+            <translation>估算</translation>
+        </message>
+        <message>
+            <source>打印机不支持此纸张或方向。</source>
+            <translation>印表機不支援此紙張或方向。</translation>
+        </message>
+        <message>
+            <source>请减小页边距或换用更大的纸张。</source>
+            <translation>請縮小邊界或改用較大的紙張。</translation>
+        </message>
+        <message>
+            <source>无法生成预览，请检查页面设置。</source>
+            <translation>無法產生預覽，請檢查頁面設定。</translation>
+        </message>
+        <message>
+            <source>超出纸面的部分将被裁掉。选择“适应页面”可保留完整图片。</source>
+            <translation>超出紙面的部分將被裁掉。選擇「適合頁面」可保留完整圖片。</translation>
+        </message>
+        <message>
+            <source>部分边距已按打印机要求调整。</source>
+            <translation>部分邊界已按印表機要求調整。</translation>
+        </message>
+        <message>
+            <source>新的打印设置会裁切图片。仍要打印吗？</source>
+            <translation>新的列印設定會裁切圖片。仍要列印嗎？</translation>
+        </message>
+        <message>
+            <source>打印失败，请检查打印机或输出位置。</source>
+            <translation>列印失敗，請檢查印表機或輸出位置。</translation>
+        </message>
+        <message>
+            <source>灰度打印</source>
+            <translation>灰階列印</translation>
+        </message>
+        <message>
+            <source>仅影响打印输出，预览保持彩色</source>
+            <translation>僅影響列印輸出，預覽保留彩色</translation>
+        </message>
+        <message>
+            <source>未找到可用打印机，仍可预览</source>
+            <translation>沒有可用的印表機，仍可預覽</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到此设备</source>
+            <translation>上次使用的印表機無法使用，已切換到此裝置</translation>
+        </message>
     </context>
     <context>
         <name>MenuHints</name>
@@ -6216,6 +6468,10 @@ https://github.com/xdsT2/soleview</translation>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>讓底部控制列保持顯示，移開滑鼠指標後也不隱藏</translation>
         </message>
+        <message>
+            <source>勾选图片，批量旋转、缩放或转换格式</source>
+            <translation>勾選圖片，批次旋轉、縮放或轉換格式。</translation>
+        </message>
     </context>
     <context>
         <name>Chrome::ControlBar</name>
@@ -6417,6 +6673,17 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>关闭</source>
             <translation>關閉</translation>
+        </message>
+    </context>
+    <context>
+        <name>PrintWorkflow</name>
+        <message>
+            <source>没有可用的打印机。请检查设备连接或安装虚拟打印机。</source>
+            <translation>沒有可用的印表機。請檢查連線或安裝虛擬印表機。</translation>
+        </message>
+        <message>
+            <source>上次使用的打印机不可用，已切换到“%1”。</source>
+            <translation>上次使用的印表機無法使用，已切換至「%1」。</translation>
         </message>
     </context>
 </TS>

@@ -21,16 +21,12 @@ PrintLayout::Input makeInput(const QPrinter &printer, const QSize &imagePixels,
                              PrintLayout::Mode mode);
 
 // 把 PrintLayout 的结果画到 QPrinter 上。内容等比、不旋转；1:1 越界时按
-// 可打印区裁切（不缩小）。QPainter 的 viewport/window 都设为整张纸的设备像素，
-// 保证 mm→设备 的映射与方向无关，不引入变形。
-void paintPrintPage(QPrinter &printer, const QImage &image,
+// 可打印区裁切（不缩小）。打印机拒绝绘制、输出失败或布局为空时返回 false。
+bool paintPrintPage(QPrinter &printer, const QImage &image,
                     const PrintLayout::Result &layout);
 
-// 一步到位：从 printer 当前设置算布局并绘制。预览 paintRequested、
-// 预览「打印」按钮、Ctrl+P 原生打印三条路径都调用它，保证几何同源。
-PrintLayout::Result renderPage(QPrinter &printer, const QImage &image,
-                               double dpiX, double dpiY,
-                               const PrintLayout::MarginsMm &userMargins,
-                               PrintLayout::Mode mode);
+// 只对确认输出的副本转灰度。预览仍直接调用 paintPrintPage。
+bool paintOutputPage(QPrinter &printer, const QImage &image,
+                     const PrintLayout::Result &layout, bool grayscale);
 
 } // namespace PrintRender

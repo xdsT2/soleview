@@ -368,7 +368,22 @@ void StyledMenu::showMenuTip(QHelpEvent *event, const QString &text, const QRect
         event->ignore();
         return;
     }
-    // 控制说明行宽，长文件名和多语言长句都按实际字体断行。
+    // 父子菜单共用一段不应遮挡的区域。窄屏先收窄提示，保留可点的菜单行。
+    const QRect panel(mapToGlobal(QPoint()), size());
+    QRect menus = panel;
+    for (auto *parent = qobject_cast<StyledMenu *>(parentWidget());
+         parent && parent->isVisible(); parent = qobject_cast<StyledMenu *>(parent->parentWidget()))
+        menus |= parent->frameGeometry();
+    if (auto *current = activeAction(); current && current->menu() && current->menu()->isVisible())
+        menus |= current->menu()->frameGeometry();
+    const QRect screenRect = screen()->availableGeometry().adjusted(4, 4, -4, -4);
+    constexpr int gap = 8;
+    const int left = menus.left() - screenRect.left() - gap;
+    const int right = screenRect.right() - menus.right() - gap;
+    const QFontMetrics metrics(QToolTip::font());
+    // 图形平台与字体缩放会改变提示框的留白，额外预留系统边框和水平光标偏移。
+    const int decoration = qMax(36, metrics.height() * 2 + 6);
+    const int lineWidth = qBound(110, qMax(left, right) - decoration, 324);
     QStringList lines;
     for (const auto &part : text.split(u'\n')) {
         QTextLayout layout(part, QToolTip::font());
@@ -380,12 +395,38 @@ void StyledMenu::showMenuTip(QHelpEvent *event, const QString &text, const QRect
             auto line = layout.createLine();
             if (!line.isValid())
                 break;
-            line.setLineWidth(324);
+            line.setLineWidth(lineWidth);
             lines.append(part.mid(line.textStart(), line.textLength()).trimmed());
         }
         layout.endLayout();
     }
-    QToolTip::showText(event->globalPos(), lines.join(u'\n'), this, area);
+    // 直接调整原生提示的锚点。Windows 的淡入动画会重置显示后手工移动的位置。
+    int width = 0;
+    for (const auto &line : lines)
+        width = qMax(width, metrics.horizontalAdvance(line));
+    width += decoration;
+    const int height = int(lines.size()) * metrics.lineSpacing() + 20;
+    const QPoint anchor = mapToGlobal(area.center());
+    constexpr int cursorOffset = 16;
+    int x = menus.right() + 1 + gap, y = anchor.y() - height / 2 - cursorOffset;
+    if (right < width && left >= width) {
+        x = menus.left() - gap - width;
+    } else if (right < width) {
+        x = anchor.x() - width / 2;
+        const int above = menus.top() - gap - height - cursorOffset;
+        const int below = menus.bottom() + 1 + gap;
+        if (above >= screenRect.top())
+            y = above;
+        else if (below + height + cursorOffset <= screenRect.bottom() + 1)
+            y = below;
+        else
+            y = anchor.y() > screenRect.center().y()
+                ? panel.top() + area.top() - gap - height - cursorOffset
+                : panel.top() + area.bottom() + 1 + gap;
+    }
+    const QPoint pos(qBound(screenRect.left(), x, qMax(screenRect.left(), screenRect.right() + 1 - width)),
+                     qBound(screenRect.top(), y, qMax(screenRect.top(), screenRect.bottom() + 1 - height - cursorOffset)));
+    QToolTip::showText(pos, lines.join(u'\n'), this, area);
     event->accept();
 }
 

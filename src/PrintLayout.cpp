@@ -15,13 +15,6 @@ double positiveOr(double v, double fallback)
     return (v > kEps && std::isfinite(v)) ? v : fallback;
 }
 
-// 页边距下限同时受硬边距约束，且不能把纸张吃完。
-double resolvedMargin(double requested, double hard, double halfPaper)
-{
-    const double v = std::max(0.0, std::max(requested, hard));
-    return std::min(v, std::max(0.0, halfPaper));
-}
-
 } // namespace
 
 QSizeF a4Mm()
@@ -36,7 +29,7 @@ QSizeF letterMm()
 
 QSizeF physicalSizeMm(const QSize &pixels, const QSizeF &dpi)
 {
-    const double dx = positiveOr(dpi.width(), kFallbackDpi);
+    const double dx = positiveOr(dpi.width(), positiveOr(dpi.height(), kFallbackDpi));
     const double dy = positiveOr(dpi.height(), dx);
     return QSizeF(pixels.width() * 25.4 / dx, pixels.height() * 25.4 / dy);
 }
@@ -46,9 +39,11 @@ Result compute(const Input &in)
     Result r;
 
     // —— DPI：缺失轴回落 96（或跟随另一有效轴），并明确标记估算 ——
-    r.dpiEstimated = !(in.dpiX > kEps && in.dpiY > kEps);
-    r.effectiveDpi = QSizeF(positiveOr(in.dpiX, kFallbackDpi),
-                            positiveOr(in.dpiY, in.dpiX > kEps ? in.dpiX : kFallbackDpi));
+    const double dx = positiveOr(in.dpiX, 0.0);
+    const double dy = positiveOr(in.dpiY, 0.0);
+    r.dpiEstimated = !dx || !dy;
+    const double fallback = std::max(dx, dy) > 0 ? std::max(dx, dy) : kFallbackDpi;
+    r.effectiveDpi = QSizeF(dx ? dx : fallback, dy ? dy : fallback);
 
     const double iw = double(in.imagePixels.width());
     const double ih = double(in.imagePixels.height());
@@ -79,17 +74,17 @@ Result compute(const Input &in)
     const MarginsMm &h = in.hardMargins;
     r.hardMarginClamped = (h.left > u.left + kEps) || (h.top > u.top + kEps)
                           || (h.right > u.right + kEps) || (h.bottom > u.bottom + kEps);
-    const double left = resolvedMargin(u.left, h.left, paperW / 2.0);
-    const double top = resolvedMargin(u.top, h.top, paperH / 2.0);
-    const double right = resolvedMargin(u.right, h.right, paperW / 2.0);
-    const double bottom = resolvedMargin(u.bottom, h.bottom, paperH / 2.0);
+    // 小纸型允许单侧留白超过半张纸。对边之和超限时返回空区域，禁止打印空白页。
+    const double left = std::max({0.0, u.left, h.left});
+    const double top = std::max({0.0, u.top, h.top});
+    const double right = std::max({0.0, u.right, h.right});
+    const double bottom = std::max({0.0, u.bottom, h.bottom});
     r.printableRectMm = QRectF(left, top,
                                std::max(0.0, paperW - left - right),
                                std::max(0.0, paperH - top - bottom));
     r.clipRectMm = r.printableRectMm;
 
     if (r.printableRectMm.isEmpty() || iw <= kEps || ih <= kEps) {
-        r.imageRectMm = r.printableRectMm;
         return r;
     }
 
@@ -123,7 +118,7 @@ QString summarize(const Result &r)
                     .arg(im.height(), 0, 'f', 1)
                     .arg(r.effectiveDpi.width(), 0, 'f', 0);
     if (r.dpiEstimated) {
-        s += QStringLiteral(" (estimated @96)");
+        s += QStringLiteral(" (estimated @%1)").arg(r.effectiveDpi.width());
     }
     if (r.hardMarginClamped) {
         s += QStringLiteral(" [hard margins clamped]");

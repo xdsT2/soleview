@@ -22,6 +22,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QHelpEvent>
+#include <QScreen>
 #include <QToolTip>
 #include <QWidget>
 
@@ -224,6 +225,32 @@ void runCtxMenuCase(QWidget *host, int cells)
         check(!r.isNull() && r.left() >= 0 && r.right() <= menu->rect().right(),
               "快捷格右缘不越过窗口右缘");
     }
+    if (cells) {
+        const auto firstRect = menu->quickButtonRect(0);
+        const auto lastRect = menu->quickButtonRect(cells - 1);
+        check(firstRect.left() == 6 && w - 1 - lastRect.right() == firstRect.left(),
+              "快捷区左右各留 6px，与正文悬停底色对齐");
+        const auto screen = menu->screen()->availableGeometry();
+        menu->quickActions().last()->setText(QStringLiteral("设置…"));
+        menu->setItemHint(menu->quickActions().last(), QStringLiteral("调整看图、界面、快捷键和菜单等偏好"));
+        for (bool rightEdge : {false, true}) {
+            menu->move(rightEdge ? screen.right() - w : screen.left() + 1, screen.top() + 6);
+            QApplication::processEvents();
+            QHelpEvent hover(QEvent::ToolTip, lastRect.center(), menu->mapToGlobal(lastRect.center()));
+            QApplication::sendEvent(menu, &hover);
+            QApplication::processEvents();
+            QRect tip;
+            for (auto *win : QApplication::topLevelWidgets())
+                if (win->windowType() == Qt::ToolTip && win->isVisible())
+                    tip = win->frameGeometry();
+            const auto frame = menu->frameGeometry();
+            std::printf("  screen=%dx%d menu=(%d,%d %dx%d) tip=(%d,%d %dx%d)\n",
+                        screen.width(), screen.height(), frame.x(), frame.y(), frame.width(),
+                        frame.height(), tip.x(), tip.y(), tip.width(), tip.height());
+            check(tip.isValid() && screen.contains(tip) && !tip.intersects(menu->frameGeometry()),
+                  "靠屏幕边缘悬停末格时，说明完整可见且不挡菜单");
+        }
+    }
     allRowsWithinWindow(menu, "正文行不越过窗口右缘");
 
     // help 事件（tooltip 通道）不得因宽度口径改动崩溃。
@@ -301,6 +328,7 @@ int main(int argc, char **argv)
     runCtxMenuCase(&host, 1);
     runCtxMenuCase(&host, 4);
     runCtxMenuCase(&host, 5);
+    runCtxMenuCase(&host, 6);
 
     if (g_failures == 0) {
         std::printf("\nctxmenu-width.pure: PASS\n");

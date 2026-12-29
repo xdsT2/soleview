@@ -1,868 +1,915 @@
-#include "PopupComboBox.h"
 #include "BatchConvertDialog.h"
 
-#include <QApplication>
-#include <QButtonGroup>
+#include "AppIcon.h"
+#include "Config.h"
+#include "DecodeService.h"
+#include "DirectoryLoader.h"
+#include "PopupComboBox.h"
+#include "UiStyle.h"
+
+#include <QCheckBox>
 #include <QCloseEvent>
-#include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
-#include <QImage>
-#include <QImageReader>
 #include <QIntValidator>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QMessageBox>
-#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRegularExpression>
+#include <QScreen>
+#include <QScrollArea>
+#include <QSet>
+#include <QSignalBlocker>
+#include <QSizeGrip>
 #include <QSlider>
+#include <QStylePainter>
 #include <QUrl>
 #include <QVBoxLayout>
 
-#include "Config.h"
-#include "DecodeLimits.h"   // BUG-20261127-02：转换同样受解码门限约束
-#include "ExtraImageLoader.h"
-#include "HeifLoader.h"
-#include "PsdLoader.h"
-#include "RawImageLoader.h"
-#include "SvgLoader.h"
-#include "UiStyle.h"
-
 namespace {
 
-constexpr int kDlgW       = 780;   // 原型 .convert width:min(780px,94%)
-constexpr int kLeftW      = 180;   // .transform-layout 第一列
-constexpr int kFileListH  = 132;   // .file-list height
-constexpr int kPreviewH   = 116;   // .transform-preview height
-constexpr int kGapCol     = 20;    // .transform-layout gap
-
-QString settingsGet(const char *key)
+QString convertStyle()
 {
-    return Config::instance().settings().value(QStringLiteral("config/") + key).toString();
+    return UiShell::DialogShell::shellQss() + UiStyle::resolveQss(QStringLiteral(R"(
+QLabel { color: @GenText@; font-size: 12px; }
+QLabel#dlgTitle { font-size: 14px; font-weight: 600; color: @GenText@; }
+QFrame#convertCard { background: @GenCardBg@; border: 1px solid @GenCardLine@; border-radius: 10px; }
+QLabel#sectionTitle, QLabel#fileCaption { font-size: 13px; font-weight: 600; }
+QLabel#previewInfo, QLabel#progressCount, QLabel#rowLabel { color: @GenDesc@; }
+QLabel#qualityValue { font-weight: 600; }
+QLabel#qualityValue:disabled { color: @GenDesc@; font-weight: 400; }
+QScrollArea#convertOptions, QWidget#optionsPanel {
+    background: transparent; border: none;
 }
+QListWidget#fileList { padding: 0; border: none; background: transparent; outline: 0; }
+QListWidget#fileList::item { padding: 0 6px; border-radius: 5px; }
+QListWidget#fileList::item:hover { background: @GenHover@; }
+QListWidget#fileList::item:selected { background: %1; color: @GenText@; }
+QListWidget#fileList::indicator, QCheckBox#selectAll::indicator {
+    width: 14px; height: 14px; border: 1px solid @GenCtrlLine@; border-radius: 4px;
+    background: @GenCtrlBg@;
+}
+QListWidget#fileList::indicator:checked, QCheckBox#selectAll::indicator:checked {
+    background: @GenAccent@; border-color: @GenAccent@; image: url(:/ui/check-light.png);
+}
+QCheckBox#selectAll::indicator:indeterminate { background: @GenCtrlBg@; border: 4px solid @GenAccent@; }
+QRadioButton, QCheckBox { font-size: 12px; spacing: 6px; color: @GenText@; }
+QRadioButton::indicator { width: 14px; height: 14px; border: 1px solid @GenCtrlLine@;
+    border-radius: 8px; background: @GenCtrlBg@; }
+QRadioButton::indicator:checked { width: 14px; height: 14px; border: 1px solid @GenAccent@;
+    border-radius: 8px; background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5,
+    stop:0 %2, stop:0.38 %2, stop:0.47 @GenAccent@, stop:1 @GenAccent@); }
+QLineEdit, QComboBox { min-height: 30px; background: @GenCtrlBg@; color: @GenText@;
+    border: 1px solid @GenCtrlLine@; border-radius: 6px; font-size: 13px; }
+QLineEdit:focus, QComboBox:focus { border-color: @GenAccent@; }
+QLineEdit:read-only { color: @GenDesc@; }
+QComboBox:hover { background: @GenHover@; }
+QComboBox::down-arrow { image: none; width: 0; height: 0; }
+QPushButton#keepRatio, QPushButton#browseOutput, QPushButton#openOutput {
+    padding: 0 10px; min-height: 30px; background: @GenCtrlBg@; color: @GenText@;
+    border: 1px solid @GenCtrlLine@; border-radius: 6px;
+}
+QPushButton#openOutput:disabled { color: @GenDisabled@; background: transparent; }
+QPushButton#keepRatio:hover, QPushButton#browseOutput:hover, QPushButton#openOutput:hover {
+    background: @GenHover@;
+}
+QPushButton#keepRatio:checked { background: %1; border-color: @GenAccent@; }
+QPushButton#btnSubtle, QPushButton#addFiles {
+    min-height: 26px; padding: 0 6px; background: transparent; color: %3; font-size: 12px;
+}
+QPushButton#btnSubtle:hover, QPushButton#addFiles:hover { background: @GenHover@; }
+QPushButton#btnPrimary { background: @GenNavSel@; border: none; color: %2;
+    font-size: 13px; font-weight: 600; padding: 0 18px; min-height: 32px; }
+QPushButton#btnPrimary:hover { background: %4; }
+QPushButton#btnPrimary:pressed { background: %5; }
+QPushButton#btnPrimary:disabled { color: @GenDisabled@; background: @GenCtrlBg@; }
+QProgressBar#convertProgress { background: @GenCtrlBg@; border: none; border-radius: 2px; }
+QProgressBar#convertProgress::chunk { background: @GenNavSel@; border-radius: 2px; }
+QSlider#qualitySlider::groove:horizontal { height: 4px; background: @GenCtrlLine@; border-radius: 2px; }
+QSlider#qualitySlider::sub-page:horizontal { background: @GenNavSel@; border-radius: 2px; }
+QSlider#qualitySlider::handle:horizontal { width: 12px; height: 12px; margin: -5px 0;
+    border-radius: 7px; border: 1px solid @GenCtrlLine@; background: @GenKnob@; }
+QSlider#qualitySlider::sub-page:horizontal:disabled { background: @GenCtrlLine@; }
+QSlider#qualitySlider::handle:horizontal:disabled { background: @GenDisabled@; }
+)").arg(UiStyle::fluent::searchHit(), UiStyle::apple::main::onAccent().name(),
+         UiStyle::fluent::link(), UiStyle::fluent::accentColor().darker(111).name(),
+         UiStyle::fluent::accentColor().darker(122).name()));
+}
+
+QPushButton *button(QWidget *parent, const QString &name, const QString &text, const QString &icon = {})
+{
+    auto *btn = new QPushButton(text, parent);
+    btn->setObjectName(name);
+    btn->setAutoDefault(false);
+    btn->setCursor(Qt::PointingHandCursor);
+    btn->setFixedHeight(32);
+    if (!icon.isEmpty()) btn->setIcon(AppIcon::icon(icon, UiStyle::fluent::textColor()));
+    return btn;
+}
+
+QLabel *label(QWidget *parent, const QString &name, const QString &text)
+{
+    auto *l = new QLabel(text, parent);
+    l->setTextFormat(Qt::PlainText);
+    l->setObjectName(name);
+    return l;
+}
+
+QVBoxLayout *card(QVBoxLayout *column)
+{
+    auto *widget = new QFrame(column->parentWidget());
+    widget->setObjectName(QStringLiteral("convertCard"));
+    auto *layout = new QVBoxLayout(widget);
+    layout->setContentsMargins(14, 12, 14, 14);
+    layout->setSpacing(10);
+    column->addWidget(widget);
+    return layout;
+}
+
+QString dimensions(QSize size)
+{
+    return QStringLiteral("%1 × %2").arg(size.width()).arg(size.height());
+}
+
+// 长路径、文件名和运行结果不扩大窗口。完整内容可通过悬停或辅助功能读取。
+class ElidedLabel final : public QLabel
+{
+public:
+    explicit ElidedLabel(QWidget *parent) : QLabel(parent)
+    {
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        setTextFormat(Qt::PlainText);
+        setMinimumHeight(18);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setPen(palette().color(QPalette::WindowText));
+        painter.drawText(contentsRect(), alignment(), fontMetrics().elidedText(text(), Qt::ElideMiddle, width()));
+    }
+};
+
+// 非编辑状态明确显示省略号与实际输出目录；焦点进入后仍由 QLineEdit 管理光标和选区。
+class OutputPathEdit final : public QLineEdit
+{
+public:
+    using QLineEdit::QLineEdit;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QStyleOptionFrame option;
+        initStyleOption(&option);
+        const QRect box = style()->subElementRect(QStyle::SE_LineEditContents, &option, this)
+                              .adjusted(2, 0, -2, 0);
+        if (hasFocus() || text().isEmpty() || fontMetrics().horizontalAdvance(text()) <= box.width()) {
+            QLineEdit::paintEvent(event);
+            return;
+        }
+        QStylePainter painter(this);
+        painter.drawPrimitive(QStyle::PE_PanelLineEdit, option);
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(box, Qt::AlignLeft | Qt::AlignVCenter,
+                         fontMetrics().elidedText(text(), Qt::ElideLeft, box.width()));
+    }
+};
 
 } // namespace
 
-// 预览块：按 cover 裁切填满（原型 .transform-preview 的 overflow:hidden + object-fit:cover）
-class ConvertPreview : public QWidget
+class ConvertPreview final : public QWidget
 {
 public:
-    explicit ConvertPreview(QWidget *parent = nullptr) : QWidget(parent) {}
-
-    void setImage(const QImage &img)
+    explicit ConvertPreview(QWidget *parent) : QWidget(parent)
     {
-        m_image = img;
-        update();
+        setMinimumHeight(104);
     }
 
-    void setNote(const QString &note)
+    void setPreview(const QImage &image, QSize size, const QString &note)
     {
+        m_image = image;
+        m_size = size;
         m_note = note;
-        m_image = QImage();
         update();
     }
 
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
         const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        QPainterPath clip;
-        clip.addRoundedRect(box, 6, 6);
-
-        p.save();
-        p.setClipPath(clip);
-        // 取景底色跟主题走（深色仍是近似纯黑，浅色给画布白），不再写死 #191b1e
-        p.fillRect(rect(), UiStyle::canvas::solid(UiStyle::isLight()));
-        if (!m_image.isNull()) {
-            const QSize target = m_image.size().scaled(box.size().toSize(),
-                                                       Qt::KeepAspectRatioByExpanding);
-            const QImage scaled = m_image.scaled(target, Qt::IgnoreAspectRatio,
-                                                 Qt::SmoothTransformation);
-            const QRect crop(qMax(0, (scaled.width() - int(box.width())) / 2),
-                             qMax(0, (scaled.height() - int(box.height())) / 2),
-                             int(box.width()), int(box.height()));
-            p.drawImage(box.topLeft(), scaled, crop);
+        QPainterPath path;
+        path.addRoundedRect(box, 9, 9);
+        painter.fillPath(path, UiStyle::color(UiStyle::fluent::navBg()));
+        painter.setPen(UiStyle::color(UiStyle::fluent::cardLine()));
+        painter.drawPath(path);
+        if (m_image.isNull() || m_size.isEmpty()) {
+            painter.setPen(UiStyle::fluent::descColor());
+            painter.drawText(rect(), Qt::AlignCenter, m_note);
+            return;
         }
-        p.restore();
-
-        p.setPen(QPen(UiStyle::line(), 1));
-        p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(box, 6, 6);
-
-        if (m_image.isNull() && !m_note.isEmpty()) {
-            p.setPen(UiStyle::dim());
-            p.drawText(rect(), Qt::AlignCenter, m_note);
+        // 按最终宽高完整取景。图片很小时不放大到模糊，超长图至少保留一像素。
+        const QSize available = (size() - QSize(20, 20)).boundedTo(m_image.size());
+        const QSize fitted = m_size.scaled(available, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+        QRect target(QPoint(), fitted);
+        target.moveCenter(rect().center());
+        if (m_image.hasAlphaChannel()) {
+            painter.setClipRect(target);
+            const bool light = UiStyle::isLight();
+            constexpr int cell = UiStyle::canvas::GridCell;
+            for (int y = 0; y < target.height(); y += cell)
+                for (int x = 0; x < target.width(); x += cell)
+                    painter.fillRect(target.x() + x, target.y() + y, cell, cell,
+                        ((x / cell + y / cell) % 2) ? UiStyle::canvas::indicatorA(light)
+                                                   : UiStyle::canvas::indicatorB(light));
         }
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawImage(target, m_image);
     }
 
 private:
     QImage m_image;
+    QSize m_size;
     QString m_note;
 };
 
 BatchConvertDialog::BatchConvertDialog(const QStringList &files, QWidget *parent)
     : UiShell::DialogShell(parent)
-    , m_files(files)
 {
     setWindowTitle(tr("图片转换"));
-    // 外壳（透明底 + 圆角 + 主题描边 + 标题栏拖拽）由 DialogShell 统一出，此处只补本框内容风格。
-    // 2026-11-22 第 4 批：原先这里的裸色（#1e2023 / #c7cbd0 / #55c0f0 …）在浅色主题下会
-    // 留一块深色板，全部换成 dialogQss 的 @Gen*@ 语义令牌（取值仍来自 UiStyle::fluent）。
-    setStyleSheet(UiShell::DialogShell::shellQss() + QStringLiteral(R"(
-QLabel#formLabel { font-size: 12px; color: @GenText@; }
-QLabel#fileCaption { font-size: 11px; color: @GenDesc@; }
-QLabel#unitHint { font-size: 12px; color: @GenDesc@; }
-QLabel#rowLabel { font-size: 12px; color: @GenText@; }
-QLabel#qualityValue { font-size: 11px; color: @GenText@; }
-QLabel#qualityValue:disabled { color: @GenDisabled@; }
-QLabel#namePreview { background: @GenCtrlBg@; border: 1px solid @GenCardLine@;
-    border-radius: 5px; padding: 0 10px; color: @GenDesc@; font-size: 11px; }
-QLabel#progressText, QLabel#progressCount { font-size: 11px; color: @GenDesc@; }
-
-QRadioButton#radio { font-size: 11px; color: @GenText@; spacing: 6px; }
-
-/* 容器/行样式交给 appQss 的全局列表规则（深浅两套齐全），这里只做字号与内缩。 */
-QListWidget#fileList { padding: 5px; font-size: 11px; outline: 0; }
-QListWidget#fileList::item { padding: 6px 7px; border-radius: 4px; }
-
-QLineEdit#sizeInput { min-height: 32px; }
-QPushButton#keepRatio:checked { background: @GenHover@; border-color: @GenAccent@;
-    color: @GenText@; }
-
-QComboBox#formatSelect { min-height: 31px; background: @GenCtrlBg@; }
-QComboBox#formatSelect:hover { background: @GenHover@; }
-QComboBox#formatSelect:pressed { background: @GenPressed@; }
-QComboBox#formatSelect:open { background: @GenCtrlBg@; }
-QComboBox#formatSelect::down-arrow { image: none; width: 0; height: 0; }
-
-QProgressBar#convertProgress { background: @GenCtrlBg@; border: 0; border-radius: 3px; }
-QProgressBar#convertProgress::chunk { background: @GenNavSel@; border-radius: 3px; }
-
-QSlider#qualitySlider { min-width: 110px; }
-QSlider#qualitySlider::groove:horizontal { height: 3px; background: @GenCtrlLine@;
-    border-radius: 3px; }
-QSlider#qualitySlider::sub-page:horizontal { background: @GenNavSel@; border-radius: 3px; }
-QSlider#qualitySlider::handle:horizontal { width: 11px; height: 11px; margin: -4px 0;
-    border-radius: 6px; background: @GenKnob@; }
-QSlider#qualitySlider::sub-page:horizontal:disabled { background: @GenCtrlLine@; }
-QSlider#qualitySlider::handle:horizontal:disabled { background: @GenDisabled@; }
-)"));
-
+    setObjectName(QStringLiteral("batchConvertDialog"));
+    m_pictureDirectory = Config::instance().settings()
+        .value(QStringLiteral("config/etc/photo_folder_1")).toString().trimmed();
     buildUi();
-    loadSourceInfo();
-    // 就地空状态：入口虽有守卫，也不弹模态框——禁用开始，列表给占位行。
-    if (m_files.isEmpty()) {
-        m_convertBtn->setEnabled(false);
-        auto *empty = new QListWidgetItem(tr("没有可转换的图片"), m_fileList);
-        empty->setFlags(Qt::NoItemFlags);
-    }
-    adjustSize();
+    setStyleSheet(convertStyle());
+    addFiles(files);
+    onReset();
 
-    if (parent && parent->isVisible()) {
-        const QRect pg = parent->frameGeometry();
-        move(pg.center() - rect().center());
-    }
+    const QRect area = (parent ? parent->screen() : screen())->availableGeometry().adjusted(8, 8, -8, -8);
+    resize(QSize(900, 610).boundedTo(area.size()).expandedTo(minimumSizeHint()));
+    const QPoint center = parent && parent->isVisible() ? parent->frameGeometry().center() : area.center();
+    const QPoint origin = center - rect().center();
+    move(qMax(area.left(), qMin(origin.x(), area.right() + 1 - width())),
+         qMax(area.top(), qMin(origin.y(), area.bottom() + 1 - height())));
 }
 
-// ---------------------------------------------------------------------------
-// 骨架
-// ---------------------------------------------------------------------------
 void BatchConvertDialog::buildUi()
 {
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
+    root->setContentsMargins(1, 1, 1, 1);
     root->setSpacing(0);
+    auto *bar = new QWidget(this);
+    bar->setObjectName(QStringLiteral("dlgTitleBar"));
+    bar->setFixedHeight(46);
+    attachTitleBar(bar);
+    auto *title = new QHBoxLayout(bar);
+    title->setContentsMargins(18, 0, 12, 0);
+    title->setSpacing(8);
+    auto *icon = new QLabel(bar);
+    icon->setPixmap(AppIcon::pixmap(QStringLiteral("imageproc"), 18, UiStyle::fluent::textColor()));
+    title->addWidget(icon);
+    title->addWidget(label(bar, QStringLiteral("dlgTitle"), windowTitle()), 1);
+    auto *close = button(bar, QStringLiteral("closeBtn"), {}, QStringLiteral("x"));
+    close->setFixedWidth(32);
+    close->setAccessibleName(tr("关闭"));
+    connect(close, &QPushButton::clicked, this, &BatchConvertDialog::reject);
+    title->addWidget(close);
+    root->addWidget(bar);
 
-    // —— 标题栏 43px ——
-    auto *titleBar = new QWidget(this);
-    titleBar->setObjectName(QStringLiteral("dlgTitleBar"));
-    titleBar->setFixedHeight(UiStyle::TitleBarH);
-    attachTitleBar(titleBar);   // 拖拽交给 DialogShell（与 Gamma / 编辑书签同一条链路）
-    auto *tb = new QHBoxLayout(titleBar);
-    tb->setContentsMargins(18, 0, 14, 0);
-    tb->setSpacing(9);
-    auto *title = new QLabel(tr("图片转换"), titleBar);
-    title->setObjectName(QStringLiteral("dlgTitle"));
-    tb->addWidget(title);
-    tb->addStretch(1);
-    auto *closeBtn = new QPushButton(QStringLiteral("\u2715"), titleBar);
-    closeBtn->setObjectName(QStringLiteral("closeBtn"));
-    closeBtn->setFixedSize(32, 30);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    tb->addWidget(closeBtn);
-    root->addWidget(titleBar);
+    m_body = new QWidget(this);
+    auto *columns = new QHBoxLayout(m_body);
+    columns->setContentsMargins(18, 14, 18, 14);
+    columns->setSpacing(16);
+    columns->addWidget(buildQueue(), 4);
+    columns->addWidget(buildOptions(), 5);
+    root->addWidget(m_body, 1);
+    root->addWidget(buildFooter());
+}
 
-    // —— 主体：23px 24px 20px ——
-    auto *body = new QWidget(this);
-    auto *bodyLay = new QVBoxLayout(body);
-    bodyLay->setContentsMargins(24, 23, 24, 20);
-    bodyLay->setSpacing(0);
-
-    auto *columns = new QHBoxLayout;
-    columns->setSpacing(kGapCol);
-
-    // —— 左栏：文件列表 + 预览 ——
-    auto *left = new QWidget(body);
-    left->setFixedWidth(kLeftW);
-    auto *lv = new QVBoxLayout(left);
-    lv->setContentsMargins(0, 0, 0, 0);
-    lv->setSpacing(0);
-
-    m_fileCaption = new QLabel(tr("文件列表 · %1 张").arg(m_files.size()), left);
-    m_fileCaption->setObjectName(QStringLiteral("fileCaption"));
-    lv->addWidget(m_fileCaption);
-    lv->addSpacing(8);
-
-    m_fileList = new QListWidget(left);
-    m_fileList->setObjectName(QStringLiteral("fileList"));
-    m_fileList->setFixedHeight(kFileListH);
-    m_fileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_fileList->setUniformItemSizes(true);
-    for (const QString &f : m_files) {
-        auto *item = new QListWidgetItem(QFileInfo(f).fileName(), m_fileList);
-        item->setSizeHint(QSize(0, 25));
-        item->setToolTip(f);
-    }
-    if (m_fileList->count() > 0) {
-        m_fileList->setCurrentRow(0);
-    }
-    connect(m_fileList, &QListWidget::currentRowChanged, this, &BatchConvertDialog::onFileChanged);
-    lv->addWidget(m_fileList);
-
-    lv->addSpacing(10);
+QWidget *BatchConvertDialog::buildQueue()
+{
+    auto *left = new QWidget(m_body);
+    left->setMinimumWidth(232);
+    auto *column = new QVBoxLayout(left);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(8);
     m_preview = new ConvertPreview(left);
     m_preview->setObjectName(QStringLiteral("transformPreview"));
-    m_preview->setFixedHeight(kPreviewH);
-    lv->addWidget(m_preview);
-    lv->addStretch(1);
-    columns->addWidget(left);
+    column->addWidget(m_preview, 6);
+    m_previewInfo = new ElidedLabel(left);
+    m_previewInfo->setObjectName(QStringLiteral("previewInfo"));
+    m_previewInfo->setAlignment(Qt::AlignCenter);
+    column->addWidget(m_previewInfo);
 
-    // —— 右栏：选项 ——
-    auto *right = new QWidget(body);
-    auto *rv = new QVBoxLayout(right);
-    rv->setContentsMargins(0, 0, 0, 0);
-    rv->setSpacing(0);
+    auto *files = card(column);
+    files->setContentsMargins(10, 6, 10, 10);
+    files->setSpacing(4);
+    auto *row = new QHBoxLayout;
+    m_fileCaption = label(left, QStringLiteral("fileCaption"), {});
+    m_selectAll = new QCheckBox(tr("全选"), left);
+    m_selectAll->setObjectName(QStringLiteral("selectAll"));
+    m_selectAll->setCursor(Qt::PointingHandCursor);
+    auto *add = button(left, QStringLiteral("addFiles"), tr("添加"), QStringLiteral("add"));
+    row->addWidget(m_selectAll);
+    row->addSpacing(4);
+    row->addWidget(m_fileCaption, 1);
+    row->addWidget(add);
+    files->addLayout(row);
+    m_fileList = new QListWidget(left);
+    m_fileList->setObjectName(QStringLiteral("fileList"));
+    m_fileList->setMinimumHeight(54);
+    m_fileList->setIconSize(QSize(16, 16));
+    m_fileList->setUniformItemSizes(true);
+    m_fileList->setTextElideMode(Qt::ElideMiddle);
+    m_fileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_fileList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    files->addWidget(m_fileList, 1);
+    column->setStretch(2, 5);
 
-    // 表单行：标签 + 8px + 控件 + 13px 行距
-    auto addRow = [right, rv](const QString &labelText, QLayout *ctrl) {
-        auto *l = new QLabel(labelText, right);
-        l->setObjectName(QStringLiteral("formLabel"));
-        rv->addWidget(l);
-        rv->addSpacing(8);
-        rv->addLayout(ctrl);
-        rv->addSpacing(13);
+    connect(m_fileList, &QListWidget::currentRowChanged, this, [this] {
+        refreshPreview();
+        if (m_dirOriginal->isChecked()) updateTarget();
+        updateNamePreview();
+    });
+    connect(m_fileList, &QListWidget::itemChanged, this, &BatchConvertDialog::refreshQueue);
+    connect(m_selectAll, &QCheckBox::clicked, this, [this](bool checked) {
+        const QSignalBlocker blocker(m_fileList);
+        for (int i = 0; i < m_fileList->count(); ++i)
+            m_fileList->item(i)->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+        refreshQueue();
+    });
+    connect(add, &QPushButton::clicked, this, [this] {
+        const QStringList files = QFileDialog::getOpenFileNames(this, tr("添加图片"),
+            QFileInfo(currentFile()).absolutePath(), DirectoryLoader::imageFilter());
+        if (!files.isEmpty()) addFiles(files);
+    });
+    return left;
+}
+
+QWidget *BatchConvertDialog::buildOptions()
+{
+    auto *scroll = new QScrollArea(m_body);
+    scroll->setObjectName(QStringLiteral("convertOptions"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setMinimumWidth(378);
+    auto *right = new QWidget(scroll->viewport());
+    right->setObjectName(QStringLiteral("optionsPanel"));
+    auto *column = new QVBoxLayout(right);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(12);
+    auto *format = card(column);
+    auto *header = new QHBoxLayout;
+    header->addWidget(label(right, QStringLiteral("sectionTitle"), tr("格式与尺寸")), 1);
+    auto *reset = button(right, QStringLiteral("btnSubtle"), tr("重置"));
+    reset->setFixedHeight(28);
+    reset->setToolTip(tr("重置转换和输出设置"));
+    connect(reset, &QPushButton::clicked, this, &BatchConvertDialog::onReset);
+    header->addWidget(reset);
+    format->addLayout(header);
+
+    auto addRow = [right](QVBoxLayout *panel, const QString &text) {
+        auto *row = new QHBoxLayout;
+        row->setSpacing(8);
+        auto *l = label(right, QStringLiteral("rowLabel"), text);
+        l->setMinimumWidth(68);
+        l->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        row->addWidget(l);
+        panel->addLayout(row);
+        return row;
     };
-
-    // 1) 旋转
-    auto *rotGroup = new QButtonGroup(this);
-    auto *rotLay = new QHBoxLayout;
-    rotLay->setContentsMargins(0, 0, 0, 0);
-    rotLay->setSpacing(14);
-    const QStringList rotTexts = {tr("不旋转"), tr("逆时针 90°"), tr("顺时针 90°"),
-                                  tr("旋转 180°"), tr("按 EXIF 自动旋转")};
-    for (int i = 0; i < rotTexts.size(); ++i) {
-        m_rot[i] = new QRadioButton(rotTexts.at(i), right);
-        m_rot[i]->setObjectName(QStringLiteral("radio"));
-        m_rot[i]->setCursor(Qt::PointingHandCursor);
-        rotGroup->addButton(m_rot[i], i);
-        rotLay->addWidget(m_rot[i]);
-    }
-    m_rot[0]->setChecked(true);
-    rotLay->addStretch(1);
-    addRow(tr("旋转"), rotLay);
-
-    // 2) 裁剪 / 新尺寸
-    auto *sizeLay = new QHBoxLayout;
-    sizeLay->setContentsMargins(0, 0, 0, 0);
-    sizeLay->setSpacing(8);
-    auto *sizeValidator = new QIntValidator(0, 20000, this);
-    m_widthEdit = new QLineEdit(right);
-    m_widthEdit->setObjectName(QStringLiteral("sizeInput"));
-    m_widthEdit->setValidator(sizeValidator);
-    m_widthEdit->setPlaceholderText(tr("原始"));
-    m_heightEdit = new QLineEdit(right);
-    m_heightEdit->setObjectName(QStringLiteral("sizeInput"));
-    m_heightEdit->setValidator(sizeValidator);
-    m_heightEdit->setPlaceholderText(tr("原始"));
-    auto *times = new QLabel(QStringLiteral("\u00d7"), right);
-    times->setObjectName(QStringLiteral("unitHint"));
-    m_keepRatio = new QPushButton(tr("保持比例"), right);
-    m_keepRatio->setObjectName(QStringLiteral("keepRatio"));
-    m_keepRatio->setCheckable(true);
-    m_keepRatio->setChecked(true);
-    m_keepRatio->setCursor(Qt::PointingHandCursor);
-    m_keepRatio->setFixedHeight(32);
-    sizeLay->addWidget(m_widthEdit, 1);
-    sizeLay->addWidget(times);
-    sizeLay->addWidget(m_heightEdit, 1);
-    sizeLay->addWidget(m_keepRatio);
-    connect(m_widthEdit, &QLineEdit::textEdited, this, [this]() {
-        if (m_keepRatio->isChecked() && m_srcW > 0 && m_srcH > 0) {
-            const int w = m_widthEdit->text().toInt();
-            if (w > 0) {
-                const QSignalBlocker block(m_heightEdit);
-                m_heightEdit->setText(QString::number(qMax(1, qRound(double(w) * m_srcH / m_srcW))));
-            }
-        }
-    });
-    connect(m_heightEdit, &QLineEdit::textEdited, this, [this]() {
-        if (m_keepRatio->isChecked() && m_srcW > 0 && m_srcH > 0) {
-            const int h = m_heightEdit->text().toInt();
-            if (h > 0) {
-                const QSignalBlocker block(m_widthEdit);
-                m_widthEdit->setText(QString::number(qMax(1, qRound(double(h) * m_srcW / m_srcH))));
-            }
-        }
-    });
-    addRow(tr("裁剪 / 新尺寸"), sizeLay);
-
-    // 3) 格式设定：格式 + 品质 + 百分比
-    auto *fmtLay = new QHBoxLayout;
-    fmtLay->setContentsMargins(0, 0, 0, 0);
-    fmtLay->setSpacing(8);
-    auto *fmtLabel = new QLabel(tr("格式"), right);
-    fmtLabel->setObjectName(QStringLiteral("rowLabel"));
-    fmtLabel->setFixedWidth(52);
     m_format = new PopupComboBox(right);
     m_format->setObjectName(QStringLiteral("formatSelect"));
-    m_format->setFixedWidth(160);
+    m_format->setAccessibleName(tr("格式"));
     m_format->addItem(QStringLiteral("PNG"), QStringLiteral("png"));
     m_format->addItem(QStringLiteral("JPEG"), QStringLiteral("jpg"));
     m_format->addItem(QStringLiteral("BMP"), QStringLiteral("bmp"));
     m_format->addItem(QStringLiteral("WebP"), QStringLiteral("webp"));
-    auto *qLabel = new QLabel(tr("品质"), right);
-    qLabel->setObjectName(QStringLiteral("rowLabel"));
-    qLabel->setFixedWidth(52);
-    qLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    auto *fmt = addRow(format, tr("格式"));
+    fmt->addWidget(m_format, 1);
+
     m_quality = new QSlider(Qt::Horizontal, right);
     m_quality->setObjectName(QStringLiteral("qualitySlider"));
+    m_quality->setAccessibleName(tr("品质"));
     m_quality->setRange(50, 100);
-    m_quality->setValue(90);
-    m_quality->setFixedWidth(110);
-    m_qualityValue = new QLabel(QStringLiteral("90%"), right);
-    m_qualityValue->setObjectName(QStringLiteral("qualityValue"));
-    m_qualityValue->setFixedWidth(32);
-    fmtLay->addWidget(fmtLabel);
-    fmtLay->addWidget(m_format);
-    fmtLay->addSpacing(12);
-    fmtLay->addWidget(qLabel);
-    fmtLay->addWidget(m_quality);
-    fmtLay->addWidget(m_qualityValue);
-    fmtLay->addStretch(1);
-    connect(m_format, &QComboBox::currentIndexChanged, this, &BatchConvertDialog::onFormatChanged);
-    connect(m_quality, &QSlider::valueChanged, this, &BatchConvertDialog::onQualityChanged);
-    addRow(tr("格式设定"), fmtLay);
+    m_qualityValue = label(right, QStringLiteral("qualityValue"), {});
+    m_qualityValue->setMinimumHeight(26);
+    m_qualityValue->setMinimumWidth(40);
+    m_qualityValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    auto *quality = addRow(format, tr("品质"));
+    quality->addWidget(m_quality, 1);
+    quality->addWidget(m_qualityValue);
+    connect(m_format, &QComboBox::currentIndexChanged, this, [this] {
+        updateQuality();
+        updateNamePreview();
+        updatePreview();
+        updateActions();
+    });
+    connect(m_quality, &QSlider::valueChanged, this, [this] {
+        updateQuality();
+        updateActions();
+    });
 
-    // 4) 输出文件夹
-    auto *targetLay = new QVBoxLayout;
-    targetLay->setContentsMargins(0, 0, 0, 0);
-    targetLay->setSpacing(8);
-    auto *dirGroup = new QButtonGroup(this);
-    auto *radioLay = new QHBoxLayout;
-    radioLay->setContentsMargins(0, 0, 0, 0);
-    radioLay->setSpacing(14);
-    m_dirOriginal = new QRadioButton(tr("保存到原文件夹"), right);
-    m_dirPicture = new QRadioButton(tr("保存到图片文件夹"), right);
-    m_dirCustom = new QRadioButton(tr("保存到："), right);
-    for (QRadioButton *r : {m_dirOriginal, m_dirPicture, m_dirCustom}) {
-        r->setObjectName(QStringLiteral("radio"));
-        r->setCursor(Qt::PointingHandCursor);
-        dirGroup->addButton(r);
-        radioLay->addWidget(r);
-        connect(r, &QRadioButton::toggled, this, &BatchConvertDialog::onTargetChanged);
+    m_rotation = new PopupComboBox(right);
+    m_rotation->setObjectName(QStringLiteral("rotationSelect"));
+    m_rotation->setAccessibleName(tr("旋转"));
+    m_rotation->addItems({tr("不旋转"), tr("逆时针 90°"), tr("顺时针 90°"),
+                          tr("旋转 180°"), tr("按 EXIF 自动旋转")});
+    addRow(format, tr("旋转"))->addWidget(m_rotation, 1);
+    connect(m_rotation, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (m_exif != (index == 4)) refreshPreview();
+        else updatePreview();
+        updateActions();
+    });
+
+    auto *dimensionsRow = addRow(format, tr("尺寸 (px)"));
+    m_widthEdit = new QLineEdit(right);
+    m_heightEdit = new QLineEdit(right);
+    m_widthEdit->setObjectName(QStringLiteral("widthEdit"));
+    m_heightEdit->setObjectName(QStringLiteral("heightEdit"));
+    m_widthEdit->setAccessibleName(tr("宽度"));
+    m_heightEdit->setAccessibleName(tr("高度"));
+    for (QLineEdit *edit : {m_widthEdit, m_heightEdit}) {
+        auto *validator = new QIntValidator(1, 20000, edit);
+        QLocale locale = QLocale::c();
+        locale.setNumberOptions(QLocale::RejectGroupSeparator);
+        validator->setLocale(locale);
+        edit->setValidator(validator);
+        edit->setAlignment(Qt::AlignCenter);
+        edit->setMinimumWidth(65);
+        edit->setToolTip(tr("留空保留原尺寸，可输入 1 至 20000"));
+        connect(edit, &QLineEdit::textChanged, this, [this, edit] {
+            if (m_keepRatio->isChecked() && !edit->text().isEmpty()) {
+                QLineEdit *other = edit == m_widthEdit ? m_heightEdit : m_widthEdit;
+                const QSignalBlocker blocker(other);
+                other->clear();
+            }
+            updatePreview();
+            updateActions();
+        });
     }
-    m_dirCustom->setChecked(true);
-    radioLay->addStretch(1);
-    targetLay->addLayout(radioLay);
+    m_keepRatio = button(right, QStringLiteral("keepRatio"), tr("保持比例"));
+    m_keepRatio->setCheckable(true);
+    connect(m_keepRatio, &QPushButton::toggled, this, [this](bool checked) {
+        m_keepRatio->setIcon(AppIcon::icon(checked ? QStringLiteral("lock-closed")
+                                                  : QStringLiteral("lock-open"),
+                                           UiStyle::fluent::textColor()));
+        if (checked && !m_widthEdit->text().isEmpty()) m_heightEdit->clear();
+        updatePreview();
+        updateActions();
+    });
+    dimensionsRow->addWidget(m_widthEdit, 1);
+    dimensionsRow->addWidget(label(right, {}, QStringLiteral("×")));
+    dimensionsRow->addWidget(m_heightEdit, 1);
+    dimensionsRow->addWidget(m_keepRatio);
 
-    auto *pathLay = new QHBoxLayout;
-    pathLay->setContentsMargins(0, 0, 0, 0);
-    pathLay->setSpacing(8);
-    m_outDir = new QLineEdit(right);
-    m_outDir->setFixedHeight(32);
-    const QDir base = m_files.isEmpty() ? QDir::home() : QFileInfo(m_files.first()).dir();
-    m_outDir->setText(QDir::toNativeSeparators(base.absoluteFilePath(QStringLiteral("converted"))));
+    auto *output = card(column);
+    output->addWidget(label(right, QStringLiteral("sectionTitle"), tr("输出文件夹")));
+    auto *targets = new QHBoxLayout;
+    targets->setSpacing(14);
+    m_dirOriginal = new QRadioButton(tr("原文件夹"), right);
+    m_dirPicture = new QRadioButton(tr("图片文件夹"), right);
+    m_dirCustom = new QRadioButton(tr("自定义"), right);
+    m_dirOriginal->setObjectName(QStringLiteral("dirOriginal"));
+    m_dirPicture->setObjectName(QStringLiteral("dirPicture"));
+    m_dirCustom->setObjectName(QStringLiteral("dirCustom"));
+    for (QRadioButton *target : {m_dirOriginal, m_dirPicture, m_dirCustom}) {
+        target->setCursor(Qt::PointingHandCursor);
+        targets->addWidget(target);
+        connect(target, &QRadioButton::toggled, this, [this](bool checked) {
+            if (checked) updateTarget();
+        });
+    }
+    targets->addStretch(1);
+    output->addLayout(targets);
+    m_outDir = new OutputPathEdit(right);
+    m_outDir->setObjectName(QStringLiteral("outputDir"));
+    m_outDir->setAccessibleName(tr("输出文件夹"));
     m_outDir->setPlaceholderText(tr("选择输出文件夹"));
-    m_browseBtn = new QPushButton(tr("浏览…"), right);
-    m_browseBtn->setFixedHeight(32);
-    m_browseBtn->setCursor(Qt::PointingHandCursor);
+    m_browseBtn = button(right, QStringLiteral("browseOutput"), tr("浏览…"));
+    auto *path = new QHBoxLayout;
+    path->setSpacing(8);
+    path->addWidget(m_outDir, 1);
+    path->addWidget(m_browseBtn);
+    output->addLayout(path);
     connect(m_browseBtn, &QPushButton::clicked, this, &BatchConvertDialog::onBrowse);
-    pathLay->addWidget(m_outDir, 1);
-    pathLay->addWidget(m_browseBtn);
-    targetLay->addLayout(pathLay);
-    addRow(tr("输出文件夹"), targetLay);
+    connect(m_outDir, &QLineEdit::textChanged, this, [this](const QString &value) {
+        if (m_dirCustom->isChecked()) m_customDirectory = value;
+        m_lastOutDir.clear();
+        m_outDir->setToolTip(value);
+        updateActions();
+    });
 
-    // 5) 文件名前缀
-    auto *prefixLay = new QVBoxLayout;
-    prefixLay->setContentsMargins(0, 0, 0, 0);
-    prefixLay->setSpacing(8);
-    m_prefix = new QLineEdit(QStringLiteral("converted_"), right);
-    m_prefix->setFixedHeight(32);
-    prefixLay->addWidget(m_prefix);
-    m_namePreview = new QLabel(right);
+    m_prefix = new QLineEdit(right);
+    m_prefix->setObjectName(QStringLiteral("outputPrefix"));
+    m_prefix->setAccessibleName(tr("文件名前缀"));
+    addRow(output, tr("文件名前缀"))->addWidget(m_prefix, 1);
+    m_namePreview = new ElidedLabel(right);
     m_namePreview->setObjectName(QStringLiteral("namePreview"));
-    m_namePreview->setFixedHeight(28);
-    prefixLay->addWidget(m_namePreview);
-    connect(m_prefix, &QLineEdit::textChanged, this, &BatchConvertDialog::updateNamePreview);
-    addRow(tr("文件名前缀"), prefixLay);
-    rv->addStretch(1);
-    columns->addWidget(right, 1);
+    auto *example = addRow(output, tr("文件名示例"));
+    example->addWidget(m_namePreview, 1);
+    connect(m_prefix, &QLineEdit::textChanged, this, [this] {
+        updateNamePreview();
+        updateActions();
+    });
+    column->setStretch(0, 1);
+    column->setStretch(1, 1);
+    scroll->setWidget(right);
+    right->setAutoFillBackground(false);
+    return scroll;
+}
 
-    bodyLay->addLayout(columns);
-
-    // —— 进度区（转换时才显示）——
-    m_progressArea = new QWidget(body);
-    auto *pv = new QVBoxLayout(m_progressArea);
-    pv->setContentsMargins(0, 15, 0, 0);
-    pv->setSpacing(8);
-    m_progress = new QProgressBar(m_progressArea);
-    m_progress->setObjectName(QStringLiteral("convertProgress"));
-    m_progress->setFixedHeight(5);
-    m_progress->setTextVisible(false);
-    m_progress->setRange(0, qMax(1, m_files.size()));
-    auto *pl = new QHBoxLayout;
-    pl->setContentsMargins(0, 0, 0, 0);
-    pl->setSpacing(0);
-    m_progressText = new QLabel(tr("正在转换…"), m_progressArea);
-    m_progressText->setObjectName(QStringLiteral("progressText"));
-    m_progressCount = new QLabel(QStringLiteral("0 / %1").arg(m_files.size()), m_progressArea);
-    m_progressCount->setObjectName(QStringLiteral("progressCount"));
-    pl->addWidget(m_progressText);
-    pl->addStretch(1);
-    pl->addWidget(m_progressCount);
-    pv->addWidget(m_progress);
-    pv->addLayout(pl);
-    m_progressArea->setVisible(false);
-    bodyLay->addWidget(m_progressArea);
-
-    root->addWidget(body);
-
-    // —— 底部 62px ——
+QWidget *BatchConvertDialog::buildFooter()
+{
     auto *footer = new QWidget(this);
     footer->setObjectName(QStringLiteral("dlgFooter"));
     footer->setFixedHeight(UiStyle::FooterH);
-    auto *fl = new QHBoxLayout(footer);
-    fl->setContentsMargins(18, 0, 18, 0);
-    fl->setSpacing(9);
-    m_resetBtn = new QPushButton(tr("重置"), footer);
-    m_resetBtn->setObjectName(QStringLiteral("btnSubtle"));
-    m_resetBtn->setFixedHeight(32);
-    m_resetBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_resetBtn, &QPushButton::clicked, this, &BatchConvertDialog::onReset);
-    fl->addWidget(m_resetBtn);
-    auto *note = new QLabel(tr("原始文件会保留不变"), footer);
-    note->setObjectName(QStringLiteral("footerNote"));
-    fl->addWidget(note);
-    fl->addStretch(1);
+    auto *layout = new QHBoxLayout(footer);
+    layout->setContentsMargins(18, 0, 18, 0);
+    layout->setSpacing(10);
+    auto *status = new QVBoxLayout;
+    status->setSpacing(5);
+    auto *line = new QHBoxLayout;
+    m_progressText = new ElidedLabel(footer);
+    m_progressText->setObjectName(QStringLiteral("progressText"));
+    m_progressCount = label(footer, QStringLiteral("progressCount"), {});
+    line->addWidget(m_progressText, 1);
+    line->addWidget(m_progressCount);
+    status->addLayout(line);
+    m_progress = new QProgressBar(footer);
+    m_progress->setObjectName(QStringLiteral("convertProgress"));
+    m_progress->setFixedHeight(4);
+    m_progress->setTextVisible(false);
+    m_progress->hide();
+    status->addWidget(m_progress);
+    layout->addLayout(status, 1);
+    layout->setAlignment(status, Qt::AlignVCenter);
+    layout->addSpacing(6);
+    auto *close = button(footer, QStringLiteral("genNeutral"), tr("关闭"));
+    connect(close, &QPushButton::clicked, this, &BatchConvertDialog::reject);
+    layout->addWidget(close);
 
-    auto *closeFooterBtn = new QPushButton(tr("关闭"), footer);
-    closeFooterBtn->setObjectName(QStringLiteral("genNeutral"));
-    closeFooterBtn->setFixedHeight(32);
-    closeFooterBtn->setCursor(Qt::PointingHandCursor);
-    connect(closeFooterBtn, &QPushButton::clicked, this, &QDialog::reject);
-    fl->addWidget(closeFooterBtn);
-
-    m_openFolderBtn = new QPushButton(tr("打开文件夹"), footer);
-    m_openFolderBtn->setObjectName(QStringLiteral("genNeutral"));
-    m_openFolderBtn->setFixedHeight(32);
-    m_openFolderBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_openFolderBtn, &QPushButton::clicked, this, [this]() {
-        QString dir = m_lastOutDir;
-        if (dir.isEmpty() && !m_files.isEmpty()) {
-            dir = QFileInfo(m_files.first()).absolutePath();
-        }
-        if (!dir.isEmpty()) {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
-        }
+    m_openFolderBtn = button(footer, QStringLiteral("openOutput"), tr("打开文件夹"),
+                             QStringLiteral("folder-open"));
+    connect(m_openFolderBtn, &QPushButton::clicked, this, [this] {
+        const QString dir = m_lastOutDir.isEmpty() ? m_outDir->text().trimmed() : m_lastOutDir;
+        if (!dir.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
     });
-    fl->addWidget(m_openFolderBtn);
-
-    m_convertBtn = new QPushButton(tr("开始"), footer);
-    m_convertBtn->setObjectName(QStringLiteral("btnPrimary"));
-    m_convertBtn->setFixedHeight(32);
-    m_convertBtn->setMinimumWidth(86);
-    m_convertBtn->setCursor(Qt::PointingHandCursor);
+    layout->addWidget(m_openFolderBtn);
+    m_convertBtn = button(footer, QStringLiteral("btnPrimary"), tr("开始"));
+    m_convertBtn->setMinimumWidth(112);
     connect(m_convertBtn, &QPushButton::clicked, this, &BatchConvertDialog::onConvertClicked);
-    fl->addWidget(m_convertBtn);
-
-    root->addWidget(footer);
-
-    setFixedWidth(kDlgW);
+    layout->addWidget(m_convertBtn);
+    auto *grip = new QSizeGrip(footer);
+    grip->setFixedSize(12, 12);
+    layout->addWidget(grip, 0, Qt::AlignBottom);
+    return footer;
 }
 
-// ---------------------------------------------------------------------------
-// 批量输入解码：QImageReader 优先（JPEG/PNG/WebP 等原生路径原样保留），
-// HEIC/AVIF/HEIF/HIF 由 QImageReader 兜底给主程序同款 libheif 解码
-// （loadHeifImage，方向由 heif_decode_image 在解码层应用 irot/imir，
-// 与看图路径一致）。两路都失败返回空图，由调用方计失败。
-// ---------------------------------------------------------------------------
-QImage readBatchInput(const QString &path, bool autoTransform)
+void BatchConvertDialog::addFiles(const QStringList &files)
 {
-    if (PsdLoader::isPsdPath(path)) {
-        return PsdLoader::load(path, false).composite;
+    const int before = m_files.size();
+    QSet<QString> known;
+    for (const auto &file : m_files) known.insert(file.toCaseFolded());
+    {
+        const QSignalBlocker blocker(m_fileList);
+        for (const auto &file : files) {
+            if (file.isEmpty()) continue;
+            const QFileInfo info(file);
+            const QString path = info.absoluteFilePath();
+            if (known.contains(path.toCaseFolded())) continue;
+            known.insert(path.toCaseFolded());
+            m_files.append(path);
+            auto *item = new QListWidgetItem(info.fileName(), m_fileList);
+            item->setCheckState(Qt::Checked);
+            item->setSizeHint(QSize(0, 29));
+            item->setToolTip(QDir::toNativeSeparators(path).toHtmlEscaped());
+        }
     }
-    if (SvgLoader::isSvgPath(path)) {
-        return SvgLoader::render(path, QSize(), false);
+    if (m_files.size() > before) {
+        if (before == 0) m_customDirectory = defaultDirectory();
+        m_fileList->setCurrentRow(before);
+        updateTarget();
     }
-    if (ExtraImageLoader::isExtraPath(path)) {
-        return ExtraImageLoader::load(path);
-    }
-    if (isRawFilePath(path)) {
-        return loadRawImage(path, nullptr);
-    }
-    QImageReader reader(path);
-    reader.setAutoTransform(autoTransform);
-    // 门限外的图不转换：批量转换没有降采样选项，解亿级图只会把内存打穿
-    // （BUG-20261127-02），按「读取失败」计进失败名单。
-    if (DecodeLimits::exceeds(reader.size())) {
-        return QImage();
-    }
-    QImage img = reader.read();
-    if (!img.isNull()) {
-        return img;
-    }
-    return loadHeifImage(path, nullptr);
+    refreshQueue();
 }
 
-// ---------------------------------------------------------------------------
-// 首图尺寸 / 预览 / 文件名示例
-// ---------------------------------------------------------------------------
-void BatchConvertDialog::loadSourceInfo()
+void BatchConvertDialog::setCurrentFile(const QString &path)
 {
-    m_srcW = 0;
-    m_srcH = 0;
-    if (!m_files.isEmpty()) {
-        QImageReader reader(m_files.first());
-        QSize sz = reader.size();
-        if (!sz.isValid()) {
-            // HEIC/AVIF 系：QImageReader 读不出尺寸，libheif 全量解码后取值
-            sz = readBatchInput(m_files.first(), true).size();
-        }
-        if (sz.isValid()) {
-            m_srcW = sz.width();
-            m_srcH = sz.height();
+    const QString target = QFileInfo(path).absoluteFilePath();
+    for (int i = 0; i < m_files.size(); ++i) {
+        if (m_files.at(i).compare(target, Qt::CaseInsensitive) == 0) {
+            m_fileList->setCurrentRow(i);
+            return;
         }
     }
-    m_widthEdit->setText(m_srcW > 0 ? QString::number(m_srcW) : QString());
-    m_heightEdit->setText(m_srcH > 0 ? QString::number(m_srcH) : QString());
+}
 
-    refreshPreview();
-    updateQualityEnabled();
-    updateNamePreview();
+QString BatchConvertDialog::currentFile() const
+{
+    return m_files.value(m_fileList->currentRow());
+}
+
+void BatchConvertDialog::refreshQueue()
+{
+    if (m_running) return;
+    m_rows.clear();
+    for (int i = 0; i < m_fileList->count(); ++i) {
+        if (m_fileList->item(i)->checkState() == Qt::Checked) m_rows.append(i);
+    }
+    const bool partial = !m_rows.isEmpty() && m_rows.size() != m_files.size();
+    m_selectAll->setTristate(partial);
+    m_selectAll->setCheckState(partial ? Qt::PartiallyChecked :
+        (m_rows.isEmpty() ? Qt::Unchecked : Qt::Checked));
+    m_selectAll->setEnabled(!m_files.isEmpty());
+    m_fileCaption->setText(tr("已选 %1 / %2").arg(m_rows.size()).arg(m_files.size()));
+    updateActions();
 }
 
 void BatchConvertDialog::refreshPreview()
 {
-    const int row = m_fileList->currentRow();
-    const QString path = m_files.value(row);
-    if (path.isEmpty()) {
-        m_preview->setImage(QImage());
-        return;
-    }
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    const QSize orig = reader.size();
-    QImage img;
-    if (orig.isValid()) {
-        reader.setScaledSize(orig.scaled(QSize(kLeftW, kPreviewH), Qt::KeepAspectRatioByExpanding));
-        img = reader.read();
-    } else {
-        // HEIC/AVIF 系：reader 出不了图，libheif 全量解码后自行缩到预览框
-        img = readBatchInput(path, true);
-        if (!img.isNull()) {
-            img = img.scaled(QSize(kLeftW, kPreviewH),
-                             Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    m_source = {};
+    m_exif = m_rotation->currentIndex() == 4;
+    const QString path = currentFile();
+    m_previewInfo->clear();
+    m_preview->setPreview({}, {}, path.isEmpty() ? tr("没有可转换的图片") : tr("正在预览…"));
+    if (path.isEmpty() || m_loadingPreview) return;
+
+    // 快速按方向键时至多解一张，完成后只处理当前行，避免把大图排满线程池。
+    m_loadingPreview = true;
+    auto *watcher = new QFutureWatcher<BatchConvert::Preview>(this);
+    connect(watcher, &QFutureWatcher<BatchConvert::Preview>::finished, this,
+            [this, watcher, path, exif = m_exif] {
+        m_loadingPreview = false;
+        watcher->deleteLater();
+        if (currentFile() != path || m_exif != exif) {
+            refreshPreview();
+            return;
         }
-    }
-    if (img.isNull()) {
-        m_preview->setNote(tr("无法预览"));
-        return;
-    }
-    m_preview->setImage(img);
+        m_source = watcher->result();
+        updatePreview();
+    });
+    watcher->setFuture(DecodeService::instance().submit(DecodeService::Lane::Heavy,
+        [path, exif = m_exif] { return BatchConvert::preview(path, exif); }));
 }
 
-void BatchConvertDialog::onFileChanged(int row)
+void BatchConvertDialog::updatePreview()
 {
-    Q_UNUSED(row)
-    // 尺寸框是「统一目标尺寸」，不随选中文件改写
-    refreshPreview();
-    updateNamePreview();
+    if (m_loadingPreview) return;
+    const auto config = options();
+    QSize oriented = m_source.original;
+    if (config.rotation == 1 || config.rotation == 2) oriented.transpose();
+    const QSize target = BatchConvert::outputSize(oriented, config);
+    m_widthEdit->setPlaceholderText(target.isEmpty() ? tr("原始") : QString::number(target.width()));
+    m_heightEdit->setPlaceholderText(target.isEmpty() ? tr("原始") : QString::number(target.height()));
+    const bool empty = currentFile().isEmpty();
+    m_preview->setPreview(BatchConvert::rotated(m_source.image, config.rotation), target,
+                          empty ? tr("没有可转换的图片") : tr("无法预览"));
+    QString info;
+    if (!target.isEmpty() && !m_source.image.isNull()) {
+        info = QStringLiteral("%1  %2   →   %3  %4")
+            .arg(QFileInfo(currentFile()).suffix().toUpper(), dimensions(m_source.original),
+                 m_format->currentText(), dimensions(target));
+    }
+    m_previewInfo->setText(info);
+    m_previewInfo->setToolTip(info);
 }
 
 void BatchConvertDialog::updateNamePreview()
 {
-    const int row = m_fileList->currentRow();
-    QString stem = QFileInfo(m_files.value(row >= 0 ? row : 0)).completeBaseName();
-    if (stem.isEmpty()) {
-        stem = QStringLiteral("image");
-    }
-    m_namePreview->setText(m_prefix->text() + stem + QLatin1Char('.') + currentExtension());
+    const QString name = currentFile().isEmpty() ? QStringLiteral("—") :
+                         BatchConvert::outputName(currentFile(), options());
+    m_namePreview->setText(name);
+    m_namePreview->setToolTip(name.toHtmlEscaped());
 }
 
-void BatchConvertDialog::updateQualityEnabled()
+void BatchConvertDialog::updateQuality()
 {
-    const QString ext = currentExtension();
-    const bool lossy = (ext == QLatin1String("jpg") || ext == QLatin1String("webp"));
-    m_quality->setEnabled(lossy);
-    m_qualityValue->setEnabled(lossy);
+    const QString ext = m_format->currentData().toString();
+    const bool adjustable = ext == QLatin1String("jpg") || ext == QLatin1String("webp");
+    m_quality->setEnabled(adjustable);
+    m_quality->setVisible(adjustable);
+    m_qualityValue->setEnabled(adjustable);
+    m_qualityValue->setAlignment((adjustable ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter);
+    m_qualityValue->setText(adjustable ? QStringLiteral("%1%").arg(m_quality->value()) : tr("无损"));
 }
 
-QString BatchConvertDialog::currentExtension() const
+QString BatchConvertDialog::defaultDirectory() const
 {
-    return m_format ? m_format->currentData().toString() : QStringLiteral("png");
+    const QDir base = m_files.isEmpty() ? QDir::home() : QFileInfo(m_files.first()).dir();
+    return QDir::toNativeSeparators(base.absoluteFilePath(QStringLiteral("converted")));
 }
 
-void BatchConvertDialog::onFormatChanged()
+void BatchConvertDialog::updateTarget()
 {
-    updateQualityEnabled();
-    updateNamePreview();
-}
-
-void BatchConvertDialog::onQualityChanged(int value)
-{
-    m_qualityValue->setText(QStringLiteral("%1%").arg(value));
-}
-
-void BatchConvertDialog::onTargetChanged()
-{
-    if (!m_outDir || !m_browseBtn) {
-        return;   // 构建期 setChecked 触发的早期信号
-    }
     const bool custom = m_dirCustom->isChecked();
-    m_outDir->setEnabled(custom);
-    m_browseBtn->setEnabled(custom);
+    m_outDir->setReadOnly(!custom);
+    const QString path = m_dirOriginal->isChecked()
+        ? (currentFile().isEmpty() ? QString() : QFileInfo(currentFile()).absolutePath())
+        : (custom ? m_customDirectory : m_pictureDirectory);
+    m_outDir->setText(QDir::toNativeSeparators(path));
+    m_outDir->setCursorPosition(m_outDir->text().size());
+    updateActions();
 }
 
-// ---------------------------------------------------------------------------
-// 交互
-// ---------------------------------------------------------------------------
 void BatchConvertDialog::onBrowse()
 {
     const QString dir = QFileDialog::getExistingDirectory(this, tr("选择输出文件夹"), m_outDir->text());
-    if (!dir.isEmpty()) {
-        m_outDir->setText(QDir::toNativeSeparators(dir));
-        m_dirCustom->setChecked(true);
-    }
+    if (dir.isEmpty()) return;
+    m_customDirectory = QDir::toNativeSeparators(dir);
+    m_dirCustom->setChecked(true);
+    updateTarget();
 }
 
 void BatchConvertDialog::onReset()
 {
-    m_rot[0]->setChecked(true);
+    m_rotation->setCurrentIndex(0);
+    m_widthEdit->clear();
+    m_heightEdit->clear();
     m_keepRatio->setChecked(true);
     m_format->setCurrentIndex(0);
     m_quality->setValue(90);
     m_prefix->setText(QStringLiteral("converted_"));
+    m_customDirectory = defaultDirectory();
     m_dirCustom->setChecked(true);
-    const QDir base = m_files.isEmpty() ? QDir::home() : QFileInfo(m_files.first()).dir();
-    m_outDir->setText(QDir::toNativeSeparators(base.absoluteFilePath(QStringLiteral("converted"))));
-    loadSourceInfo();
+    updateTarget();
+    updateQuality();
+    updateNamePreview();
+    updatePreview();
 }
 
-QString BatchConvertDialog::resolveOutputDir(const QString &sourceFile) const
+BatchConvert::Options BatchConvertDialog::options() const
 {
-    const QString srcDir = QFileInfo(sourceFile).absolutePath();
-    if (m_dirOriginal->isChecked()) {
-        return srcDir;
-    }
-    if (m_dirPicture->isChecked()) {
-        const QString pic = settingsGet("etc/photo_folder_1");
-        return pic.isEmpty() ? srcDir : QDir::toNativeSeparators(pic);
-    }
-    const QString custom = m_outDir->text().trimmed();
-    return custom.isEmpty() ? srcDir : custom;
+    BatchConvert::Options config;
+    config.rotation = m_rotation->currentIndex();
+    config.bounds = QSize(m_widthEdit->text().toInt(), m_heightEdit->text().toInt());
+    config.keepRatio = m_keepRatio->isChecked();
+    config.extension = m_format->currentData().toString();
+    if (config.extension == QLatin1String("jpg") || config.extension == QLatin1String("webp"))
+        config.quality = m_quality->value();
+    if (!m_dirOriginal->isChecked()) config.directory = QDir::fromNativeSeparators(m_outDir->text().trimmed());
+    config.prefix = m_prefix->text();
+    return config;
 }
 
-// 转换进行中按钮语义切换为「取消」（同步循环靠 processEvents 收到点击）；
-// 空闲时才是「开始」。
+QString BatchConvertDialog::validationError() const
+{
+    if (m_files.isEmpty()) return tr("没有可转换的图片");
+    if (m_rows.isEmpty()) return tr("请勾选要转换的图片");
+    for (const QLineEdit *edit : {m_widthEdit, m_heightEdit}) {
+        if (!edit->text().isEmpty() && !edit->hasAcceptableInput())
+            return tr("留空保留原尺寸，可输入 1 至 20000");
+    }
+    const QString path = m_outDir->text().trimmed();
+    if (m_dirPicture->isChecked() && (path.isEmpty() || !QFileInfo(path).isDir()))
+        return tr("图片文件夹未设置或不可用，请选择其他位置");
+    if (!m_dirOriginal->isChecked() && (path.isEmpty() || !QDir::isAbsolutePath(path)))
+        return tr("请选择完整的输出路径");
+    static const QRegularExpression invalid(QStringLiteral(R"([\\/:*?"<>|\x00-\x1f])"));
+    if (m_prefix->text().contains(invalid)) return tr("文件名前缀包含无效字符");
+    return {};
+}
+
+void BatchConvertDialog::updateActions()
+{
+    if (m_running) return;
+    const QString error = validationError();
+    m_convertBtn->setEnabled(error.isEmpty());
+    m_convertBtn->setText(tr("开始转换"));
+    m_progress->hide();
+    m_progressCount->clear();
+    const QString hint = error.isEmpty() ? tr("保留原图，重名时自动改名") : error;
+    m_progressText->setText(hint);
+    m_progressText->setToolTip(hint);
+    const QString dir = m_lastOutDir.isEmpty() ? m_outDir->text().trimmed() : m_lastOutDir;
+    m_openFolderBtn->setVisible(!dir.isEmpty() && QFileInfo(dir).isDir());
+    m_openFolderBtn->setToolTip(QDir::toNativeSeparators(dir));
+}
+
 void BatchConvertDialog::onConvertClicked()
 {
     if (m_running) {
-        m_cancelRequested = true;
-        m_convertBtn->setEnabled(false);
-        m_convertBtn->setText(tr("正在取消…"));
+        requestCancel();
         return;
     }
-    onConvert();
-}
-
-void BatchConvertDialog::onConvert()
-{
-    if (m_files.isEmpty()) {
-        QMessageBox::information(this, tr("图片转换"), tr("没有可转换的图片。"));
+    if (!validationError().isEmpty()) {
+        updateActions();
         return;
     }
-
-    // —— 锁定参数 ——
-    int rotateIndex = 0;
-    for (int i = 0; i < 5; ++i) {
-        if (m_rot[i]->isChecked()) {
-            rotateIndex = i;
-            break;
-        }
-    }
-    const QString ext = currentExtension();
-    const int quality = (ext == QLatin1String("jpg") || ext == QLatin1String("webp"))
-        ? m_quality->value() : -1;
-    const bool keepRatio = m_keepRatio->isChecked();
-    int targetW = m_widthEdit->text().toInt();
-    int targetH = m_heightEdit->text().toInt();
-    if (targetW > 0 && targetH <= 0 && keepRatio && m_srcW > 0) {
-        targetH = qMax(1, qRound(double(targetW) * m_srcH / m_srcW));
-    }
-    if (targetH > 0 && targetW <= 0 && keepRatio && m_srcH > 0) {
-        targetW = qMax(1, qRound(double(targetH) * m_srcW / m_srcH));
-    }
-    const bool needScale = targetW > 0 || targetH > 0;
-    QString prefix = m_prefix->text();
-    prefix.replace(QLatin1Char('/'), QLatin1Char('_'));
-    prefix.replace(QLatin1Char('\\'), QLatin1Char('_'));
-
-    m_progressArea->setVisible(true);
-    m_progress->setRange(0, m_files.size());
-    m_progress->setValue(0);
-    m_progressText->setText(tr("正在转换…"));
+    m_job = options();
+    m_done = m_failed = 0;
+    m_lastOutDir.clear();
     m_running = true;
     m_cancelRequested = false;
+    m_body->setEnabled(false);
+    m_openFolderBtn->hide();
     m_convertBtn->setText(tr("取消"));
-    if (m_resetBtn) {
-        m_resetBtn->setEnabled(false);
+    m_progress->setRange(0, m_rows.size());
+    m_progress->setValue(0);
+    m_progress->show();
+    const QSignalBlocker blocker(m_fileList);
+    // 清除上一次的标记，包括本次已取消勾选的行。
+    for (int row = 0; row < m_fileList->count(); ++row) {
+        auto *item = m_fileList->item(row);
+        item->setIcon({});
+        item->setText(QFileInfo(m_files.at(row)).fileName());
+        item->setToolTip(QDir::toNativeSeparators(m_files.at(row)).toHtmlEscaped());
     }
-    adjustSize();
-    QApplication::processEvents();
+    convertNext();
+}
 
-    int ok = 0;
-    int failed = 0;
-    for (int i = 0; i < m_files.size(); ++i) {
-        if (m_cancelRequested) {
-            break;
-        }
-        const QString src = m_files.at(i);
-        m_progressCount->setText(QStringLiteral("%1 / %2").arg(i + 1).arg(m_files.size()));
-
-        // 坏 HEIC/AVIF：reader 与 libheif 两路都失败 → img 空 → 计失败，
-        // 后续文件照常处理；autoTransform 仅对 reader 生效（HEIC 方向由
-        // libheif 解码层应用，与看图一致）。
-        QImage img = readBatchInput(src, rotateIndex == 4);
-        if (img.isNull()) {
-            ++failed;
-            m_progress->setValue(i + 1);
-            QApplication::processEvents();
-            continue;
-        }
-
-        // 旋转
-        if (rotateIndex >= 1 && rotateIndex <= 3) {
-            QTransform tf;
-            tf.rotate(rotateIndex == 1 ? -90.0 : (rotateIndex == 2 ? 90.0 : 180.0));
-            img = img.transformed(tf, Qt::SmoothTransformation);
-        }
-
-        // 缩放：保持比例时按宽（或唯一给出的那一维）计算
-        if (needScale) {
-            QSize target(targetW, targetH);
-            if (keepRatio) {
-                if (targetW > 0 && targetH > 0) {
-                    target = img.size().scaled(targetW, targetH, Qt::KeepAspectRatio);
-                } else if (targetW > 0) {
-                    target.setWidth(targetW);
-                    target.setHeight(qMax(1, qRound(double(targetW) * img.height() / img.width())));
-                } else {
-                    target.setHeight(targetH);
-                    target.setWidth(qMax(1, qRound(double(targetH) * img.width() / img.height())));
-                }
-            } else {
-                if (targetW <= 0) target.setWidth(img.width());
-                if (targetH <= 0) target.setHeight(img.height());
-            }
-            if (target != img.size()) {
-                img = img.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-            }
-        }
-
-        // 输出路径：不覆盖原始文件及已有文件（Windows 下忽略大小写比较）
-        QString outDir = resolveOutputDir(src);
-        QDir().mkpath(outDir);
-        const QString stem = prefix + QFileInfo(src).completeBaseName();
-        const QFileInfo srcFi(src);
-        QString outPath = QDir(outDir).absoluteFilePath(stem + QLatin1Char('.') + ext);
-        if (QFileInfo::exists(outPath) || QFileInfo(outPath) == srcFi) {
-            QString candidate = QDir(outDir).absoluteFilePath(
-                stem + QStringLiteral("_converted.") + ext);
-            for (int n = 2; (QFileInfo::exists(candidate) || QFileInfo(candidate) == srcFi) && n < 10000; ++n) {
-                candidate = QDir(outDir).absoluteFilePath(
-                    stem + QStringLiteral("_converted_%1.").arg(n) + ext);
-            }
-            outPath = candidate;
-        }
-        if (img.save(outPath, ext.toLatin1().constData(), quality)) {
-            ++ok;
-            m_lastOutDir = outDir;
-        } else {
-            ++failed;
-        }
-        m_progress->setValue(i + 1);
-        QApplication::processEvents();
-    }
-
-    m_progress->setValue(m_files.size());
-    m_running = false;
-    m_convertBtn->setText(tr("开始"));
-    m_convertBtn->setEnabled(true);
-    if (m_resetBtn) {
-        m_resetBtn->setEnabled(true);
-    }
-
-    if (m_cancelRequested) {
-        m_progressText->setText(tr("已取消：成功 %1 / 共 %2 张")
-                                    .arg(ok)
-                                    .arg(m_files.size()));
+void BatchConvertDialog::convertNext()
+{
+    if (m_done == m_rows.size() || m_cancelRequested) {
+        finish();
         return;
     }
-    m_progressText->setText(tr("转换完成"));
+    const int row = m_rows.at(m_done);
+    const QString path = m_files.at(row);
+    const QString status = tr("正在转换…") + QLatin1Char(' ') + QFileInfo(path).fileName();
+    m_progressText->setText(status);
+    m_progressText->setToolTip(status.toHtmlEscaped());
+    m_progressCount->setText(QStringLiteral("%1 / %2").arg(m_done).arg(m_rows.size()));
+    auto *watcher = new QFutureWatcher<BatchConvert::Result>(this);
+    connect(watcher, &QFutureWatcher<BatchConvert::Result>::finished, this, [this, watcher, row] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        const QSignalBlocker blocker(m_fileList);
+        auto *item = m_fileList->item(row);
+        QString reason;
+        switch (result.error) {
+        case BatchConvert::Error::None: break;
+        case BatchConvert::Error::Read: reason = tr("无法读取图片"); break;
+        case BatchConvert::Error::Size: reason = tr("尺寸过大或内存不足"); break;
+        case BatchConvert::Error::Transform: reason = tr("无法旋转或缩放"); break;
+        case BatchConvert::Error::Folder: reason = tr("无法创建输出文件夹"); break;
+        case BatchConvert::Error::Write: reason = tr("无法写入文件"); break;
+        case BatchConvert::Error::NameConflict: reason = tr("同名文件过多"); break;
+        }
+        if (result.error == BatchConvert::Error::None) {
+            m_lastOutDir = QFileInfo(result.path).absolutePath();
+            item->setIcon(AppIcon::icon(QStringLiteral("checkmark-circle"), UiStyle::apple::okColor()));
+            item->setToolTip(QDir::toNativeSeparators(result.path).toHtmlEscaped());
+        } else {
+            ++m_failed;
+            item->setIcon(AppIcon::icon(QStringLiteral("error-circle"), UiStyle::apple::dangerColor()));
+            item->setText(item->text() + QStringLiteral(" · ") + reason);
+            item->setToolTip(QDir::toNativeSeparators(m_files.at(row)).toHtmlEscaped() + QLatin1Char('\n') + reason);
+        }
+        m_progress->setValue(++m_done);
+        convertNext();
+    });
+    watcher->setFuture(DecodeService::instance().submit(DecodeService::Lane::Heavy,
+        [path, job = m_job] { return BatchConvert::convert(path, job); }));
+}
 
-    QMessageBox::information(this, tr("图片转换"),
-                             tr("成功 %1 / 共 %2 张%3")
-                                 .arg(ok)
-                                 .arg(m_files.size())
-                                 .arg(failed > 0 ? tr("（失败 %1 张）").arg(failed) : QString()));
+void BatchConvertDialog::finish()
+{
+    m_running = false;
+    m_body->setEnabled(true);
+    updateActions();
+    m_progress->show();
+    const QString total = QStringLiteral("%1 / %2").arg(m_done).arg(m_rows.size());
+    m_progressCount->setText(total);
+    const bool cancelled = m_cancelRequested && m_done < m_rows.size();
+    const QString summary = (cancelled ? tr("已取消") : tr("转换完成")) + QStringLiteral(" · ")
+        + tr("成功 %1 张").arg(m_done - m_failed)
+        + (m_failed ? tr("（失败 %1 张）").arg(m_failed) : QString());
+    m_progressText->setText(summary);
+    m_progressText->setToolTip(summary);
+}
+
+void BatchConvertDialog::requestCancel()
+{
+    m_cancelRequested = true;
+    m_convertBtn->setEnabled(false);
+    m_progressText->setText(tr("正在取消…"));
+    m_progressText->setToolTip(tr("处理完当前图片后停止"));
 }
 
 void BatchConvertDialog::reject()
 {
-    if (m_running) {
-        m_cancelRequested = true;
-        m_convertBtn->setEnabled(false);
-        m_progressText->setText(tr("正在取消…"));
-        return;
-    }
-    UiShell::DialogShell::reject();
+    if (m_running) requestCancel();
+    else UiShell::DialogShell::reject();
 }
 
 void BatchConvertDialog::closeEvent(QCloseEvent *event)
 {
     if (m_running) {
-        m_cancelRequested = true;
-        m_convertBtn->setEnabled(false);
-        m_progressText->setText(tr("正在取消…"));
+        requestCancel();
         event->ignore();
-        return;
+    } else {
+        UiShell::DialogShell::closeEvent(event);
     }
-    UiShell::DialogShell::closeEvent(event);
 }
-
-// ---------------------------------------------------------------------------
-// 无边框窗口（paintEvent / 标题栏拖拽）已上移到 UiShell::DialogShell：
-// 三个弹窗共用一份主题底、描边与拖拽实现，这里不再各写一遍。
-// ---------------------------------------------------------------------------

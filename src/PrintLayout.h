@@ -39,7 +39,7 @@ struct Result {
     QRectF imageRectMm;                 // 图像绘制矩形；1:1 时是物理原尺寸，可能越出可打印区
     QRectF clipRectMm;                  // 绘制裁切区（= 可打印区）
     QSizeF effectiveDpi;                // 实际生效 DPI（缺失轴已回落）
-    bool dpiEstimated = false;          // 任一轴缺失 → @96 估算
+    bool dpiEstimated = false;          // 单轴缺失跟随另一轴，双轴缺失按 96 估算
     bool hardMarginClamped = false;     // 用户边距被硬边距下限抬高
     bool clipped = false;               // 1:1 超出可打印区，按边距裁切（不静默缩小）
     bool landscape = false;             // 最终纸张方向

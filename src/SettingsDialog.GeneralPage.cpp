@@ -82,6 +82,8 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     // 会话内可见；另外两项同样是消费即读，一起登记保证「切换即写盘」。
     m_liveChecks.append({ deleteConfirm, "delete_confirm", false, false });
     m_liveChecks.append({ notifyCorner, "notify_corner", false, false });
+    addSwitchRow(sec, tr("灰度打印"), tr("仅影响打印输出，预览保持彩色"),
+                 "print/grayscale", false, false);
 
     // 图像编辑器：原杂项页「常用路径」组里唯一仍留在这里的路径项——它是
     // 「编辑」动作的目标程序，属应用级设置；两个图片文件夹归「浏览」。

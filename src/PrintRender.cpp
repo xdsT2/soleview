@@ -37,23 +37,25 @@ PrintLayout::Input makeInput(const QPrinter &printer, const QSize &imagePixels,
     return in;
 }
 
-void paintPrintPage(QPrinter &printer, const QImage &image,
+bool paintPrintPage(QPrinter &printer, const QImage &image,
                     const PrintLayout::Result &layout)
 {
     const QRect paperDev = printer.paperRect(QPrinter::DevicePixel).toAlignedRect();
-    if (paperDev.isEmpty() || layout.paperRectMm.isEmpty()) {
-        return;
+    if (image.isNull() || paperDev.isEmpty() || layout.paperRectMm.isEmpty()
+        || layout.imageRectMm.isEmpty() || layout.clipRectMm.isEmpty()) {
+        return false;
     }
 
+    // 纸张布局以整纸左上角为原点，QPrinter 的默认绘制原点却已在可打印区。
+    // 只平移一次，避免打印驱动的硬边距再叠加到已经计算好的留白上。
+    const QPointF origin = printer.fullPage() ? QPointF()
+        : printer.pageRect(QPrinter::DevicePixel).topLeft();
     QPainter painter(&printer);
     if (!painter.isActive()) {
-        return;
+        return false;
     }
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    // 逻辑坐标 = 整张纸的设备像素；mm → 设备 的映射只依赖这张纸的宽高，
-    // 与打印机默认 viewport（有的实现只含 pageRect）无关，避免错位/变形。
-    painter.setViewport(paperDev);
-    painter.setWindow(paperDev);
+    painter.translate(-origin);
 
     const double sx = double(paperDev.width()) / layout.paperRectMm.width();
     const double sy = double(paperDev.height()) / layout.paperRectMm.height();
@@ -68,19 +70,29 @@ void paintPrintPage(QPrinter &printer, const QImage &image,
     painter.setClipRect(toDevice(layout.clipRectMm), Qt::ReplaceClip);
     painter.drawImage(toDevice(layout.imageRectMm), image);
     painter.restore();
-    painter.end();
+    return painter.end() && printer.printerState() != QPrinter::Error
+           && printer.printerState() != QPrinter::Aborted;
 }
 
-PrintLayout::Result renderPage(QPrinter &printer, const QImage &image,
-                               double dpiX, double dpiY,
-                               const PrintLayout::MarginsMm &userMargins,
-                               PrintLayout::Mode mode)
+bool paintOutputPage(QPrinter &printer, const QImage &image,
+                     const PrintLayout::Result &layout, bool grayscale)
 {
-    const PrintLayout::Input in = makeInput(printer, image.size(), dpiX, dpiY,
-                                            userMargins, mode);
-    const PrintLayout::Result layout = PrintLayout::compute(in);
-    paintPrintPage(printer, image, layout);
-    return layout;
+    if (!grayscale)
+        return paintPrintPage(printer, image, layout);
+    // 带透明度的图片不能直接转 Grayscale8，否则透明区域的底色会变黑。
+    if (!image.hasAlphaChannel())
+        return paintPrintPage(printer, image.convertToFormat(QImage::Format_Grayscale8), layout);
+    QImage gray = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (gray.isNull() || !gray.bits())
+        return false;
+    for (int y = 0; y < gray.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(gray.scanLine(y));
+        for (int x = 0; x < gray.width(); ++x) {
+            const int level = qGray(line[x]);
+            line[x] = qRgba(level, level, level, qAlpha(line[x]));
+        }
+    }
+    return paintPrintPage(printer, gray, layout);
 }
 
 } // namespace PrintRender

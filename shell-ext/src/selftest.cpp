@@ -662,10 +662,10 @@ int main(int argc, char** argv) {
     printf("--- IContextMenu ---\n");
     const std::wstring wImg = ToWide(argv[2]);
     // 多选用例的第二、三张只是字符串（CF_HDROP 不要求文件真实存在，
-    // 处理器按多选策略只认第一个）
+    // 浏览只取首项，转换必须逐个保留路径）
     const wchar_t* const kMulti[3] = { wImg.c_str(),
                                        L"E:\\__qv_test__\\second.png",
-                                       L"E:\\__qv_test__\\third.png" };
+                                       L"E:\\__qv_test__\\第三 张.png" };
     const wchar_t* const kTxt[1] = { L"E:\\__qv_test__\\note.txt" };
 
     IClassFactory* ccf = nullptr;
@@ -888,7 +888,7 @@ int main(int argc, char** argv) {
             SetEnvironmentVariableW(L"SOLEVIEW_FAKE_MARK", nullptr);
         }
 
-        // ctx-12：多选只取第一张
+        // ctx-12：多选浏览只取第一张，转换包含全部
         hr = E_FAIL;
         if (NewCtxHandler(ccf, kMulti, 3, &ctxMulti)) {
             if (haveFake) {
@@ -906,7 +906,18 @@ int main(int argc, char** argv) {
                                   mark4.find(L"second.png") ==
                                       std::wstring::npos;
                 if (!ok12) DumpMark("ctx-12", hr, mark4, wImg);
-                CTX(ok12, "ctx-12 多选只取第一张");
+                CTX(ok12, "ctx-12 多选浏览只取第一张");
+                SetEnvironmentVariableW(L"SOLEVIEW_FAKE_MARK", wMark.c_str());
+                DeleteFileW(wMark.c_str());
+                ci.lpVerb = "SoleView.Convert";
+                hr = ctxMulti->InvokeCommand(&ci);
+                const std::wstring mark5 = ReadMarkerWait(wMark.c_str(), 10000);
+                SetEnvironmentVariableW(L"SOLEVIEW_FAKE_MARK", nullptr);
+                std::wstring expected = L"--batch";
+                for (const wchar_t* file : kMulti)
+                    expected += std::wstring(L" \"") + file + L"\"";
+                CTX(hr == S_OK && mark5.find(expected) != std::wstring::npos,
+                    "ctx-12b 多选转换完整传入含空格和中文的全部路径");
             } else {
                 printf("SKIP: ctx-12（缺 fake 替身）\n");
             }

@@ -75,22 +75,24 @@ foreach ($view in $views) {
 }
 
 # 3) 上下文菜单 Handler（阶段 1 IContextMenu）：逐扩展名注册
-#    HKLM\Software\Classes\<ext>\shellex\ContextMenuHandlers\SoleView = $CtxClsid。
+#    SystemFileAssociations\<ext> 不依赖当前默认程序的 ProgID。
 #    .ext 键为 32/64 共享视图，写一份即可。
 #    同时清理旧名 ContextMenuHandlers\QuikView（包括 0.5.3 及以前挂在 `*` 下的键），
 #    仅删除值仍指向本产品 $CtxClsid 的那条，避免菜单重复。
 foreach ($ext in $Exts) {
-    $key = "HKLM:\SOFTWARE\Classes\$ext\shellex\ContextMenuHandlers\SoleView"
+    $key = "HKLM:\SOFTWARE\Classes\SystemFileAssociations\$ext\shellex\ContextMenuHandlers\SoleView"
     New-Item -Path $key -Force | Out-Null
     Set-Item -Path $key -Value $CtxClsid
 
-    $legacyExt = "HKLM:\SOFTWARE\Classes\$ext\shellex\ContextMenuHandlers\QuikView"
-    if (Test-Path -LiteralPath $legacyExt) {
-        $val = [string](Get-Item -LiteralPath $legacyExt).GetValue('')
-        if ($val -ieq $CtxClsid) {
-            Remove-Item -LiteralPath $legacyExt -Force
-        } else {
-            Write-Warning "$legacyExt 的值是 '$val'，不是本产品 CLSID，保留不删。"
+    foreach ($oldName in @('SoleView', 'QuikView')) {
+        $legacyExt = "HKLM:\SOFTWARE\Classes\$ext\shellex\ContextMenuHandlers\$oldName"
+        if (Test-Path -LiteralPath $legacyExt) {
+            $val = [string](Get-Item -LiteralPath $legacyExt).GetValue('')
+            if ($val -ieq $CtxClsid) {
+                Remove-Item -LiteralPath $legacyExt -Force
+            } else {
+                Write-Warning "$legacyExt 的值是 '$val'，不是本产品 CLSID，保留不删。"
+            }
         }
     }
 }
