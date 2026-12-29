@@ -53,8 +53,9 @@ if(ENCODER)
     if(NOT result EQUAL 0)
         message(FATAL_ERROR "Ultra HDR test image failed")
     endif()
-    probe("${jpeg}" "tab,hdrpanel,hdrread,hdrmeta,hdrread,hdrmode:1,hdrread,hdrmode:2,hdrread,hdrmode:0,hdrread,hdrmeta,hdrdrag:1,hdrread,hdrrelease,hdrread,hdrmeta" 24600)
-    file(REMOVE "${jpeg}")
+    # --smoke 的命令都从启动时计时。拆开两段，避免长序列中相邻的粗粒度定时器
+    # 合并触发。增益图重解码多留一拍，并在拖动前独立检查滑块已经恢复。
+    probe("${jpeg}" "tab,hdrpanel,hdrread,hdrmeta,noop,hdrread,hdrmode:1,noop,hdrread,hdrmode:2,noop,hdrread,hdrmode:0,hdrread" 21000)
     foreach(expect "0 meta=1 kind=3 ev=0 slider=1 switch=1"
                    "0 meta=0 kind=0 ev=0 slider=0 switch=1"
                    "1 meta=0 kind=3 ev=0 slider=1 switch=0"
@@ -63,7 +64,11 @@ if(ENCODER)
             message(FATAL_ERROR "Gain map switch or mode ignored (${expect}): ${log}")
         endif()
     endforeach()
-    if(NOT log MATCHES "kind=3 ev=1 [^\n]*sample=1 preview=1"
+    probe("${jpeg}" "tab,hdrpanel,hdrread,hdrmeta,noop,hdrread,hdrdrag:1,hdrread,hdrrelease,noop,hdrread,hdrmeta" 18300)
+    file(REMOVE "${jpeg}")
+    if(NOT log MATCHES "mode=0 meta=0 kind=0 ev=0 slider=0"
+       OR NOT log MATCHES "mode=0 meta=1 kind=3 ev=0 slider=1"
+       OR NOT log MATCHES "kind=3 ev=1 [^\n]*sample=1 preview=1"
        OR NOT log MATCHES "kind=3 ev=1 [^\n]*sample=1 preview=0")
         message(FATAL_ERROR "No interactive EV preview, or stale preview after release: ${log}")
     endif()
