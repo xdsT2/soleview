@@ -2,6 +2,7 @@
 // 只服务 --smoke / 环境变量探针；正常看图路径不依赖这些函数。
 
 #include "MainWindow.h"
+#include "LivePlayback.h"
 
 #include "ArchiveKinds.h"
 #include "CommandCatalog.h"
@@ -350,12 +351,7 @@ void MainWindow::updatePanoProbe(const QString &path)
             return;   // 已翻到别的图，旧结果作废
         }
         m_pano = info;
-        if (m_panoChip) {
-            m_panoChip->setActive(info.autoEntry && !m_pictureBorderless);
-            if (m_panoChip->isVisible()) {
-                applyChromeLayout();
-            }
-        }
+        layoutMediaControls();
     });
     // S2.5：全景探测（读头部判等距柱状/球面）收口到共享工作池的 Background 车道。
     watcher->setFuture(DecodeService::instance().submit(DecodeService::Lane::Background,
@@ -367,6 +363,10 @@ void MainWindow::updatePanoProbe(const QString &path)
 // 整张图，命中才显示「实况播放」入口；不命中（含伪 XMP、损坏 livp）安静退出。
 void MainWindow::updateLiveProbe(const QString &path)
 {
+    // 同一张照片在后台换成全分辨率时，保留正在播放的动态片段。
+    if (m_livePlayback->active() && path == m_livePath && !isSpreadMode())
+        return;
+    m_livePlayback->stop();
     const quint64 gen = ++m_liveGen;
     m_livePath = path;
     m_live = LivePhoto::Info();
@@ -399,15 +399,7 @@ void MainWindow::updateLiveProbe(const QString &path)
             return;   // 已翻到别的图，旧结果作废
         }
         m_live = info;
-        if (m_liveChip) {
-            m_liveChip->setActive(info.live && !m_pictureBorderless);
-            if (!info.live) {
-                m_liveChip->setPlaying(false);
-            }
-            if (m_liveChip->isVisible()) {
-                applyChromeLayout();
-            }
-        }
+        layoutMediaControls();
         syncFileBadges();
     });
     watcher->setFuture(DecodeService::instance().submit(DecodeService::Lane::Background,

@@ -1246,20 +1246,31 @@ QStringList Config::repairedCriticalEntries() const
 
 bool Config::checkUpdatesOnStartup() const
 {
-    // 2026-11-12 用户定稿：启动时检查更新默认开。启动 5s 静默发起、24h 限频；
+    // 2026-11-12 用户定稿：启动时检查更新默认开。启动 5s 静默发起；
     // 联网行为仍由该开关控制，用户可在设置页随时关闭。
     return m_settings.value(QStringLiteral("config/check_updates"), true).toBool();
 }
 
 qint64 Config::lastUpdateCheck() const
 {
-    // 每次检查（手动/自动）发起时都会写这个时间戳；自动检查按它做 ≥24h 频控。
+    // 旧版发起请求就写入 last_update_check，无法证明成功。升级后首次重新核实。
+    if (!m_settings.contains(QStringLiteral("etc/last_update_failure")))
+        return 0;
     return m_settings.value(QStringLiteral("etc/last_update_check"), 0).toLongLong();
 }
 
-void Config::setLastUpdateCheck(qint64 secsSinceEpoch)
+qint64 Config::lastUpdateFailure() const
 {
-    m_settings.setValue(QStringLiteral("etc/last_update_check"), secsSinceEpoch);
+    return m_settings.value(QStringLiteral("etc/last_update_failure"), 0).toLongLong();
+}
+
+void Config::recordUpdateCheck(bool success, qint64 secsSinceEpoch)
+{
+    if (success)
+        m_settings.setValue(QStringLiteral("etc/last_update_check"), secsSinceEpoch);
+    else if (!m_settings.contains(QStringLiteral("etc/last_update_failure")))
+        m_settings.remove(QStringLiteral("etc/last_update_check")); // 清理旧版未核实的时间戳
+    m_settings.setValue(QStringLiteral("etc/last_update_failure"), success ? 0 : secsSinceEpoch);
 }
 
 QStringList Config::favorites() const

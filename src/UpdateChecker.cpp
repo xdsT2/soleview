@@ -1,6 +1,7 @@
 #include "UpdateChecker.h"
 
 #include "Config.h"
+#include "UpdateSource.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -10,9 +11,6 @@
 #include <QEvent>
 #include <QFontMetrics>
 #include <QHash>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
 #include <QList>
 #include <QMouseEvent>
 #include <QNetworkAccessManager>
@@ -54,28 +52,6 @@ namespace {
 constexpr int kTimeoutMs = 8000;
 // 响应体大小上限（1 MB，防止恶意或异常响应耗尽内存）
 constexpr qint64 kMaxUpdateBodyBytes = 1024 * 1024;
-// 自动检查频控：≥24h
-constexpr qint64 kAutoCheckIntervalSecs = 24 * 60 * 60;
-
-bool isSafeReleaseUrl(const QString &raw, bool allowAnyHttpsHost)
-{
-    const QUrl u(raw);
-    if (!u.isValid() || u.host().isEmpty()) {
-        return false;
-    }
-    if (u.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0) {
-        return false;
-    }
-    if (!allowAnyHttpsHost) {
-        const QString h = u.host();
-        if (h.compare(QLatin1String("github.com"), Qt::CaseInsensitive) != 0
-            && !h.endsWith(QLatin1String(".github.com"), Qt::CaseInsensitive)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 #ifndef SOLEVIEW_VERSION
 #ifdef QUIKVIEW_VERSION
 #define SOLEVIEW_VERSION QUIKVIEW_VERSION
@@ -83,18 +59,6 @@ bool isSafeReleaseUrl(const QString &raw, bool allowAnyHttpsHost)
 #define SOLEVIEW_VERSION "0.0.0"
 #endif
 #endif
-
-QUrl updateUrl()
-{
-    // 测试逃生口：上游仓库还没有 Release 时，用 SOLEVIEW_UPDATE_URL（兼容 QUIKVIEW_UPDATE_URL）
-    // 指向任意公开仓库的 releases/latest，验证解析/比较链路。正常用户不会设置。
-    QByteArray override = qgetenv("SOLEVIEW_UPDATE_URL");
-    if (override.isEmpty())
-        override = qgetenv("QUIKVIEW_UPDATE_URL");
-    if (!override.isEmpty())
-        return QUrl(QString::fromUtf8(override));
-    return QUrl(QStringLiteral("https://api.github.com/repos/xdsT2/soleview/releases/latest"));
-}
 
 QString displayVersion(const QString &tag)
 {
@@ -357,47 +321,50 @@ UpdateChecker &UpdateChecker::instance()
 
 bool UpdateChecker::check(Mode mode)
 {
-    if (!m_nam || m_reply) {
-        qDebug() << "[update] ignored: unavailable or request in flight";
+    if (!m_nam)
         return false;
+    const bool manual = mode == Mode::Manual;
+    if (m_reply) {
+        // 用户点按钮时后台请求可能已经在途。共用这次结果，失败时也给出提示。
+        if (manual)
+            m_manual = true;
+        return manual;
     }
-
-    const bool manual = (mode == Mode::Manual);
-    const qint64 now = QDateTime::currentSecsSinceEpoch();
-    if (!manual) {
-        const qint64 last = Config::instance().lastUpdateCheck();
-        const qint64 age = now - last;
-        if (last > 0 && age >= 0 && age < kAutoCheckIntervalSecs) {
-            qDebug() << "[update] auto check skipped:" << age << "s since last check";
-            return false;
-        }
-    }
+    const Config &cfg = Config::instance();
+    if (!manual && !UpdateSource::due(QDateTime::currentSecsSinceEpoch(),
+                                      cfg.lastUpdateCheck(), cfg.lastUpdateFailure()))
+        return false;
 
     m_manual = manual;
     m_timedOut = false;
-    // 发起即记时间戳（失败也算一次），避免失败后每次启动都重试。
-    // 手动检查同样记录：紧跟其后的启动自动检查不会重复发请求。
-    Config::instance().setLastUpdateCheck(now);
+    m_timeout->start();   // 两个来源共用一次检查的 8s 总预算
+    QByteArray custom = qgetenv("SOLEVIEW_UPDATE_URL");
+    if (custom.isEmpty())
+        custom = qgetenv("QUIKVIEW_UPDATE_URL");
+    if (custom.isEmpty())
+        request(Source::Web, UpdateSource::latest());
+    else
+        request(Source::Custom, QUrl(QString::fromUtf8(custom)));
+    return true;
+}
 
-    const QUrl url = updateUrl();
+void UpdateChecker::request(Source source, const QUrl &url)
+{
+    m_source = source;
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader,
                   QStringLiteral("SoleView/%1").arg(QStringLiteral(SOLEVIEW_VERSION)));
-    req.setRawHeader("Accept", "application/vnd.github+json");
-    req.setTransferTimeout(kTimeoutMs);
+    req.setRawHeader("Accept", source == Source::Web ? "application/json" : "application/vnd.github+json");
+    req.setTransferTimeout(source == Source::Web ? 5000 : kTimeoutMs);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                     QNetworkRequest::NoLessSafeRedirectPolicy);
-
-    qDebug() << "[update] request ->" << url.toString()
-             << (manual ? "(manual)" : "(auto)");
+                     source == Source::Custom ? QNetworkRequest::NoLessSafeRedirectPolicy
+                                              : QNetworkRequest::ManualRedirectPolicy);
+    qDebug() << "[update] request ->" << url.host() << (m_manual ? "(manual)" : "(auto)");
     m_reply = m_nam->get(req);
-    connect(m_reply, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64) {
-        if (got > kMaxUpdateBodyBytes && m_reply) {
-            m_reply->abort();
-        }
+    connect(m_reply, &QNetworkReply::readyRead, this, [this, reply = m_reply] {
+        if (reply == m_reply && reply->bytesAvailable() > kMaxUpdateBodyBytes)
+            reply->abort();
     });
-    m_timeout->start();
-    return true;
 }
 
 void UpdateChecker::onTimeout()
@@ -413,71 +380,39 @@ void UpdateChecker::onReplyFinished()
 {
     if (!m_reply)
         return;
-    m_timeout->stop();
-
     QNetworkReply *reply = m_reply;
     m_reply = nullptr;
-
-    const bool manual = m_manual;
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    const QNetworkReply::NetworkError err = reply->error();
-    const bool overLimit = reply->bytesAvailable() > kMaxUpdateBodyBytes;
-    // abort() 之后 reply 已关闭，readAll 会打 "device not open" 警告；失败路径不需要 body。
-    const QByteArray body = (m_timedOut || overLimit || err != QNetworkReply::NoError)
-                                ? QByteArray()
-                                : reply->read(kMaxUpdateBodyBytes + 1);
+    const auto err = reply->error();
+    UpdateSource::Release release;
+    if (!m_timedOut && err == QNetworkReply::NoError
+        && reply->bytesAvailable() <= kMaxUpdateBodyBytes) {
+        const QUrl location = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+        release = UpdateSource::parse(status, location, reply->readAll(), m_source == Source::Custom);
+    }
     reply->deleteLater();
 
-    // GitHub 的 /releases/latest 只返回正式版：仓库只有 Pre-release（或从未发版）
-    // 时返回 404。对用户就是「没有可用的新正式版」，不是网络故障。
-    if (status == 404) {
-        qDebug() << "[update] HTTP 404 (no stable release) -> up to date";
-        emit upToDate(manual);
-        emit finished(manual);
-        return;
+    if (release.tag.isEmpty()) {
+        qDebug() << "[update] no verified version, status" << status << "error" << err;
+        if (m_source == Source::Web && !m_timedOut && m_timeout->remainingTime() > 0) {
+            request(Source::Api, UpdateSource::api());
+            return;
+        }
     }
 
-    if (m_timedOut || overLimit || body.size() > kMaxUpdateBodyBytes
-        || err != QNetworkReply::NoError || status < 200 || status >= 300) {
-        qDebug() << "[update] failed: timedOut=" << m_timedOut
-                 << "error=" << err << "status=" << status;
+    m_timeout->stop();
+    const bool manual = m_manual;
+    Config::instance().recordUpdateCheck(!release.tag.isEmpty(), QDateTime::currentSecsSinceEpoch());
+    if (release.tag.isEmpty()) {
         emit checkFailed(manual);
-        emit finished(manual);
-        return;
+    } else {
+        const bool newer = isNewer(release.tag, QStringLiteral(SOLEVIEW_VERSION));
+        qDebug() << "[update] latest tag =" << release.tag << "newer =" << newer;
+        if (newer)
+            emit updateAvailable(displayVersion(release.tag), release.page, manual);
+        else
+            emit upToDate(manual);
     }
-
-    QJsonParseError perr {};
-    const QJsonDocument doc = QJsonDocument::fromJson(body, &perr);
-    if (perr.error != QJsonParseError::NoError || !doc.isObject()) {
-        qDebug() << "[update] failed: bad JSON" << perr.errorString();
-        emit checkFailed(manual);
-        emit finished(manual);
-        return;
-    }
-    const QJsonObject obj = doc.object();
-    const QString tag = obj.value(QStringLiteral("tag_name")).toString().trimmed();
-    QString url = obj.value(QStringLiteral("html_url")).toString().trimmed();
-    const bool hasOverride = !qgetenv("SOLEVIEW_UPDATE_URL").isEmpty()
-                             || !qgetenv("QUIKVIEW_UPDATE_URL").isEmpty();
-    if (!isSafeReleaseUrl(url, hasOverride)) {
-        url.clear();
-    }
-    if (tag.isEmpty()) {
-        qDebug() << "[update] failed: no tag_name in response";
-        emit checkFailed(manual);
-        emit finished(manual);
-        return;
-    }
-
-    const QString current = QStringLiteral(SOLEVIEW_VERSION);
-    const bool newer = isNewer(tag, current);
-    qDebug() << "[update] latest tag =" << tag << "current =" << current
-             << "newer =" << newer;
-
-    if (newer)
-        emit updateAvailable(displayVersion(tag), url, manual);
-    else
-        emit upToDate(manual);
     emit finished(manual);
 }
 
@@ -531,7 +466,7 @@ UpdateNotifier::UpdateNotifier(QWidget *fallbackAnchor, QObject *parent)
         if (!manual)
             return;
         if (QWidget *anchor = targetAnchor())
-            new UpdateToast(anchor, tr("检查失败，请检查网络"), QString());
+            new UpdateToast(anchor, tr("暂时无法获取版本，请稍后重试"), QString());
     });
 }
 

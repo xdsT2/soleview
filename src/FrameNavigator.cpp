@@ -53,6 +53,15 @@ void FrameNavigator::open(const QString &path)
         // P0 自动播放：GIF、MNG。多页 TIFF 保持手动逐帧（扫描件自动翻页是干扰）。
         m_animatable = (suffix == QLatin1String("gif")
                         || suffix == QLatin1String("mng"));
+        if (suffix == QLatin1String("gif")) {
+            // 首帧已随静图显示。让 GIF 读取器也到达首帧，得到它实际的停留时间。
+            m_gifFrame = reader->read();
+            if (m_gifFrame.isNull()) {
+                clear();
+                return;
+            }
+            m_lastDelay = reader->nextImageDelay();
+        }
         return;
     }
 
@@ -84,6 +93,7 @@ void FrameNavigator::clear()
     m_reader = nullptr;
     m_cachedFrames.clear();
     m_cachedDelays.clear();
+    m_gifFrame = {};
     m_index = 0;
     m_count = 0;
     m_lastDelay = 0;
@@ -125,17 +135,33 @@ QImage FrameNavigator::frameAt(int index)
     if (index >= m_count) {
         return QImage();
     }
-    // GIF 的 jumpToImage() 不支持向后/原地跳转：若目标 <= 当前帧，直接重建 reader，
-    // 否则 ignore 返回值的 read() 会读出下一帧。
+    // GIF 的增量帧依赖前序处置与合成。顺读到目标，回拖才重建，重复请求不多读。
+    if (isGif()) {
+        if (index < m_index) {
+            const auto path = m_reader->fileName();
+            delete m_reader;
+            m_reader = new QImageReader(path);
+            m_reader->setAutoTransform(true);
+            m_index = -1;
+        }
+        while (m_index < index) {
+            const QImage next = m_reader->read();
+            if (next.isNull())
+                return {};
+            m_gifFrame = next;
+            ++m_index;
+            m_lastDelay = m_reader->nextImageDelay();
+        }
+        return m_gifFrame;
+    }
+    // 其它动图回退时重建 reader。
     if (index <= m_index && m_animatable) {
         const QString path = m_reader->fileName();
         delete m_reader;
         m_reader = new QImageReader(path);
         m_reader->setAutoTransform(true);
     }
-    // 先尝试在现有 reader 上跳转：TIFF 支持随机访问，GIF 支持向前跳。
-    // 注意 GIF 的 jumpToImage() 返回 false 但向前跳仍生效，故不单独靠返回值判定，
-    // 仅在非动图或跳后帧号不对且 read() 失败时兜底重建。
+    // TIFF 支持随机访问。
     const bool jumped = m_reader->jumpToImage(index);
     if (!jumped && !m_animatable && m_reader->currentImageNumber() != index) {
         const QString path = m_reader->fileName();

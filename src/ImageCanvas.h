@@ -79,6 +79,7 @@ public:
     void replacePixmapInPlace(const QPixmap &pixmap, bool animated = false);
     QPointF viewCenterNormalized() const;
     QRect imageViewportRect() const;
+    void setLiveFrame(const QImage &frame);
     // K3 T4：视口预热用只读几何（原图像素坐标 + 当前有效倍率）。
     QRectF visibleSceneRect() const
     {
@@ -100,6 +101,7 @@ public:
         // §12.2：捕获时 item 几何宽度（overview 态约 2048）。QGraphicsView::scale()
         // 是场景单位，装源后几何变 32000，必须按几何比换算才能保持视觉尺度连续。
         qreal oldGeomWidth = 0.0;
+        bool fitWidth = false;
     };
     // 视觉尺度连续换算（纯函数、单测可直调）：scaleAfter = scale × oldW/newW。
     // 几何非法时返回 fallbackScale（降级保当前 transform，绝不 fitInView）。
@@ -419,6 +421,7 @@ private:
     QRectF m_shadowCacheRect;           // 缓存对应的场景外接框
     bool m_shadowCacheLight = false;    // 缓存生成时的主题（变了就重建）
     int m_interp = InterpBicubic;
+    QImage m_liveFrame;          // 仅作播放覆盖，原始静图及视口保持不变
     QPixmap m_sourcePixmap;      // 未经 Lanczos 预处理的原图，缩放变化时按它重算
     // 显示器 ICC SDR 验证版：sRGB 显示图 → 当前屏幕 profile（ACM 开启的
     // 屏幕跳过，避免与系统合成转换叠加）。非 Windows / 开关关 = 原样返回。

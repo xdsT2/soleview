@@ -3,7 +3,9 @@
 #include <QImage>
 #include <QSize>
 #include <QString>
-#include <QTemporaryDir>
+#include <memory>
+
+class QProcess;
 
 // 实况视频只读解码器（B1 / Issue #12，soleview-live 专属）。
 // ---------------------------------------------------------------------------
@@ -12,7 +14,7 @@
 // 时间戳 seek 与逐帧步进。
 //
 // 兜底：MF 打不开（最常见原因是系统未安装 HEVC 视频扩展，.mov/HEVC 直接报错）
-// 时探测 PATH 里的 ffmpeg.exe 做逐帧抽取；两者都不可用就返回清晰的中文原因，
+// 时探测 PATH 里的 ffmpeg.exe 做连续解码；两者都不可用就返回清晰的中文原因，
 // 由窗口提示改用「导出动态视频…」，绝不崩溃、不黑屏卡死。
 //
 // 句柄纪律：close() 与析构必须立刻释放 IMFSourceReader、配对 MFShutdown /
@@ -62,7 +64,8 @@ private:
     // 只读一帧（不移动、不 seek）：供 frameAt / stepFrame 的顺序挑选使用。
     QImage readMfSample(qint64 *tsOut, bool *atEnd, QString *error);
     QImage seekByReopen(qint64 targetMs, QString *error);
-    QImage readFfmpeg(qint64 ms, QString *error);
+    QImage readFfmpeg(qint64 ms, QString *error, bool *atEnd = nullptr);
+    void stopFfmpeg();
     void releaseMf();
 
     Backend m_backend = Backend::None;
@@ -70,7 +73,9 @@ private:
     QString m_path;
     QString m_tempVideo;
     QString m_ffmpeg;
-    QTemporaryDir m_ffTemp;
+    std::unique_ptr<QProcess> m_ffStream;
+    qint64 m_ffStart = 0;
+    int m_ffIndex = 0;
     QSize m_frameSize;
     qint64 m_durationMs = 0;
     double m_fps = 25.0;

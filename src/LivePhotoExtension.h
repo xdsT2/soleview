@@ -51,11 +51,6 @@ public:
     void cancelInstall();
     bool uninstall(QString *error);
 
-    // 启动组件进程：分参数传递（--image），中文与带空格路径不靠引号拼接。
-    // 组件自己用 LivePhoto::probeFile 复核来源，因此这里不传偏移/长度；
-    // 文件在探测后被改动也不会让组件切到错误的字节段。
-    bool launch(const QString &imagePath, QString *error);
-
     static QString exePath();
     static QString versionFilePath();
     static bool versionCompatible(const QString &componentVersion);

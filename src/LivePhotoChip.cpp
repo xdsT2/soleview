@@ -29,8 +29,7 @@ LivePhotoChip::LivePhotoChip(QWidget *parent)
     setFocusPolicy(Qt::NoFocus);
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover, true);
-    setToolTip(tr("播放这张实况照片的动态片段，并可逐帧选存（可选组件）"));
-    setAccessibleName(tr("实况播放"));
+    setGif(false);
     m_breathTimer = new QTimer(this);
     m_breathTimer->setInterval(16);
     connect(m_breathTimer, &QTimer::timeout, this, [this]() {
@@ -43,9 +42,25 @@ LivePhotoChip::LivePhotoChip(QWidget *parent)
     hide();
 }
 
+void LivePhotoChip::setGif(bool gif)
+{
+    if (gif == m_gif && !accessibleName().isEmpty())
+        return;
+    m_gif = gif;
+    setToolTip(gif ? tr("播放一遍 GIF，结束后返回首帧")
+                   : tr("播放这张实况照片的动态片段，并可逐帧选存（可选组件）"));
+    setAccessibleName(gif ? tr("播放 GIF") : tr("实况播放"));
+    if (m_active) {
+        setFixedSize(sizeHint());
+        update();
+    }
+}
+
 QString LivePhotoChip::currentLabel() const
 {
-    return m_playing ? tr("正在播放实况…") : tr("实况播放");
+    if (m_gif)
+        return tr("播放 GIF");
+    return m_playing ? tr("正在加载实况…") : tr("播放实况");
 }
 
 QSize LivePhotoChip::sizeHint() const

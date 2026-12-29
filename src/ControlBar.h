@@ -128,6 +128,7 @@ signals:
     void nextFolderClicked();
     void pageRequested(int index);
     void pagePreviewRequested(int index);
+    void pageHistoryRequested(const QPoint &anchor);
     // 自定义布局里的普通命令按钮：key 交给宿主换算成已有命令，不新增命令体系。
     void commandRequested(const QString &key);
     // 已收进「更多」的命令集合需要弹菜单：宿主在此锚点上方弹出，内容由
@@ -203,7 +204,6 @@ private:
     int m_pageCount = 0;         // 0 = 未打开；1 = 单张（滑杆禁用）
     QString m_currentFileName;   // #115：滑条浮标里的当前文件名
     QPointF m_capsulePointer{-1, -1};
-    int m_pressPage = 1;
     QString m_zoomText = QStringLiteral("100%");
     int m_zoomKind = 1;          // 0=自定义比例 1=原始 100% 2=适合窗口
     // 档位文字交叉淡化：胶囊宽度固定，只做内容淡化，不做伸缩。

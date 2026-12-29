@@ -300,6 +300,8 @@ add_executable(soleview WIN32
     src/LivePhotoExtension.h
     src/LivePhotoChip.cpp
     src/LivePhotoChip.h
+    src/LivePlayback.cpp
+    src/LivePlayback.h
     # HDR/EXR 线性场景光 → SDR 预览（需求池 I3-2）：解码与曲线独立成文件，
     # 全景组件 soleview-pano 也编译这两个，保证平面与球面同一次色调映射。
     src/HdrPreview.cpp
@@ -419,6 +421,10 @@ add_executable(soleview WIN32
     src/ViewerPopup.h
     src/MainWindow.TopMenus.cpp
     src/MainWindow.Hamburger.cpp
+    src/MainWindow.History.cpp
+    src/BrowseHistory.h
+    src/MainWindow.Live.cpp
+    src/MainWindow.PlaybackSmoke.cpp
     src/MainWindow.ContextMenu.cpp
     src/MainWindow.MenuShortcuts.cpp
     src/ViewerMenuActions.h
@@ -430,6 +436,7 @@ add_executable(soleview WIN32
     src/SaveMetadata.cpp
     src/UpdateChecker.cpp
     src/UpdateChecker.h
+    src/UpdateSource.h
     # 360° 全景（派单 2026-11-20）：GPano 识别在主程序内（只读头部、零渲染），
     # 球形渲染与交互在独立进程 soleview-pano（见下方 target）。
     src/PanoMetadata.cpp
@@ -725,6 +732,8 @@ soleview_reset_integrity_label(soleview-pano)
 # ===========================================================================
 add_executable(soleview-live WIN32
     src/live/main.cpp
+    src/live/LiveStream.cpp
+    src/live/LiveStream.h
     src/live/LiveWindow.cpp
     src/live/LiveWindow.h
     src/live/LiveVideoDecoder.cpp
@@ -749,6 +758,8 @@ set_target_properties(soleview-live PROPERTIES
     OUTPUT_NAME "soleview-live"
     WIN32_EXECUTABLE TRUE
 )
+# 本地构建沿用安装版的组件版本判定，直接启动构建目录里的查看器也可原位播放。
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:soleview-live>/live-version.txt" CONTENT "${PROJECT_VERSION}\n")
 if(WIN32)
     target_sources(soleview-live PRIVATE resources/live.rc resources/live.qrc)
     set_source_files_properties(resources/live.rc PROPERTIES
@@ -1325,6 +1336,16 @@ if(BUILD_TESTING)
     add_test(NAME update-toast.pure COMMAND soleview-update-toast-test)
     soleview_reset_integrity_label(soleview-update-toast-test)
 
+    add_executable(soleview-update-check-test
+        tests/unit/update_check_test.cpp
+        src/UpdateChecker.cpp
+        src/Config.cpp
+        src/DockLayout.cpp)
+    target_include_directories(soleview-update-check-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+    target_link_libraries(soleview-update-check-test PRIVATE Qt6::Widgets Qt6::Network)
+    add_test(NAME update-check.local COMMAND soleview-update-check-test)
+    soleview_reset_integrity_label(soleview-update-check-test)
+
     # #6 无损保存独立按钮：pending 态三样式 × 三档可见性 / 落位 / 命中区回归（离屏控件实测）。
     add_executable(soleview-dock-savepending-test
         tests/unit/dock_savepending_test.cpp
@@ -1385,6 +1406,7 @@ if(BUILD_TESTING)
     # UiStyle::polishMenu 走 DwmSetWindowAttribute（磨砂材质），必须链 dwmapi。
     target_link_libraries(soleview-ctxmenu-mouse-click-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui dwmapi)
     add_test(NAME ctxmenu-mouse-click.pure COMMAND soleview-ctxmenu-mouse-click-test)
+    add_test(NAME hamburger-submenu.pure COMMAND soleview-ctxmenu-mouse-click-test --submenus)
     soleview_reset_integrity_label(soleview-ctxmenu-mouse-click-test)
 
     # #98 / #99 回归：CtxMenu 自绘宽度口径。无快捷区时窗口不得窄于 Qt 的
@@ -1614,6 +1636,19 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME livephoto-decoder.pure COMMAND soleview-livephoto-decoder-test)
     soleview_reset_integrity_label(soleview-livephoto-decoder-test)
+
+    add_test(NAME livephoto-inline.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DHELPER=$<TARGET_FILE:soleview-live>
+            -DWORK_ROOT=${CMAKE_BINARY_DIR} -DVERSION=${PROJECT_VERSION}
+            -P ${CMAKE_SOURCE_DIR}/tests/live_inline.cmake)
+    set_tests_properties(livephoto-inline.smoke PROPERTIES TIMEOUT 45 SKIP_REGULAR_EXPRESSION "SKIP:")
+
+    add_test(NAME gif-inline.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR}
+            -P ${CMAKE_SOURCE_DIR}/tests/gif_inline.cmake)
+    set_tests_properties(gif-inline.smoke PROPERTIES TIMEOUT 35 SKIP_REGULAR_EXPRESSION "SKIP:")
 
     # Issue #56：SVG intrinsic size / 栅格硬上限 / 缩放落点防抖纯逻辑（无窗口）。
     add_executable(soleview-svg-intrinsic-test

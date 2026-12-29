@@ -940,6 +940,62 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>浏览记录</source>
+            <translation>Verlauf</translation>
+        </message>
+        <message>
+            <source>进度条跳转记录</source>
+            <translation>Sprungverlauf</translation>
+        </message>
+        <message>
+            <source>暂无浏览记录</source>
+            <translation>Noch kein Verlauf</translation>
+        </message>
+        <message>
+            <source>已关闭浏览记录</source>
+            <translation>Verlauf deaktiviert</translation>
+        </message>
+        <message>
+            <source>清空记录</source>
+            <translation>Verlauf löschen</translation>
+        </message>
+        <message>
+            <source>已清空浏览记录和跳转记录</source>
+            <translation>Verlauf und Sprungverlauf gelöscht</translation>
+        </message>
+        <message>
+            <source>第 %1 张 · %2</source>
+            <translation>Bild %1 · %2</translation>
+        </message>
+        <message>
+            <source>这张图片已不在当前列表中</source>
+            <translation>Dieses Bild ist nicht mehr in der Liste</translation>
+        </message>
+        <message>
+            <source>暂无跳转记录</source>
+            <translation>Noch keine Sprünge</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」安装匹配的实况照片组件</source>
+            <translation>Passendes Live-Photo-Modul unter Einstellungen → Erweiterungen installieren</translation>
+        </message>
+        <message>
+            <source>保存当前帧</source>
+            <translation>Aktuelles Einzelbild speichern</translation>
+        </message>
+        <message>
+            <source>PNG 图片 (*.png)</source>
+            <translation>PNG-Bild (*.png)</translation>
+        </message>
+        <message>
+            <source>无法保存当前帧，请换一个文件名或位置</source>
+            <translation>Speichern fehlgeschlagen. Anderen Namen oder Ordner wählen.</translation>
+        </message>
+        <message>
+            <source>当前帧已保存</source>
+            <translation>Einzelbild gespeichert</translation>
+        </message>
+        <message>
             <source>未打开图片</source>
             <translation>Kein Bild geöffnet</translation>
         </message>
@@ -2851,6 +2907,14 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>检查成功后间隔 24 小时，失败后间隔 1 小时</source>
+            <translation>Erneut nach 24 Stunden prüfen, bei Fehlern nach 1 Stunde</translation>
+        </message>
+        <message>
+            <source>启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。</source>
+            <translation>Beim Start online nach stabilen Versionen suchen und Updates melden. Eine manuelle Suche ist jederzeit möglich.</translation>
+        </message>
         <message>
             <source>一级主菜单</source>
             <translation>Hauptmenü</translation>
@@ -5086,6 +5150,10 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
         <context>
         <name>UpdateNotifier</name>
         <message>
+            <source>暂时无法获取版本，请稍后重试</source>
+            <translation>Versionsinformationen nicht verfügbar. Später erneut versuchen.</translation>
+        </message>
+        <message>
             <source>发现新版本 %1</source>
             <translation>Neue Version %1 gefunden</translation>
         </message>
@@ -5609,6 +5677,22 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
     <context>
         <name>MenuHints</name>
         <message>
+            <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
+            <translation>Zuletzt angesehene Bilder erneut öffnen oder zum Ausgangspunkt eines Sprungs zurückkehren</translation>
+        </message>
+        <message>
+            <source>返回最近六次跳转前的位置，也可右键单击底部进度条</source>
+            <translation>Zu einer der letzten sechs Positionen zurückkehren. Auch per Rechtsklick auf den unteren Regler.</translation>
+        </message>
+        <message>
+            <source>清空浏览记录和跳转记录，保留图片与书签</source>
+            <translation>Beide Verläufe löschen und Bilder und Lesezeichen behalten</translation>
+        </message>
+        <message>
+            <source>打开图片后，可在这里重新查看</source>
+            <translation>Zuvor geöffnete Bilder hier erneut ansehen</translation>
+        </message>
+        <message>
             <source>选择要打开的图片或文件夹</source>
             <translation>Bild oder Ordner zum Öffnen auswählen.</translation>
         </message>
@@ -6067,6 +6151,133 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
         <message>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>Untere Steuerleiste auch dann anzeigen, wenn der Mauszeiger sie verlässt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::ControlBar</name>
+        <message>
+            <source>%1 · 右键查看跳转记录</source>
+            <translation>%1 · Rechtsklick für Sprungverlauf</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoChip</name>
+        <message>
+            <source>播放 GIF</source>
+            <translation>GIF abspielen</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>GIF einmal abspielen und zum ersten Bild zurückkehren</translation>
+        </message>
+        <message>
+            <source>播放实况</source>
+            <translation>Live abspielen</translation>
+        </message>
+        <message>
+            <source>正在加载实况…</source>
+            <translation>Laden…</translation>
+        </message>
+        <message>
+            <source>实况播放</source>
+            <translation>Live-Photo-Wiedergabe</translation>
+        </message>
+        <message>
+            <source>播放这张实况照片的动态片段，并可逐帧选存（可选组件）</source>
+            <translation>Clip abspielen und Einzelbilder speichern (optionales Modul)</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>GIF beenden und zum ersten Bild zurückkehren (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Animationssteuerung</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Zurück, Wiedergabe oder Pause, weiter, speichern, GIF beenden und Schieberegler</translation>
+        </message>
+        <message>
+            <source>上一帧</source>
+            <translation>Vorheriges Einzelbild</translation>
+        </message>
+        <message>
+            <source>下一帧</source>
+            <translation>Nächstes Einzelbild</translation>
+        </message>
+        <message>
+            <source>播放</source>
+            <translation>Wiedergabe</translation>
+        </message>
+        <message>
+            <source>暂停</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>保存当前帧…</source>
+            <translation>Aktuelles Einzelbild speichern…</translation>
+        </message>
+        <message>
+            <source>结束实况，返回照片 (Esc)</source>
+            <translation>Zurück zum Foto (Esc)</translation>
+        </message>
+        <message>
+            <source>帧进度：拖动定位到帧</source>
+            <translation>Zum gewünschten Bild ziehen</translation>
+        </message>
+        <message>
+            <source>帧进度：帧数未知</source>
+            <translation>Bildanzahl unbekannt</translation>
+        </message>
+        <message>
+            <source>实况播放控制栏</source>
+            <translation>Live-Photo-Steuerung</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条</source>
+            <translation>Zurück, Wiedergabe oder Pause, weiter, speichern, beenden und Schieberegler</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePlayback</name>
+        <message>
+            <source>实况解码超时</source>
+            <translation>Zeitüberschreitung beim Dekodieren</translation>
+        </message>
+        <message>
+            <source>无法启动实况解码，请检查实况组件</source>
+            <translation>Start fehlgeschlagen. Live-Photo-Modul überprüfen.</translation>
+        </message>
+        <message>
+            <source>实况解码已中断，请检查实况组件</source>
+            <translation>Wiedergabe unterbrochen. Live-Photo-Modul überprüfen.</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」更新实况组件</source>
+            <translation>Live-Photo-Modul unter Einstellungen → Erweiterungen aktualisieren</translation>
+        </message>
+        <message>
+            <source>无法读取实况画面</source>
+            <translation>Live-Photo-Bilder nicht lesbar</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoExt::Manager</name>
+        <message>
+            <source>旧组件仍在使用中，已保留原有状态，请结束实况播放后重试</source>
+            <translation>Die bisherige Version wird verwendet und wurde beibehalten. Live-Wiedergabe beenden und erneut versuchen.</translation>
+        </message>
+        <message>
+            <source>旧组件仍在使用中，请结束实况播放后重试</source>
+            <translation>Das bisherige Modul wird verwendet. Live-Wiedergabe beenden und erneut versuchen.</translation>
+        </message>
+        <message>
+            <source>组件仍在使用中，请结束实况播放后再卸载</source>
+            <translation>Vor der Deinstallation die Live-Wiedergabe beenden.</translation>
         </message>
     </context>
 </TS>

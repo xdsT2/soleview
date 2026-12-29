@@ -14,9 +14,8 @@ class QWidget;
 //
 // 设计约束（HANDOFF 第 10 期）：
 //  - 网络走 QNetworkAccessManager，默认使用系统代理；请求 8s 超时。
-//  - 自动检查在启动后延迟 5s 才发（由 main.cpp 挂接），且 ≥24h 才真发一次
-//    （时间戳记在 config 的 etc/last_update_check）；手动检查不受频控。
-//  - 失败时自动检查完全静默，手动检查由 UpdateNotifier 提示「检查失败，请检查网络」。
+//  - 自动检查在启动后延迟 5s 才发，成功后 24h、失败后 1h 再允许启动检查。
+//  - 自动失败静默，手动失败提示稍后重试。
 //  - 版本比较是逐段数字比较，不按字符串比（0.10.0 > 0.9.9）。
 class UpdateChecker : public QObject
 {
@@ -26,7 +25,7 @@ public:
 
     static UpdateChecker &instance();
 
-    // 发起一次检查。返回 false 表示没有发请求（已有请求在飞 / 自动检查未到 24h）。
+    // 手动检查可复用在途的自动请求。返回 false 时不需要等待结果。
     bool check(Mode mode);
 
     // 版本比较：a < b → -1，a == b → 0，a > b → 1。
@@ -46,12 +45,15 @@ signals:
 private:
     explicit UpdateChecker(QObject *parent = nullptr);
 
+    enum class Source { Web, Api, Custom };
+    void request(Source source, const QUrl &url);
     void onReplyFinished();
     void onTimeout();
 
     QNetworkAccessManager *m_nam = nullptr;
     QNetworkReply *m_reply = nullptr;
     QTimer *m_timeout = nullptr;
+    Source m_source = Source::Web;
     bool m_manual = false;
     bool m_timedOut = false;
 };

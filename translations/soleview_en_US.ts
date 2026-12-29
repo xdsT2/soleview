@@ -940,6 +940,62 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>浏览记录</source>
+            <translation>History</translation>
+        </message>
+        <message>
+            <source>进度条跳转记录</source>
+            <translation>Slider history</translation>
+        </message>
+        <message>
+            <source>暂无浏览记录</source>
+            <translation>No history yet</translation>
+        </message>
+        <message>
+            <source>已关闭浏览记录</source>
+            <translation>History is off</translation>
+        </message>
+        <message>
+            <source>清空记录</source>
+            <translation>Clear history</translation>
+        </message>
+        <message>
+            <source>已清空浏览记录和跳转记录</source>
+            <translation>Browsing and slider history cleared</translation>
+        </message>
+        <message>
+            <source>第 %1 张 · %2</source>
+            <translation>Image %1 · %2</translation>
+        </message>
+        <message>
+            <source>这张图片已不在当前列表中</source>
+            <translation>This image is no longer in the list</translation>
+        </message>
+        <message>
+            <source>暂无跳转记录</source>
+            <translation>No jumps yet</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」安装匹配的实况照片组件</source>
+            <translation>Install the matching Live Photo component in Settings → Extensions</translation>
+        </message>
+        <message>
+            <source>保存当前帧</source>
+            <translation>Save current frame</translation>
+        </message>
+        <message>
+            <source>PNG 图片 (*.png)</source>
+            <translation>PNG image (*.png)</translation>
+        </message>
+        <message>
+            <source>无法保存当前帧，请换一个文件名或位置</source>
+            <translation>Cannot save this frame. Try another name or location.</translation>
+        </message>
+        <message>
+            <source>当前帧已保存</source>
+            <translation>Frame saved</translation>
+        </message>
+        <message>
             <source>未打开图片</source>
             <translation>No image open</translation>
         </message>
@@ -2851,6 +2907,14 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>检查成功后间隔 24 小时，失败后间隔 1 小时</source>
+            <translation>Check again after 24 hours on success or 1 hour on failure</translation>
+        </message>
+        <message>
+            <source>启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。</source>
+            <translation>Check online for stable releases at startup and notify you of updates. You can check manually at any time.</translation>
+        </message>
         <message>
             <source>一级主菜单</source>
             <translation>Main menu</translation>
@@ -5086,6 +5150,10 @@ This immediately resets every page and cannot be undone. To reset just this page
         <context>
         <name>UpdateNotifier</name>
         <message>
+            <source>暂时无法获取版本，请稍后重试</source>
+            <translation>Version information is unavailable. Try again later.</translation>
+        </message>
+        <message>
             <source>发现新版本 %1</source>
             <translation>New version found: %1</translation>
         </message>
@@ -5609,6 +5677,22 @@ This immediately resets every page and cannot be undone. To reset just this page
     <context>
         <name>MenuHints</name>
         <message>
+            <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
+            <translation>Reopen recent images or return to a position before a slider jump</translation>
+        </message>
+        <message>
+            <source>返回最近六次跳转前的位置，也可右键单击底部进度条</source>
+            <translation>Return to any of the last six positions. You can also right-click the bottom slider.</translation>
+        </message>
+        <message>
+            <source>清空浏览记录和跳转记录，保留图片与书签</source>
+            <translation>Clear both histories and keep images and bookmarks</translation>
+        </message>
+        <message>
+            <source>打开图片后，可在这里重新查看</source>
+            <translation>Reopen images here after viewing them</translation>
+        </message>
+        <message>
             <source>选择要打开的图片或文件夹</source>
             <translation>Choose an image or folder to open.</translation>
         </message>
@@ -6067,6 +6151,133 @@ This immediately resets every page and cannot be undone. To reset just this page
         <message>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>Keep the bottom controls visible when the pointer moves away.</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::ControlBar</name>
+        <message>
+            <source>%1 · 右键查看跳转记录</source>
+            <translation>%1 · Right-click for jump history</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoChip</name>
+        <message>
+            <source>播放 GIF</source>
+            <translation>Play GIF</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>Play GIF once and return to the first frame</translation>
+        </message>
+        <message>
+            <source>播放实况</source>
+            <translation>Play Live</translation>
+        </message>
+        <message>
+            <source>正在加载实况…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>实况播放</source>
+            <translation>Live Photo playback</translation>
+        </message>
+        <message>
+            <source>播放这张实况照片的动态片段，并可逐帧选存（可选组件）</source>
+            <translation>Play the motion clip and save individual frames (optional component)</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>Stop GIF and return to the first frame (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>Animation controls</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>Previous frame, play or pause, next frame, save frame, stop GIF and frame slider</translation>
+        </message>
+        <message>
+            <source>上一帧</source>
+            <translation>Previous frame</translation>
+        </message>
+        <message>
+            <source>下一帧</source>
+            <translation>Next frame</translation>
+        </message>
+        <message>
+            <source>播放</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>暂停</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>保存当前帧…</source>
+            <translation>Save current frame…</translation>
+        </message>
+        <message>
+            <source>结束实况，返回照片 (Esc)</source>
+            <translation>Return to photo (Esc)</translation>
+        </message>
+        <message>
+            <source>帧进度：拖动定位到帧</source>
+            <translation>Drag to a frame</translation>
+        </message>
+        <message>
+            <source>帧进度：帧数未知</source>
+            <translation>Unknown frame count</translation>
+        </message>
+        <message>
+            <source>实况播放控制栏</source>
+            <translation>Live Photo controls</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条</source>
+            <translation>Previous frame, play or pause, next frame, save frame, stop and frame slider</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePlayback</name>
+        <message>
+            <source>实况解码超时</source>
+            <translation>Live Photo decoding timed out</translation>
+        </message>
+        <message>
+            <source>无法启动实况解码，请检查实况组件</source>
+            <translation>Cannot start playback. Check the Live Photo component.</translation>
+        </message>
+        <message>
+            <source>实况解码已中断，请检查实况组件</source>
+            <translation>Playback was interrupted. Check the Live Photo component.</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」更新实况组件</source>
+            <translation>Update the Live Photo component in Settings → Extensions</translation>
+        </message>
+        <message>
+            <source>无法读取实况画面</source>
+            <translation>Cannot read Live Photo frames</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoExt::Manager</name>
+        <message>
+            <source>旧组件仍在使用中，已保留原有状态，请结束实况播放后重试</source>
+            <translation>The previous component is still in use and has been kept. Stop Live Photo playback and try again.</translation>
+        </message>
+        <message>
+            <source>旧组件仍在使用中，请结束实况播放后重试</source>
+            <translation>The previous component is still in use. Stop Live Photo playback and try again.</translation>
+        </message>
+        <message>
+            <source>组件仍在使用中，请结束实况播放后再卸载</source>
+            <translation>Stop Live Photo playback before uninstalling the component.</translation>
         </message>
     </context>
 </TS>

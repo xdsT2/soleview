@@ -1,5 +1,6 @@
 #include "LivePhotoMetadata.h"
 #include "LiveWindow.h"
+#include "LiveStream.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -75,6 +76,9 @@ int main(int argc, char *argv[])
 
     const LivePhoto::Info info = LivePhoto::probeFile(imagePath);
     if (parser.isSet(probeOpt)) {
+        const QString key = qEnvironmentVariable(LiveStream::keyEnv);
+        if (!key.isEmpty())
+            return LiveStream::run(info, key);
         printInfo(info);
         return info.live ? 0 : 2;
     }

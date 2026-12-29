@@ -940,6 +940,62 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>浏览记录</source>
+            <translation>열람 기록</translation>
+        </message>
+        <message>
+            <source>进度条跳转记录</source>
+            <translation>슬라이더 이동 기록</translation>
+        </message>
+        <message>
+            <source>暂无浏览记录</source>
+            <translation>열람 기록 없음</translation>
+        </message>
+        <message>
+            <source>已关闭浏览记录</source>
+            <translation>열람 기록 꺼짐</translation>
+        </message>
+        <message>
+            <source>清空记录</source>
+            <translation>기록 지우기</translation>
+        </message>
+        <message>
+            <source>已清空浏览记录和跳转记录</source>
+            <translation>열람 및 이동 기록을 지웠습니다</translation>
+        </message>
+        <message>
+            <source>第 %1 张 · %2</source>
+            <translation>%1번째 · %2</translation>
+        </message>
+        <message>
+            <source>这张图片已不在当前列表中</source>
+            <translation>이 사진은 더 이상 목록에 없습니다</translation>
+        </message>
+        <message>
+            <source>暂无跳转记录</source>
+            <translation>이동 기록 없음</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」安装匹配的实况照片组件</source>
+            <translation>설정 → 확장에서 호환되는 라이브 사진 구성 요소를 설치하세요</translation>
+        </message>
+        <message>
+            <source>保存当前帧</source>
+            <translation>현재 프레임 저장</translation>
+        </message>
+        <message>
+            <source>PNG 图片 (*.png)</source>
+            <translation>PNG 이미지 (*.png)</translation>
+        </message>
+        <message>
+            <source>无法保存当前帧，请换一个文件名或位置</source>
+            <translation>저장할 수 없습니다. 파일 이름이나 위치를 변경하세요</translation>
+        </message>
+        <message>
+            <source>当前帧已保存</source>
+            <translation>프레임 저장됨</translation>
+        </message>
+        <message>
             <source>未打开图片</source>
             <translation>이미지 없음</translation>
         </message>
@@ -2851,6 +2907,14 @@
     </context>
         <context>
         <name>SettingsDialog</name>
+        <message>
+            <source>检查成功后间隔 24 小时，失败后间隔 1 小时</source>
+            <translation>성공 시 24시간, 실패 시 1시간 후 다시 확인</translation>
+        </message>
+        <message>
+            <source>启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。</source>
+            <translation>시작할 때 정식 버전의 업데이트를 온라인으로 확인하고 알립니다. 언제든지 직접 확인할 수도 있습니다.</translation>
+        </message>
         <message>
             <source>一级主菜单</source>
             <translation>기본 메뉴</translation>
@@ -5086,6 +5150,10 @@ https://github.com/xdsT2/soleview</translation>
         <context>
         <name>UpdateNotifier</name>
         <message>
+            <source>暂时无法获取版本，请稍后重试</source>
+            <translation>버전 정보를 가져올 수 없습니다. 잠시 후 다시 시도하세요</translation>
+        </message>
+        <message>
             <source>发现新版本 %1</source>
             <translation>새 버전 %1 발견</translation>
         </message>
@@ -5609,6 +5677,22 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>MenuHints</name>
         <message>
+            <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
+            <translation>최근 본 사진을 열거나 슬라이더를 옮기기 전 위치로 돌아갑니다</translation>
+        </message>
+        <message>
+            <source>返回最近六次跳转前的位置，也可右键单击底部进度条</source>
+            <translation>최근 6번의 이동 전 위치로 돌아갑니다. 아래 슬라이더를 우클릭해도 됩니다</translation>
+        </message>
+        <message>
+            <source>清空浏览记录和跳转记录，保留图片与书签</source>
+            <translation>사진과 북마크는 유지하고 열람 및 이동 기록을 지웁니다</translation>
+        </message>
+        <message>
+            <source>打开图片后，可在这里重新查看</source>
+            <translation>열어 본 사진을 여기에서 다시 볼 수 있습니다</translation>
+        </message>
+        <message>
             <source>选择要打开的图片或文件夹</source>
             <translation>열려는 이미지나 폴더를 선택합니다</translation>
         </message>
@@ -6067,6 +6151,133 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>让底部控制栏保持可见，移开鼠标后也不收起</source>
             <translation>마우스 포인터를 옮겨도 하단 컨트롤 모음을 계속 표시합니다</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::ControlBar</name>
+        <message>
+            <source>%1 · 右键查看跳转记录</source>
+            <translation>%1 · 우클릭으로 이동 기록 보기</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoChip</name>
+        <message>
+            <source>播放 GIF</source>
+            <translation>GIF 재생</translation>
+        </message>
+        <message>
+            <source>播放一遍 GIF，结束后返回首帧</source>
+            <translation>GIF를 한 번 재생한 후 첫 프레임으로 돌아갑니다</translation>
+        </message>
+        <message>
+            <source>播放实况</source>
+            <translation>라이브 재생</translation>
+        </message>
+        <message>
+            <source>正在加载实况…</source>
+            <translation>불러오는 중…</translation>
+        </message>
+        <message>
+            <source>实况播放</source>
+            <translation>라이브 사진 재생</translation>
+        </message>
+        <message>
+            <source>播放这张实况照片的动态片段，并可逐帧选存（可选组件）</source>
+            <translation>동영상을 재생하고 원하는 프레임을 저장합니다(선택 구성 요소)</translation>
+        </message>
+    </context>
+    <context>
+        <name>Chrome::PlayBar</name>
+        <message>
+            <source>结束 GIF，返回首帧 (Esc)</source>
+            <translation>GIF를 멈추고 첫 프레임으로 돌아가기 (Esc)</translation>
+        </message>
+        <message>
+            <source>动画播放控制栏</source>
+            <translation>애니메이션 재생 컨트롤</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束 GIF 与帧进度滑条</source>
+            <translation>이전 프레임, 재생 및 일시 정지, 다음 프레임, 저장, GIF 종료, 슬라이더</translation>
+        </message>
+        <message>
+            <source>上一帧</source>
+            <translation>이전 프레임</translation>
+        </message>
+        <message>
+            <source>下一帧</source>
+            <translation>다음 프레임</translation>
+        </message>
+        <message>
+            <source>播放</source>
+            <translation>재생</translation>
+        </message>
+        <message>
+            <source>暂停</source>
+            <translation>일시 정지</translation>
+        </message>
+        <message>
+            <source>保存当前帧…</source>
+            <translation>현재 프레임 저장…</translation>
+        </message>
+        <message>
+            <source>结束实况，返回照片 (Esc)</source>
+            <translation>사진으로 돌아가기 (Esc)</translation>
+        </message>
+        <message>
+            <source>帧进度：拖动定位到帧</source>
+            <translation>드래그하여 프레임 선택</translation>
+        </message>
+        <message>
+            <source>帧进度：帧数未知</source>
+            <translation>프레임 수 알 수 없음</translation>
+        </message>
+        <message>
+            <source>实况播放控制栏</source>
+            <translation>라이브 재생 컨트롤</translation>
+        </message>
+        <message>
+            <source>上一帧、播放暂停、下一帧、保存当前帧、结束实况与帧进度滑条</source>
+            <translation>이전 프레임, 재생 및 일시 정지, 다음 프레임, 저장, 종료, 슬라이더</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePlayback</name>
+        <message>
+            <source>实况解码超时</source>
+            <translation>라이브 디코딩 시간 초과</translation>
+        </message>
+        <message>
+            <source>无法启动实况解码，请检查实况组件</source>
+            <translation>재생할 수 없습니다. 라이브 사진 구성 요소를 확인하세요</translation>
+        </message>
+        <message>
+            <source>实况解码已中断，请检查实况组件</source>
+            <translation>재생이 중단되었습니다. 라이브 사진 구성 요소를 확인하세요</translation>
+        </message>
+        <message>
+            <source>请在「设置 → 扩展」更新实况组件</source>
+            <translation>설정 → 확장에서 라이브 사진 구성 요소를 업데이트하세요</translation>
+        </message>
+        <message>
+            <source>无法读取实况画面</source>
+            <translation>라이브 프레임을 읽을 수 없습니다</translation>
+        </message>
+    </context>
+    <context>
+        <name>LivePhotoExt::Manager</name>
+        <message>
+            <source>旧组件仍在使用中，已保留原有状态，请结束实况播放后重试</source>
+            <translation>사용 중인 이전 구성 요소를 유지했습니다. 라이브 재생을 종료하고 다시 시도하세요</translation>
+        </message>
+        <message>
+            <source>旧组件仍在使用中，请结束实况播放后重试</source>
+            <translation>이전 구성 요소가 사용 중입니다. 라이브 재생을 종료하고 다시 시도하세요</translation>
+        </message>
+        <message>
+            <source>组件仍在使用中，请结束实况播放后再卸载</source>
+            <translation>라이브 재생을 종료한 후 구성 요소를 제거하세요</translation>
         </message>
     </context>
 </TS>

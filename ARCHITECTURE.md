@@ -51,7 +51,10 @@
 | 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`，以及 [SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
 | 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、[MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
-| 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)，动作和弹窗共用 [ViewerMenuActions.h](src/ViewerMenuActions.h)、[ViewerPopup.h](src/ViewerPopup.h) | `chrome_popup.*` |
+| 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)。[StyledMenu.cpp](src/StyledMenu.cpp) 保持父子菜单的鼠标命中区域相接 | `hamburger-submenu.pure` |
+| 浏览记录和进度条回跳 | [MainWindow.History.cpp](src/MainWindow.History.cpp) 和 [BrowseHistory.h](src/BrowseHistory.h)。最近打开的文件沿用原有配置，翻页记录只在内存中保留。滑条松手时记下出发路径，同一目录或压缩包保留六处，回跳按当前排序找页码 | `zoom-assert.smoke` |
+| 按宽度阅读 | [ImageCanvas.cpp](src/ImageCanvas.cpp) 计算宽度并保留阅读位置，[MainWindow.cpp](src/MainWindow.cpp) 的 `showImage` 在预览、高清替换和翻页时应用浏览模式 | `zoom-assert.smoke`、`zoommotion.pure` |
+| 实况与全景入口 | [MainWindow.Live.cpp](src/MainWindow.Live.cpp) 负责播放和避让底栏、胶片栏。[LivePlayback.cpp](src/LivePlayback.cpp) 与 [LiveStream.cpp](src/live/LiveStream.cpp) 通过标准流控制播放和定位，共享内存只存一帧。结束、切图或 Esc 清除画布覆盖层 | `livephoto-inline.smoke`、`chromelayout.pure` |
 | 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure` |
 | 快捷键提示随改绑或停用更新 | `MainWindow::applyShortcutConfig` 安装按键，[MainWindow.MenuShortcuts.cpp](src/MainWindow.MenuShortcuts.cpp) 读取绑定。菜单和设置预览只读取显示值 | `ctxmenu-hints.settings` |
 
@@ -100,7 +103,7 @@
 | `RawJpgGroup` | 138 + 44 | RAW+JPG（含 PSD+JPG）分组：目录列表构建层的纯函数，只做字符串与路径判断，可在后台线程调用 |
 | `RawImageLoader` | 739 + 58 | RAW 解码（libraw，可选） |
 | `HeifLoader` / `UltraHdrLoader` | 540+33 / 202+24 | HEIC / AVIF 解码（libheif，可选）与 Ultra HDR JPEG 增益图解码（静态 `libultrahdr`，还原高光走统一 HDR 链路） |
-| `FrameNavigator` | 220 + 52 | 动图 GIF / WebP / APNG / ANI / AVIF / HEICS / JXL 及多页 TIFF 逐帧 |
+| [FrameNavigator](src/FrameNavigator.cpp) | — | 多帧 GIF 点击后按各帧延迟播放一轮，结束时回到首帧。[MainWindow.Live.cpp](src/MainWindow.Live.cpp) 负责与实况共用的按钮和控制栏布局。其他动图仍自动播放，多页 TIFF 手动翻页。回归测试为 `gif-inline.smoke` |
 | `ExifParser` / `SaveMetadata` | 502+37 / 410+47 | 自研 EXIF / GPS 解析（无 GPL 依赖）与另存为元数据搬运/方向归 1 回写 |
 | `ImageFacts` | 185 + 22 | 只读文件头取像素尺寸与 EXIF 拍摄日期，供图片总览按日期 / 大小分组；读不到即「未知」，不拿文件修改时间冒充 |
 | `SvgLoader` | 348 + 88 | SVG / SVGZ 打开：头部嗅探 + `QSvgRenderer` 栅格化，8MB 读入上限、单边 4096px / 800 万像素栅格上限，100% 按原生尺寸且连续缩放落点重栅格化 |
@@ -122,7 +125,7 @@
 | `HudShell` | 391 + 93 | 画布浮层共用外壳：磨砂底板 `HudBackdrop`、缓存投影 `HudEffect`、28×28 标题栏按钮 `HudToolButton` 与 110/85ms 开合动效；底栏 / 信息面板 / 图层面板共用同一套柔和投影 |
 | `LayerPanel` | 609 + 71 | PSD 图层面板：右侧浮层，整图 / 图层预览 / 分组折叠 / 独立眼睛显隐；外壳走 `HudShell`，Esc 优先收起；高度 92 去掉常驻 2px 滚动条，长名省略 + tooltip |
 | `ThumbnailBrowser` | 537 + 83 | 底部胶片栏，绘制并异步解码可见项 |
-| `CtxMenu` / `StyledMenu` / `MenuCatalog.h` / `MenuIcons` | 521+96 / 496+91 / 747 / 23+20 | 应用内菜单体系：`StyledMenu` 为纯菜单自绘基类（汉堡菜单 / 顶栏下拉 / 各级子菜单），`CtxMenu` 继承之并托管顶层右键菜单；采用 Apple HIG 13px 圆角毛玻璃实底（`menuSolid()` + 1px 发丝边框与顶高光）、二级菜单按父宽 5px 贴合；目录提供三层收纳、全量可见性（`config/appmenu/*`）、自由布局与顶部 0–5 格可自定义快捷区（`config/appmenu/quick_actions`，上限可切至 6 格），五个根组全关时不再弹空面板。**图标自 2026-11-18 起不再自绘**：`MenuIcons` 只剩把历史 id 转成 `AppIcon` 语义 id 的转发层 |
+| `CtxMenu` / `StyledMenu` / `MenuCatalog.h` / `MenuIcons` | 521+96 / 496+91 / 747 / 23+20 | 应用内菜单体系：`StyledMenu` 为纯菜单自绘基类（汉堡菜单 / 顶栏下拉 / 各级子菜单），`CtxMenu` 继承之并托管顶层右键菜单；采用 Apple HIG 13px 圆角毛玻璃实底（`menuSolid()` + 1px 发丝边框与顶高光）、父子菜单的鼠标命中区域相接；目录提供三层收纳、全量可见性（`config/appmenu/*`）、自由布局与顶部 0–5 格可自定义快捷区（`config/appmenu/quick_actions`，上限可切至 6 格），五个根组全关时不再弹空面板。**图标自 2026-11-18 起不再自绘**：`MenuIcons` 只剩把历史 id 转成 `AppIcon` 语义 id 的转发层 |
 | `AppMenuPreview` | 910 + 153 | 「查看器右键菜单」设置页的常驻一级预览 + 浮动二级预览：只呈现当前可见两级菜单与两级内交互，不改任何配置 |
 | `AppIcon` | 293 + 33 | **功能图标唯一入口**：语义 id → Fluent 家族映射表（一份，98 条），按目标像素取 16/20/24 档，`QSvgRenderer` 渲染 + 按主题重新着色，`QPixmap` 按 id/px/style/dpr/ink 缓存；qrc 缺失时 `available()==false` 优雅回退成无图标 |
 | `BatchConvertDialog` | 791 + 74 | 批量格式转换 |
@@ -134,7 +137,7 @@
 | `Config` | 1267 + 269 | QSettings INI、便携判定、快捷键与设置持久化；窗口几何 / 会话文件 / 导出导入与设置 13 页共用同一份键定义；旧槽位键一次性迁移到命令 ID |
 | `CommandCatalog.h` | 412 | 命令注册表唯一来源：稳定 `CMD_*` ID、旧槽位与别名映射、出厂键位与可配置标记，供快捷键 / 设置页 / 冒烟探针 / CLI 共用 |
 | `LanguageRuntime.h` | 295 | 语言运行态：记录型 `QTranslator` + 管理器，支持启动装载、运行期切换、整窗重译与测试目录覆盖 |
-| `UpdateChecker` | 484 + 72 | 检查更新（默认关，24 小时频控） |
+| [UpdateChecker](src/UpdateChecker.cpp) / [UpdateSource](src/UpdateSource.h) | — | 启动检查默认开，优先从发布页的跳转或 JSON 获取正式版，必要时使用 API。成功后间隔 24 小时，失败后间隔 1 小时，手动检查共用在途结果。回归测试为 `update-check.local` |
 | `Wallpaper` | 23 + 4 | 设为壁纸 |
 | `UiStyle.h` | 1069 | **UI 令牌唯一来源**：颜色 / 间距 / 字号，83 条 `inline constexpr`（其中颜色 45 条）；v0.9.3 新增 `UiStyle::apple::`（含 `apple::main::`）Apple HIG 令牌层与 `polishMenu()` / `polishSubmenu()` 13px 圆角实底策略（不再调用 DWM Acrylic） |
 | `Theme.h` | 134 | 深 / 浅主题切换 |

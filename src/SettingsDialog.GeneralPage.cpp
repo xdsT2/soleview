@@ -116,7 +116,7 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     }
 
     // —— 检查更新 ——
-    // 手动检查不受频控；自动检查默认开（2026-11-12 用户定稿），启动 5s 静默查一次、24h 限频。
+    // 手动检查不受频控，自动检查默认开，启动 5s 后按上次结果判断。
     sec = beginSection(page, tr("检查更新"));
     {
         const QString ver = QCoreApplication::applicationVersion();
@@ -127,15 +127,14 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
         m_checkUpdateBtn = addButton(parts.row, tr("检查更新"));
         parts.controls->addWidget(m_checkUpdateBtn, 0, Qt::AlignVCenter);
     }
-    addSwitchRow(sec, tr("启动时检查更新"), tr("重启后生效；每 24 小时最多检查一次"),
+    addSwitchRow(sec, tr("启动时检查更新"), tr("检查成功后间隔 24 小时，失败后间隔 1 小时"),
                  "check_updates", false, true);
-    sec->setToolTip(tr("手动检查不受频率限制；检查更新会联网访问发布源，"
-                       "失败时提示「检查失败，请检查网络」。"));
+    sec->setToolTip(tr("启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。"));
     connect(m_checkUpdateBtn, &QPushButton::clicked, this, [this]() {
         m_checkUpdateBtn->setEnabled(false);
         m_checkUpdateBtn->setText(tr("检查中…"));
         if (!UpdateChecker::instance().check(UpdateChecker::Mode::Manual)) {
-            // 已有请求在飞（比如刚触发的自动检查）→ 立即恢复，不排队、不重试。
+            // 程序正在退出，检查服务已关闭。
             m_checkUpdateBtn->setEnabled(true);
             m_checkUpdateBtn->setText(tr("检查更新"));
         }

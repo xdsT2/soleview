@@ -20,6 +20,7 @@
 #include <optional>
 
 #include "AsyncTrash.h"
+#include "BrowseHistory.h"
 #include "LoadError.h"
 #include "PsdLoader.h"
 #include "DirectoryLoader.h"
@@ -33,6 +34,7 @@ class PhotoFolderPanel;
 class ImageCanvas;
 class PanoChip;
 class LivePhotoChip;
+class LivePlayback;
 class ImageCache;
 class PyramidEngine;
 class ITileSource;
@@ -370,6 +372,10 @@ private:
     // 三横菜单：完整一级信息架构（文件 / 幻灯片 / 书签 / 编辑与转换 / 复制到 /
     // 浏览与显示 / 参数 / 窗口与应用）。每次弹出重建，勾选态取真实运行态。
     QMenu *buildHamburgerMenu();
+    void addHistoryMenu(StyledMenu *root);
+    void populateJumpHistory(StyledMenu *menu);
+    void jumpFromSlider(int fileIndex);
+    void showJumpHistory(const QPoint &anchor);
 
     void applyRuntimeSettings();
     void setupPsdDocument(const QString &path);
@@ -540,8 +546,15 @@ private:
     // 与全景探测同一口径：切图即异步探一次（纯字节扫，无解码），m_liveGen 代次
     // 令牌保证快速翻图时旧结果不会落到新图上；只有命中才显示「实况播放」入口。
     void updateLiveProbe(const QString &path);
-    // 实况入口统一落点：组件已装 → 拉起 soleview-live；未装 → 定位「设置 → 扩展」。
+    // 组件只解码，主窗口负责原位播放和自动收回。
     void onOpenLive();
+    void initLivePlayback();
+    void layoutMediaControls();
+    void savePlaybackFrame();
+    void syncGifControls();
+    void finishGifPlayback();
+    void smokeInlineGif();
+    void smokeInlineLive(bool uninterrupted);
     // 「导出动态视频…」：主程序里直接做字节拷贝，不装组件也能无损导出。
     void onExportLiveVideo();
     void setTopChromeVisible(bool visible, bool animate = true);
@@ -745,6 +758,7 @@ private:
                            bool deferFull, quint64 token);
     void startPyramidLoad(const QString &path, const std::shared_ptr<PyramidEngine> &engine);
     DirectoryLoader *m_dir = nullptr;
+    BrowseHistory m_history;
     MetadataPanel *m_metadata = nullptr;
     ThumbnailBrowser *m_browser = nullptr;
     OverviewPanel *m_overview = nullptr;
@@ -801,6 +815,10 @@ private:
     quint64 m_panoGen = 0;          // 识别代次：换图即自增，旧回调据此丢弃
     // 实况照片入口与探测结果（与全景同一套代次防竞态口径）。
     LivePhotoChip *m_liveChip = nullptr;
+    LivePlayback *m_livePlayback = nullptr;
+    Chrome::PlayBar *m_liveBar = nullptr;
+    Chrome::PlayBar *m_gifBar = nullptr;
+    bool m_gifSession = false; // 播放或暂停时展开，首帧待播和播放结束时收起
     LivePhoto::Info m_live;
     QString m_livePath;
     quint64 m_liveGen = 0;

@@ -59,3 +59,21 @@ message(STATUS "缩放断言报告：\n${_report}")
 if(NOT _report MATCHES "RESULT: PASS")
     message(FATAL_ERROR "缩放断言失败：\n${_report}")
 endif()
+
+foreach(i RANGE 1 10)
+    configure_file("${_first_image}" "${_case_dir}/images/history-${i}.png" COPYONLY)
+endforeach()
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env
+            "QT_QPA_PLATFORM=offscreen" "SOLEVIEW_CONFIG_PATH=${_ini_native}"
+            "${SOLEVIEW_EXE}" "${_image_native}" --smoke historyassert
+            --screenshot "${_shot_native}" --shot-delay 3500
+    WORKING_DIRECTORY "${_case_native}"
+    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 15)
+foreach(i RANGE 1 10)
+    file(REMOVE "${_case_dir}/images/history-${i}.png")
+endforeach()
+file(READ "${_case_dir}/Temp/history-assert.txt" _history)
+if(NOT _rc EQUAL 0 OR NOT _history MATCHES "PASS")
+    message(FATAL_ERROR "浏览与回跳断言失败：\n${_history}\n${_out}\n${_err}")
+endif()
