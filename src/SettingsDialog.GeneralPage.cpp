@@ -122,29 +122,16 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
         const QString ver = QCoreApplication::applicationVersion();
         SettingsDialog::SettingRowParts parts = addSettingRow(
             sec, tr("手动检查更新"),
-            ver.isEmpty() ? tr("点击按钮联网检查一次，不受频率限制")
-                          : tr("当前版本 v%1；点击按钮联网检查一次").arg(ver));
+            ver.isEmpty() ? tr("立即连接发布源检查更新") : tr("当前版本 v%1").arg(ver));
         m_checkUpdateBtn = addButton(parts.row, tr("检查更新"));
+        m_checkUpdateBtn->setObjectName(QStringLiteral("checkUpdates"));
         parts.controls->addWidget(m_checkUpdateBtn, 0, Qt::AlignVCenter);
     }
     addSwitchRow(sec, tr("启动时检查更新"), tr("检查成功后间隔 24 小时，失败后间隔 1 小时"),
                  "check_updates", false, true);
-    sec->setToolTip(tr("启动时会联网检查正式版，发现新版本时提示。也可以随时手动检查。"));
-    connect(m_checkUpdateBtn, &QPushButton::clicked, this, [this]() {
-        m_checkUpdateBtn->setEnabled(false);
-        m_checkUpdateBtn->setText(tr("检查中…"));
-        if (!UpdateChecker::instance().check(UpdateChecker::Mode::Manual)) {
-            // 程序正在退出，检查服务已关闭。
-            m_checkUpdateBtn->setEnabled(true);
-            m_checkUpdateBtn->setText(tr("检查更新"));
-        }
-    });
-    connect(&UpdateChecker::instance(), &UpdateChecker::finished, this,
-            [this](bool manual) {
-                if (manual)
-                    m_checkUpdateBtn->setEnabled(true);
-                m_checkUpdateBtn->setText(tr("检查更新"));
-            });
+    addSwitchRow(sec, tr("接收预发布更新"), tr("开启后只检查预发布版，测试功能可能不稳定"),
+                 "prerelease_updates", false, false);
+    addUpdateList(sec);
 
     // —— 界面语言（原「语言」整页并入）——
     // 批次23 #87：改前下拉只更新待保存计数、写盘在 onAccepted()，界面要重启才变
@@ -250,4 +237,68 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     // 避免英文「Browse… / Preset」被截断（其余行不受影响）。
     if (editorControls)
         editorControls->setFixedWidth(qMax(editorControls->sizeHint().width(), SettingsMetrics::kPageCtlW));
+}
+
+void SettingsDialog::addUpdateList(QWidget *section)
+{
+    auto &checker = UpdateChecker::instance();
+    const QString placeholder = tr("选择版本号可查看发布说明");
+    const auto row = addSettingRow(section, tr("近期正式版"), placeholder);
+    auto *list = addButton(row.row, tr("查看列表"));
+    list->setObjectName(QStringLiteral("listUpdates"));
+    list->setFixedHeight(SettingsMetrics::kGenCtrlH);
+    list->setProperty("fluent", QStringLiteral("v2"));
+    row.controls->addWidget(list, 0, Qt::AlignVCenter);
+    row.desc->setProperty("releaseList", true);
+    row.desc->setTextFormat(Qt::RichText);
+    row.desc->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    row.desc->setOpenExternalLinks(true);
+    addHint(section, tr("关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。"));
+
+    const auto resetList = [this, row, list, placeholder](bool prerelease) {
+        row.label->setText(prerelease ? tr("近期预发布版") : tr("近期正式版"));
+        row.desc->setText(placeholder);
+        list->setText(tr("查看列表"));
+    };
+    resetList(checker.isPrerelease());
+    connect(&checker, &UpdateChecker::channelChanged, this, resetList);
+    connect(m_checkUpdateBtn, &QPushButton::clicked, this, [&checker]() {
+        checker.check(UpdateChecker::Mode::Manual);
+    });
+    connect(list, &QPushButton::clicked, this, [&checker]() {
+        checker.check(UpdateChecker::Mode::List);
+    });
+    // 自动检查在途时仍允许手动接管。查看发布说明与更新通知互相独立。
+    list->setEnabled(!checker.isChecking());
+    connect(&checker, &UpdateChecker::started, this, [this, list, row](UpdateChecker::Mode mode) {
+        list->setEnabled(false);
+        m_checkUpdateBtn->setEnabled(mode == UpdateChecker::Mode::Automatic);
+        if (mode == UpdateChecker::Mode::List) {
+            row.desc->setText(tr("正在获取版本列表…"));
+        } else if (mode == UpdateChecker::Mode::Manual) {
+            m_checkUpdateBtn->setText(tr("检查中…"));
+        }
+    });
+    connect(&checker, &UpdateChecker::finished, this, [this, list]() {
+        m_checkUpdateBtn->setEnabled(true);
+        m_checkUpdateBtn->setText(tr("检查更新"));
+        list->setEnabled(true);
+    });
+    connect(&checker, &UpdateChecker::listReady, this, [this, row, list](const UpdateSource::ReleaseList &result) {
+        list->setText(tr("刷新列表"));
+        if (!result.valid) {
+            row.desc->setText(tr("暂时无法获取版本列表，请稍后重试"));
+            return;
+        }
+        QStringList links;
+        for (const auto &release : result.items) {
+            const auto tag = release.tag.toHtmlEscaped();
+            links << (release.page.isEmpty() ? tag : QStringLiteral("<a href=\"%1\">%2</a>")
+                      .arg(release.page.toHtmlEscaped(), tag));
+            if (links.size() == 6)
+                break;
+        }
+        row.desc->setText(links.isEmpty() ? tr("此通道暂无已发布的版本")
+                                         : links.join(QStringLiteral(" &nbsp; ")));
+    });
 }

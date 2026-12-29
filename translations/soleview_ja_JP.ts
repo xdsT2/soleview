@@ -5109,6 +5109,66 @@ https://github.com/xdsT2/soleview</translation>
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>すべての設定をリセットしますか？
 すべてのページがすぐに初期状態に戻り、取り消せません。このページだけの場合は上部の「このページをリセット」を使ってください。</translation></message>
+        <message>
+            <source>手动检查更新</source>
+            <translation>手動で更新を確認</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>現在のバージョン v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>プレリリース版の更新通知</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>有効にするとプレリリース版のみ確認します。試験機能は不安定な場合があります。</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>バージョン番号を選択してリリースノートを表示</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>最近の正式版</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>最近のプレリリース版</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>一覧を表示</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>一覧を更新</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>オフにすると正式版のみ確認し、自動でダウングレードしません。戻す場合は設定をバックアップし、正式版を手動でインストールしてください。</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>一覧を取得中…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>一覧を取得できません。しばらくしてから再試行してください。</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>このチャンネルには公開済みのバージョンがありません</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>操作フィードバックと外部ツール</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>ブラウザーで SoleView のリリースページを開き、最新の言語パックを入手</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -5228,6 +5288,14 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>检查失败，请检查网络</source>
             <translation>確認に失敗しました。ネットワークを確認してください</translation>
+        </message>
+        <message>
+            <source>发现预发布版 %1</source>
+            <translation>プレリリース版 %1 が利用可能です</translation>
+        </message>
+        <message>
+            <source>暂无更新的预发布版</source>
+            <translation>新しいプレリリース版はありません</translation>
         </message>
     </context>
         <context>

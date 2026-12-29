@@ -310,6 +310,7 @@ private:
     // 原「外观与显示」拆成 主题与材质 / 底栏与工具栏 / 画面信息；
     // 原「图像处理」拆成 渲染与画质 / 缓存与载入。其余八页不动。
     void buildGeneralPage(QWidget *page);
+    void addUpdateList(QWidget *section);
     void buildViewPage(QWidget *page);
     void buildThemeMaterialPage(QWidget *page);
     void buildDockToolbarPage(QWidget *page);

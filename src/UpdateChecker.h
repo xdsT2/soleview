@@ -1,5 +1,7 @@
 #pragma once
 
+#include "UpdateSource.h"
+
 #include <QObject>
 #include <QRect>
 #include <QSize>
@@ -10,7 +12,7 @@ class QNetworkReply;
 class QTimer;
 class QWidget;
 
-// 检查更新：查询 GitHub Releases 的 latest，并与当前版本逐段比较。
+// 正式版检查优先走网页 latest。预发布或手动查阅版本列表才请求 Releases 列表。
 //
 // 设计约束（HANDOFF 第 10 期）：
 //  - 网络走 QNetworkAccessManager，默认使用系统代理；请求 8s 超时。
@@ -21,12 +23,15 @@ class UpdateChecker : public QObject
 {
     Q_OBJECT
 public:
-    enum class Mode { Manual, Automatic };
+    enum class Mode { Manual, Automatic, List };
 
     static UpdateChecker &instance();
 
-    // 手动检查可复用在途的自动请求。返回 false 时不需要等待结果。
+    // 手动检查可复用在途的自动请求。列表只用于查看发布说明，不触发通知或频控。
     bool check(Mode mode);
+    void syncChannel();
+    bool isPrerelease() const { return m_prerelease; }
+    bool isChecking() const { return m_reply != nullptr; }
 
     // 版本比较：a < b → -1，a == b → 0，a > b → 1。
     // 规则：剥掉前缀 v/V 与 +build 元数据；核心段按数字逐段比，缺段按 0；
@@ -35,6 +40,9 @@ public:
     static bool isNewer(const QString &candidate, const QString &current);
 
 signals:
+    void channelChanged(bool prerelease);
+    void started(UpdateChecker::Mode mode);
+    void listReady(const UpdateSource::ReleaseList &releases);
     // 一次检查结束（任何结果都发），用于恢复「检查更新」按钮。
     void finished(bool manual);
     // version 已带 v 前缀（如 v0.4.1），url 为 Release 页面。
@@ -54,7 +62,8 @@ private:
     QNetworkReply *m_reply = nullptr;
     QTimer *m_timeout = nullptr;
     Source m_source = Source::Web;
-    bool m_manual = false;
+    Mode m_mode = Mode::Automatic;
+    bool m_prerelease = false;
     bool m_timedOut = false;
 };
 

@@ -71,6 +71,7 @@ inline void applyPalette(QApplication &app, Mode mode)
         p.setColor(QPalette::Button, QColor(0x30, 0x32, 0x37));
         p.setColor(QPalette::ButtonText, UiStyle::body());
         p.setColor(QPalette::Highlight, UiStyle::accent());
+        p.setColor(QPalette::Link, UiStyle::linkText());
         p.setColor(QPalette::HighlightedText, QColor(0x09, 0x21, 0x2c));
         p.setColor(QPalette::ToolTipBase, QColor(0x2a, 0x2c, 0x30));
         p.setColor(QPalette::ToolTipText, QColor(0xe6, 0xe8, 0xea));
@@ -91,6 +92,7 @@ inline void applyPalette(QApplication &app, Mode mode)
     p.setColor(QPalette::Button, QColor(0xfb, 0xfb, 0xfb));
     p.setColor(QPalette::ButtonText, QColor(0x1b, 0x1b, 0x1b));
     p.setColor(QPalette::Highlight, QColor(0x16, 0x89, 0xbd));
+    p.setColor(QPalette::Link, UiStyle::linkText());
     p.setColor(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff));
     p.setColor(QPalette::ToolTipBase, QColor(0xff, 0xff, 0xff));
     p.setColor(QPalette::ToolTipText, QColor(0x1b, 0x1b, 0x1b));

@@ -3,10 +3,14 @@
 // UpdateToastGeometry::rectFor / topFor 必须把胶囊放在顶栏 0..38 之下，
 // 水平居中且不出界；无顶栏的弹窗回到常规顶部内边距。
 #include "UpdateChecker.h"
+#include "Config.h"
 
 #include <QApplication>
+#include <QHBoxLayout>
 #include <QRect>
 #include <QSize>
+#include <QTemporaryDir>
+#include <QWidget>
 
 #include <cstdio>
 
@@ -83,6 +87,50 @@ int main(int argc, char **argv)
         CHECK(small.top() == wide.top());
         CHECK(small.width() == wide.width());
     }
+
+    // 切换时立即关闭上一通道的提示，防止旧的「前往下载」仍能被点击。
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        return 1;
+    qputenv("SOLEVIEW_CONFIG_PATH", temp.filePath("test.ini").toLocal8Bit());
+    QWidget anchor;
+    anchor.resize(900, 600);
+    auto *header = new QWidget(&anchor);
+    header->setObjectName(QStringLiteral("pageTopBar"));
+    header->setGeometry(180, 0, 720, 50);
+    auto *layout = new QHBoxLayout(header);
+    auto *title = new QWidget(header);
+    auto *tools = new QWidget(header);
+    title->setFixedWidth(194);
+    tools->setFixedWidth(125);
+    layout->addWidget(title);
+    layout->addStretch();
+    layout->addWidget(tools);
+    anchor.show();
+    app.processEvents();
+    UpdateNotifier notifier(&anchor);
+    auto &checker = UpdateChecker::instance();
+    auto &settings = Config::instance().settings();
+    checker.updateAvailable("v1.0.0", "https://example.invalid/stable", true);
+    auto *stable = anchor.findChild<QWidget *>("updateToast");
+    CHECK(stable && stable->isVisible() && stable->accessibleName().contains("v1.0.0"));
+    const auto area = [header](QWidget *w) { return w->geometry().translated(header->pos()); };
+    CHECK(stable && !stable->geometry().intersects(area(title)));
+    CHECK(stable && !stable->geometry().intersects(area(tools)));
+    header->resize(420, 50);
+    app.processEvents();
+    CHECK(stable && stable->y() > header->geometry().bottom());
+    CHECK(stable && stable->x() >= header->x() && stable->geometry().right() <= header->geometry().right());
+    settings.setValue("config/prerelease_updates", true);
+    checker.syncChannel();
+    CHECK(stable && !stable->isVisible());
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    checker.updateAvailable("v1.1.0-rc.1", "https://example.invalid/test", false);
+    auto *pre = anchor.findChild<QWidget *>("updateToast");
+    CHECK(pre && pre->isVisible() && pre->accessibleName().contains("v1.1.0-rc.1"));
+    settings.remove("config/prerelease_updates");
+    checker.syncChannel();
+    CHECK(pre && !pre->isVisible());
 
     if (g_failures != 0) {
         std::fprintf(stderr, "update-toast.pure: %d 项断言失败\n", g_failures);

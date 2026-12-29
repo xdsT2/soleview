@@ -258,6 +258,7 @@ public:
 
     // 检查更新
     bool checkUpdatesOnStartup() const;      // 启动时自动检查（默认开，5s 延迟）
+    bool prereleaseUpdates() const;          // 默认只接收正式版，两个通道独立计时
     qint64 lastUpdateCheck() const;          // 最近成功时间（epoch 秒，0 = 从未）
     qint64 lastUpdateFailure() const;
     void recordUpdateCheck(bool success, qint64 secsSinceEpoch);
