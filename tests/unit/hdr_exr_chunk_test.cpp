@@ -11,6 +11,8 @@
 //
 // 用例不依赖机器核数：显式传 numThreads=2/4（resolveThreads 会如实采用），使分块数确定。
 #include <QByteArray>
+#include <QCoreApplication>
+#include <QFile>
 #include <QImage>
 #include <QString>
 
@@ -18,6 +20,7 @@
 #include <cstring>
 
 #include "HdrExrDecode.h"
+#include "HdrFrame.h"
 
 namespace {
 
@@ -113,8 +116,48 @@ void checkSame(int w, int h, int numThreads)
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
+    QCoreApplication app(argc, argv);
+    // FP16 是可选输出。它必须保留高光，且不能改变并行和串行的 SDR 基线。
+    const QSize size(480, 320);
+    const auto data = makeHdr(size.width(), size.height());
+    QImage linear(size, QImage::Format_RGBA16FPx4);
+    QImage parallel(size, QImage::Format_RGBA16FPx4);
+    const auto sdr = HdrExrDecode::decodeRadiance(data, nullptr, nullptr, 0, 1, &linear);
+    const auto other = HdrExrDecode::decodeRadiance(data, nullptr, nullptr, 0, 4, &parallel);
+    if (linear.size() != size || sdr.size() != size || !samePixels(sdr, other, nullptr)
+        || !samePixels(linear, parallel, nullptr))
+        return 2;
+    float peak = 0;
+    for (int y = 0; y < size.height(); ++y) {
+        const auto *row = reinterpret_cast<const qfloat16 *>(linear.constScanLine(y));
+        for (int x = 0; x < size.width(); ++x)
+            peak = qMax(peak, float(row[4*x]));
+    }
+    if (!(peak > 1.0f))
+        return 3;
+    QImage wrong(1, 1, QImage::Format_RGBA16FPx4);
+    const auto fallback = HdrExrDecode::decodeRadiance(data, nullptr, nullptr, 0, 1, &wrong);
+    if (!wrong.isNull() || !samePixels(sdr, fallback, nullptr))
+        return 4;
+#ifdef HAS_OPENEXR
+    if (app.arguments().size() > 1) {
+        QFile file(app.arguments().at(1));
+        int w = 0, h = 0;
+        if (!HdrExrDecode::probeHeader(file.fileName(), &w, &h) || !file.open(QIODevice::ReadOnly))
+            return 5;
+        const auto exr = file.readAll();
+        QImage high(w, h, QImage::Format_RGBA16FPx4);
+        const auto base = HdrExrDecode::decodeExr(exr, nullptr, nullptr, 0, 1);
+        const auto withLinear = HdrExrDecode::decodeExr(exr, nullptr, nullptr, 0, 2, &high);
+        if (high.isNull() || high.size() != base.size() || !samePixels(base, withLinear, nullptr))
+            return 6;
+        const auto *p = reinterpret_cast<const qfloat16 *>(high.constScanLine(h/2)) + 4*(w/2);
+        if (!(float(p[0]) > 0 || float(p[1]) > 0 || float(p[2]) > 0))
+            return 7;
+    }
+#endif
     // 关键回归：1307×401, 2 块时平均 262053<262144 但尾块 262707>262144。
     // 旧「平均」判据会保留 2 块 → 尾块稀疏化 → 与本用例断言冲突（反向验证时应 FAIL）。
     checkSame(1307, 401, 2);

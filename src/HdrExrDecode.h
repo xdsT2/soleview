@@ -37,8 +37,8 @@ bool probeHeader(const QString &path, int *widthOut, int *heightOut);
 // exposureEv：曝光补偿（每 ±1 档线性值 ×2 / ×0.5），在色调映射前生效；
 // 0 与自动预览（I3-2 验收基线）逐像素一致（H1-8）。
 QImage decodeRadiance(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                      float exposureEv = 0.0f, int numThreads = 0);
+                      float exposureEv = 0.0f, int numThreads = 0, QImage *linear = nullptr);
 QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                 float exposureEv = 0.0f, int numThreads = 0);
+                 float exposureEv = 0.0f, int numThreads = 0, QImage *linear = nullptr);
 
 } // namespace HdrExrDecode

@@ -940,6 +940,10 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>已复制性能数据</source>
+            <translation>Данные о скорости скопированы</translation>
+        </message>
+        <message>
             <source>浏览记录</source>
             <translation>История просмотра</translation>
         </message>
@@ -2299,6 +2303,66 @@
 </context>
         <context>
         <name>MetadataPanel</name>
+        <message>
+            <source>✓ 已复制</source>
+            <translation>✓ Скопировано</translation>
+        </message>
+        <message>
+            <source>RGB · 亮度</source>
+            <translation>RGB · Яркость</translation>
+        </message>
+        <message>
+            <source>在地图中查看 ↗</source>
+            <translation>На карте ↗</translation>
+        </message>
+        <message>
+            <source>实时统计解码与上屏链路耗时</source>
+            <translation>Измерять время декодирования и показа</translation>
+        </message>
+        <message>
+            <source>链路耗时分布</source>
+            <translation>Время по этапам</translation>
+        </message>
+        <message>
+            <source>主缓存池</source>
+            <translation>Основной кэш</translation>
+        </message>
+        <message>
+            <source>图像内存</source>
+            <translation>Память снимка</translation>
+        </message>
+        <message>
+            <source>复制性能数据</source>
+            <translation>Копировать данные о скорости</translation>
+        </message>
+        <message>
+            <source>复制全部图片参数</source>
+            <translation>Копировать все данные снимка</translation>
+        </message>
+        <message>
+            <source>已复制性能数据</source>
+            <translation>Данные о скорости скопированы</translation>
+        </message>
+        <message>
+            <source>已复制全部参数</source>
+            <translation>Все данные снимка скопированы</translation>
+        </message>
+        <message>
+            <source>点击任意行复制</source>
+            <translation>Щёлкните строку</translation>
+        </message>
+        <message>
+            <source>相机与参数</source>
+            <translation>Камера и настройки</translation>
+        </message>
+        <message>
+            <source>拍摄时间与位置</source>
+            <translation>Дата и место</translation>
+        </message>
+        <message>
+            <source>其他</source>
+            <translation>Прочее</translation>
+        </message>
         <message>
             <source>相机制造商</source>
             <translation>Производитель камеры</translation>
@@ -6278,6 +6342,81 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>组件仍在使用中，请结束实况播放后再卸载</source>
             <translation>Перед удалением модуля завершите просмотр Live Photo.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HdrPanel</name>
+        <message>
+            <source>HDR 显示与曝光</source>
+            <translation>HDR и экспозиция</translation>
+        </message>
+        <message>
+            <source>曝光</source>
+            <translation>Экспозиция</translation>
+        </message>
+        <message>
+            <source>重置曝光（也可双击滑条）</source>
+            <translation>Сбросить экспозицию или дважды щёлкнуть ползунок</translation>
+        </message>
+        <message>
+            <source>重置曝光</source>
+            <translation>Сбросить экспозицию</translation>
+        </message>
+        <message>
+            <source>自动模式下，识别 JPEG 增益图并还原高光</source>
+            <translation>В авторежиме восстанавливать света по карте усиления JPEG</translation>
+        </message>
+        <message>
+            <source>自动识别 HDR 元数据</source>
+            <translation>Распознавать данные HDR</translation>
+        </message>
+        <message>
+            <source>正在更新 HDR 画面…</source>
+            <translation>Обновление HDR-изображения…</translation>
+        </message>
+        <message>
+            <source>HDR 已关闭，使用 SDR 显示</source>
+            <translation>HDR отключён · Показ в SDR</translation>
+        </message>
+        <message>
+            <source>已关闭 JPEG 增益图识别</source>
+            <translation>Поиск карты усиления JPEG отключён</translation>
+        </message>
+        <message>
+            <source>未检测到 HDR 内容，曝光不可用</source>
+            <translation>Нет HDR · Экспозиция недоступна</translation>
+        </message>
+        <message>
+            <source>%1 · 原生 HDR 高光</source>
+            <translation>%1 · Блики в HDR</translation>
+        </message>
+        <message>
+            <source>%1 · 当前视图使用 SDR 预览</source>
+            <translation>%1 · В этом режиме показан SDR</translation>
+        </message>
+        <message>
+            <source>%1 · 屏幕未启用 HDR，使用 SDR 预览</source>
+            <translation>%1 · Предпросмотр SDR, HDR экрана отключён</translation>
+        </message>
+        <message>
+            <source>HDR 输出</source>
+            <translation>Вывод HDR</translation>
+        </message>
+        <message>
+            <source>SDR 显示</source>
+            <translation>Показ SDR</translation>
+        </message>
+        <message>
+            <source>自动检测</source>
+            <translation>Авто</translation>
+        </message>
+        <message>
+            <source>开启</source>
+            <translation>Вкл.</translation>
+        </message>
+        <message>
+            <source>关闭</source>
+            <translation>Выкл.</translation>
         </message>
     </context>
 </TS>

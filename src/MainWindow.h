@@ -27,6 +27,8 @@
 #include "PanoMetadata.h"
 #include "LivePhotoMetadata.h"
 #include "ImagePerf.h"
+#include "HdrFrame.h"
+#include "HdrOutput.h"
 
 class QFileDialog;
 class PhotoFolderPanel;
@@ -249,9 +251,16 @@ private slots:
     void applyHdrExposure(double ev);
     // 面板开着时按最新状态重判（换图 / 跨屏 / 切档 / 系统 HDR 变化都要跟上）。
     void syncHdrPanelState();
+    void clearHdrFrame();
+    void previewHdrExposure();
     // 面板定位：贴顶栏左组下方，约束在顶栏所在屏幕的可用区内。
     void placeHdrPanel();
     bool currentIsHdrImage() const;
+    void refreshHdrScreen();
+    void updateHdrPolicy();
+    void reloadHdrImage();
+    void scheduleHdrPresent();
+    void presentHdr();
     // Ctrl+V 从剪贴板取图（图像 → 文件 URL → 文本路径 → toast）
     void onPasteFromClipboard();
     void onSetWallpaper();
@@ -316,7 +325,7 @@ private slots:
     void redrawGifBackdrop();
     // 异步加载
     void loadPageStep(const QString &path);
-    void onFullReady(const QString &path, const QImage &image, bool preview);
+    void onFullReady(const QString &path, const QImage &image, bool preview, const HdrFrame &hdr = {});
     // 拖动滑杆跟手预览（只换画布与标题，索引/元数据等松手后由 jumpTo 走全图）
     void onDragPreviewReady(const QString &path, const QImage &image);
     void onLoadFailed(const QString &path, const QString &error, LoadErrorCategory category);
@@ -440,7 +449,7 @@ private:
     // fitAfter=false：装图后不再由 applyCurrentZoom 做一次适配（切源保视口时
     // installTiled 已恢复用户视图，再 fit 会覆盖）。默认 true 保持所有旧调用点。
     void showImage(const QImage &image, const QString &path, bool preview = false,
-                   bool fitAfter = true);
+                   bool fitAfter = true, const HdrFrame &hdr = {});
     // 瓦片冷开早帧：只把稀疏全览放上画布，不写 m_sourceImage/m_currentImage；
     // 用 m_tilePreviewPath 标明「瓦片源尚未装好」，保存/复制/旋转/打印等像素动作
     // 在 installPngTile 完成前一律拦住。高清装源后自动清状态、恢复动作。
@@ -843,8 +852,6 @@ private:
     QPropertyAnimation *m_browserMoveAnim = nullptr;
     bool m_topLocked = false;
     bool m_dockLocked = false;
-    // #115：HDR 弹层「自动识别 HDR 元数据」开关（会话内状态，HdrPanel signal 同步）。
-    bool m_hdrAutoMetadata = true;
     // 角标缓存（目录文件列表 + 实况状态未变时不重复重算）。
     QStringList m_badgeFilesCache;
     QString m_badgeLiveKey;
@@ -981,6 +988,14 @@ private:
     QImage m_currentImage;
     class HdrPanel *m_hdrPanel = nullptr;
     QString m_hdrRefreshPath;
+    HdrFrame m_hdrFrame;
+    HdrScreen m_hdrScreen;
+    HdrOutput m_hdrOutput;
+    QTimer *m_hdrExposureTimer = nullptr;
+    bool m_hdrPreviewBusy = false;
+    float m_hdrEv = 0;
+    bool m_hdrPresentQueued = false;
+    bool m_hdrPresentFailed = false;
     QImage m_originalImage;
     int m_effect = 0;
     int m_netRotation = 0;     // 净旋转角：0 / 90 / 180 / 270

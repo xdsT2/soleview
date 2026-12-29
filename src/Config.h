@@ -121,9 +121,10 @@ public:
     QString interpolation() const;     // "bilinear" | "bicubic" | "lanczos"（默认 "bicubic"）
     bool stretchSmall() const;         // 适合窗口时把小于窗口的图放大填满（默认 false）
     bool hdrTonemap() const;           // HDR 色调映射（本版恒 false：启用入口已移除，旧配置不激活）
-    // 顶栏 HDR 浮层（H1-8）：模式 0 自动检测 / 1 开启 / 2 关闭；曝光补偿单位档。
-    // 与 hdrTonemap() 的旧布尔分开：旧键不再读取，这两项是新语义（用户选择）。
+    // 顶栏 HDR 浮层：持久化模式及增益图识别开关。曝光仅本次会话有效。
     int hdrMode() const;
+    bool hdrAutoMetadata() const;
+    void setHdrAutoMetadata(bool enabled);
     void setHdrMode(int mode);
     float hdrExposureEv() const;
     void setHdrExposureEv(float ev);

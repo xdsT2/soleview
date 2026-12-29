@@ -655,14 +655,23 @@ bool Config::stretchSmall() const
 
 int Config::hdrMode() const
 {
-    // 0 自动检测（默认）/ 1 开启 / 2 关闭。用户选择与实际生效输出分开记录：
-    // 本版无原生 HDR 输出路径，三种模式都落到 I3-2 的 SDR 预览，面板上说明原因。
+    // 0 自动检测（默认）/ 1 开启 / 2 关闭。实际输出还取决于文件和当前屏幕。
     return qBound(0, m_settings.value(QStringLiteral("config/imageproc/hdr_mode"), 0).toInt(), 2);
 }
 
 void Config::setHdrMode(int mode)
 {
     m_settings.setValue(QStringLiteral("config/imageproc/hdr_mode"), qBound(0, mode, 2));
+}
+
+bool Config::hdrAutoMetadata() const
+{
+    return m_settings.value(QStringLiteral("config/imageproc/hdr_auto_metadata"), true).toBool();
+}
+
+void Config::setHdrAutoMetadata(bool enabled)
+{
+    m_settings.setValue(QStringLiteral("config/imageproc/hdr_auto_metadata"), enabled);
 }
 
 float Config::hdrExposureEv() const

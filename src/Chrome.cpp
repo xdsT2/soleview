@@ -1849,6 +1849,21 @@ int StatusOverlay::effectiveBottomGap() const
         m_dockVisible, m_dockStyle == ControlBar::Style::Edge);
 }
 
+QRegion StatusOverlay::textRegion() const
+{
+    // 状态层本身与画布一样大，原生 HDR 只避让实际文字及其阴影。
+    const QFontMetrics fm(uiFont(m_smallFont ? 10 : 11));
+    const int top = height() - effectiveBottomGap() - 15;
+    QRegion result;
+    if (!m_info.isEmpty())
+        result += QRect(11, top - 2, fm.horizontalAdvance(m_info) + 7, 20);
+    if (!m_counter.isEmpty()) {
+        const int w = fm.horizontalAdvance(m_counter) + 9;
+        result += QRect(width() - 11 - w, top - 2, w, 20);
+    }
+    return result;
+}
+
 void StatusOverlay::paintEvent(QPaintEvent *)
 {
     QPainter p(this);

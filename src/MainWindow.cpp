@@ -120,6 +120,8 @@
 #include "RegionProvider.h"
 #include "TileBuilder.h"
 #include "TileRowPump.h"
+#include "UltraHdrLoader.h"
+#include <QSlider>
 #include "TileStore.h"
 #include "TileStoreSource.h"
 #include "WholeImageGuard.h"
@@ -401,7 +403,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     m_cache = new ImageCache(this);
     // HDR 曝光补偿只在本会话内有效：自动曝光（中灰锚定）已经是基准，
     // 再叠加一个跨会话持久化的 EV 会让每次打开 HDR 都偏（用户实测过曝）。
-    m_cache->setHdrExposureEv(0.0f);
+    m_cache->setHdrPolicy({Config::instance().hdrMode(), Config::instance().hdrAutoMetadata(), false});
     m_dir = new DirectoryLoader(this);
     connect(m_dir, &DirectoryLoader::directoryChangedDebounced, this,
             &MainWindow::onWatchedDirectoryChanged);
@@ -539,19 +541,28 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     });
     connect(m_topBar, &Chrome::TopBar::layersClicked, this, &MainWindow::togglePsdLayers);
     connect(m_topBar, &Chrome::TopBar::topLockToggled, this, &MainWindow::toggleTopLock);
-    // 顶栏 HDR 文字入口（H1-8）：点击开合浮层；三档与 EV 都写进配置。
+    // 显示策略持久化，曝光仅在本次会话生效。滑动时合并连续的解码请求。
+    m_hdrExposureTimer = new QTimer(this);
+    m_hdrExposureTimer->setSingleShot(true);
+    m_hdrExposureTimer->setInterval(180);
+    connect(m_hdrExposureTimer, &QTimer::timeout, this, [this]() {
+        if (m_hdrEv != m_cache->hdrExposureEv()) {
+            m_cache->setHdrExposureEv(m_hdrEv);
+            reloadHdrImage();
+        }
+    });
     m_hdrPanel = new HdrPanel(this);
+    connect(m_hdrPanel->exposureSlider(), &QSlider::sliderReleased, this, [this] {
+        if (m_hdrEv != m_cache->hdrExposureEv() && currentIsHdrImage())
+            m_hdrExposureTimer->start();
+    });
     connect(m_topBar, &Chrome::TopBar::hdrClicked, this, &MainWindow::toggleHdrPanel);
     connect(m_hdrPanel, &HdrPanel::modePicked, this, &MainWindow::applyHdrMode);
     connect(m_hdrPanel, &HdrPanel::evPicked, this, &MainWindow::applyHdrExposure);
-    // #115：自动识别 HDR 元数据开关 → 会话内状态；面板重开 / 换图都用同一份回填。
     connect(m_hdrPanel, &HdrPanel::autoMetadataPicked, this, [this](bool on) {
-        m_hdrAutoMetadata = on;
-        if (m_hdrPanel) {
-            m_hdrPanel->setAutoMetadata(on);
-        }
+        Config::instance().setHdrAutoMetadata(on);
+        updateHdrPolicy();
     });
-    m_hdrPanel->setAutoMetadata(m_hdrAutoMetadata);
     // 收起后把焦点交回画布：Popup 关掉时键盘焦点会留在已隐藏的浮层上。
     connect(m_hdrPanel, &HdrPanel::closed, this, [this]() {
         if (m_topBar) {
@@ -911,6 +922,7 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     QTimer::singleShot(0, this, [this]() {
         if (windowHandle()) {
             connect(windowHandle(), &QWindow::screenChanged, this, [this](QScreen *) {
+                refreshHdrScreen();
                 if (m_canvas && Config::instance().monitorIcc()) {
                     m_canvas->reapplyMonitorIcc();
                 }
@@ -923,6 +935,8 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
         }
         // K5/A6′④：旧版本目录（tiles/v0|v2）在首帧之后延迟 1.5s 清一次，
         // 后台车道执行；绝不放进 openImage 同步路径。
+        // 首帧完成前不在界面线程枚举图形适配器。
+        QTimer::singleShot(400, this, &MainWindow::refreshHdrScreen);
         QTimer::singleShot(1500, this, []() {
             DecodeService::instance().submit(DecodeService::Lane::Background, []() {
                 TileStore::sweepOldVersions();
@@ -934,6 +948,8 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
 
 MainWindow::~MainWindow()
 {
+    qApp->removeEventFilter(this);
+    m_hdrOutput.reset();
     cancelBackgroundBuild();   // 兜底：析构路径同样让建层在带边界停下
     DecodeService::instance().ledger().setTileEvictor(nullptr);
     // 硬规则：关窗必须停定时器 + 释放 reader（FrameNavigator 析构内 clear），
@@ -1688,6 +1704,9 @@ void MainWindow::paintEvent(QPaintEvent *event)
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qint64 *result)
 {
     MSG *msg = static_cast<MSG *>(message);
+    if (msg->message == WM_DISPLAYCHANGE || msg->message == WM_SETTINGCHANGE) {
+        QTimer::singleShot(100, this, &MainWindow::refreshHdrScreen);
+    }
     // BUG-20261129-09（#55）：看图窗口不接 IME。
     // 主窗口没有任何文本输入控件，中文输入法一旦挂上本窗，字母键在到达 Qt 之前
     // 就被组词逻辑吃掉了 —— T/S/Z 这些快捷键必须先切英文才能用。
@@ -3534,7 +3553,7 @@ void MainWindow::loadAsync(const QString &path, bool preempt)
     // 每次加载都作废上一次的 TIFF 后台探测：探测完成时只认最新路径。
     const quint64 probeToken = ++m_pyramidProbeToken;
     m_pyramidProbePath.clear();
-    m_hdrRefreshPath.clear();
+    clearHdrFrame();
     m_currentPath = path;
     // 新加载开始：旧的瓦片早帧/快速预览状态一律作废，防止迟到遮挡或动作卡死。
     clearTilePreviewState();
@@ -3625,12 +3644,17 @@ void MainWindow::loadAsync(const QString &path, bool preempt)
         tileInfo = TileRowPump::probe(path, useIcc);
     }
     const QSize factsSize = tileInfo.size();
+    // JPEG 行泵只会解出 SDR 底图。给可安全合成的候选图保留完整解码路径，
+    // 包括从“关闭”切回“自动”的情况。超限或物理内存不足仍使用流式瓦片。
+    const bool gainMapCandidate = tileInfo.gainMapHint && UltraHdrLoader::supportsSize(factsSize)
+        && !DecodeLimits::estimateMemory(factsSize, 20).short_;
     // TIFF 一律交后台 PyramidEngine 探测：分块 TIFF 走瓦片引擎、条带 TIFF 再在探测
     // 回调里按 stripTileEligible 决定是否流式建层。此处不得把 TIFF 直接送进 openTiledStore，
     // 否则会绕过「PyramidEngine 优先」的唯一分流点，分块 TIFF 也会被误抢。
     if (notArchiveEntry
         && tileStoreOn
         && tileInfo.format != TileRowPump::Format::Tiff
+        && !gainMapCandidate
         && tileInfo.eligible
         && RegionProvider::wantsOverview(factsSize, previewSize)
         // #38：低色深 BMP（1/4/8-bit）同样走行泵流式建层，按瓦片门限放行；
@@ -5157,7 +5181,8 @@ void MainWindow::refreshPsdView()
         m_layerPanel->setDocument(m_psdDoc, m_psdVisible, m_psdPreviewIndex, simplified);
 }
 
-void MainWindow::onFullReady(const QString &path, const QImage &image, bool preview)
+void MainWindow::onFullReady(const QString &path, const QImage &image, bool preview,
+                             const HdrFrame &hdr)
 {
     // P0-c：第二页后台就绪，且仍对应等待中的第一页、仍在双页模式 → 补拼跨页上屏，
     // 不走单图 showImage；代次/路径/模式任一不符就丢弃这帧，避免串页。
@@ -5197,7 +5222,7 @@ void MainWindow::onFullReady(const QString &path, const QImage &image, bool prev
     // 尺寸不变」换算缩放（像素尺寸变了 15 倍，比例照抄会让画面炸开）。
     m_pendingPixelUpgrade = (path == m_displayedPath) && m_lastShownPixelSize.isValid()
                             && m_lastShownPixelSize != image.size();
-    showImage(image, path, preview);
+    showImage(image, path, preview, true, hdr);
     m_pendingPixelUpgrade = false;
     if (!preview) {
         scheduleTileStoreMaintenance();   // A11：打开完成后 2s 延迟 prune
@@ -5271,6 +5296,11 @@ QString loadErrorAdvice(LoadErrorCategory category)
 void MainWindow::onLoadFailed(const QString &path, const QString &error,
                               LoadErrorCategory category)
 {
+    if (!path.isEmpty() && path == m_hdrRefreshPath) {
+        m_hdrRefreshPath.clear();
+        m_canvas->setExposurePreview({});
+        syncHdrPanelState();
+    }
     if (!m_pendingSpreadSecond.isEmpty() && path == m_pendingSpreadSecond
         && path != m_currentPath) {
         m_spreadSinglePages.insert(path);
@@ -5616,8 +5646,13 @@ bool MainWindow::guardPreviewPixels(const QString &action)
 }
 
 void MainWindow::showImage(const QImage &image, const QString &path, bool preview,
-                           bool fitAfter)
+                           bool fitAfter, const HdrFrame &hdr)
 {
+    if (preview || isSpreadMode() || hdr.linear.isNull())
+        m_hdrOutput.reset();
+    m_canvas->setExposurePreview({});
+    m_hdrFrame = preview || isSpreadMode() ? HdrFrame{} : hdr;
+    m_hdrPresentFailed = false;
     // 瓦片冷开的方向帧：装成瓦片项之前的早帧/2048 总览走普通位图上屏，这里按
     // EXIF/TIFF 方向 2/3/4 翻副本；已挂 pending 瓦片源的帧由项目变换处理，绝不双翻。
     QImage frame = image;
@@ -5917,6 +5952,7 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
                           ArchiveStore::entryModified(path), currentImageLogicalSize());
     // 信息浮层宽度随元数据自适应，换图后重排一次几何
     applyChromeLayout();
+    scheduleHdrPresent();
     m_browser->setCurrent(m_displayedIndex);
     if (m_overview) {
         m_overview->setCurrent(m_displayedIndex);
@@ -8432,6 +8468,7 @@ void MainWindow::finishDelete(const QString &deletedPath, bool ok)
     } else {
         m_currentPath.clear();
         m_displayedPath.clear();
+        clearHdrFrame();
         m_displayedIndex = -1;
         m_sourceImage = QImage();
         m_currentImage = QImage();
@@ -8567,6 +8604,7 @@ void MainWindow::executePhotoFolderTransfer(const QString &cfgKey, bool moveFile
         } else {
             m_currentPath.clear();
             m_displayedPath.clear();
+            clearHdrFrame();
             m_displayedIndex = -1;
             m_sourceImage = QImage();
             m_currentImage = QImage();
@@ -8835,102 +8873,6 @@ void MainWindow::onCopyImageFile()
 // J-4：复制播放栏当前帧。取 m_currentImage——它就是 showAnimFrame 刚上屏的那一帧
 // （若用户给 GIF 选了铺底，铺底已合成在内）。不走 frameAt() 重新解码：顺序模式会
 // 重建 reader 从头读，既慢又可能扰动播放位置。粘贴结果因此与暂停时的画面一致。
-// ---------------------------------------------------------------------------
-// 顶栏 HDR 浮层（H1-8）
-// ---------------------------------------------------------------------------
-
-// 当前图是否走 HdrPreview 曲线的格式。包内条目暂不判定（后缀里带条目名）。
-bool MainWindow::currentIsHdrImage() const
-{
-    if (m_currentPath.isEmpty()) {
-        return false;
-    }
-    const QString suffix = QFileInfo(m_currentPath).suffix().toLower();
-    return suffix == QLatin1String("hdr") || suffix == QLatin1String("pic")
-           || suffix == QLatin1String("exr");
-}
-
-void MainWindow::syncHdrPanelState()
-{
-    if (!m_hdrPanel || !m_hdrPanel->isVisible()) {
-        return;
-    }
-    m_hdrPanel->setAutoMetadata(m_hdrAutoMetadata);
-    m_hdrPanel->setState(Config::instance().hdrMode(),
-                         m_cache ? m_cache->hdrExposureEv() : 0.0f,
-                         currentIsHdrImage());
-}
-
-void MainWindow::placeHdrPanel()
-{
-    if (!m_hdrPanel || !m_topBar) {
-        return;
-    }
-    // 贴顶栏左组下方，避免盖住右侧窗口按钮。
-    const QPoint anchor = m_topBar->mapToGlobal(QPoint(96, 0));
-    QPoint target(anchor.x(), anchor.y() + m_topBar->height() + 2);
-    const QRect screen = m_topBar->screen() ? m_topBar->screen()->availableGeometry()
-                                            : QRect(0, 0, 1920, 1080);
-    target.setX(qBound(screen.left() + 8, target.x(), screen.right() - m_hdrPanel->width() - 8));
-    target.setY(qBound(screen.top() + 8, target.y(), screen.bottom() - m_hdrPanel->height() - 8));
-    m_hdrPanel->move(target);
-}
-
-void MainWindow::toggleHdrPanel()
-{
-    if (!m_hdrPanel) {
-        return;
-    }
-    if (m_hdrPanel->isVisible()) {
-        m_hdrPanel->hide();
-        if (m_topBar) {
-            m_topBar->setHdrActive(false);
-        }
-        return;
-    }
-    m_hdrPanel->setAutoMetadata(m_hdrAutoMetadata);
-    m_hdrPanel->setState(Config::instance().hdrMode(),
-                         m_cache ? m_cache->hdrExposureEv() : 0.0f,
-                         currentIsHdrImage());
-    placeHdrPanel();
-    m_hdrPanel->show();
-    if (m_topBar) {
-        m_topBar->setHdrActive(true);
-    }
-    m_hdrPanel->setFocus();
-}
-
-void MainWindow::applyHdrMode(int mode)
-{
-    Config::instance().setHdrMode(mode);
-    // 本版没有原生 HDR 输出路径：三档都落到 SDR 预览，面板底部已写清原因。
-    // 仍按用户选择持久化，等真 HDR 输出（H1-8 后半）接回来时语义不变。
-    // 切档后立刻重判面板状态：不能等下次开合才更新文案。
-    syncHdrPanelState();
-}
-
-void MainWindow::applyHdrExposure(double ev)
-{
-    // 面板滑条只有半档步进，这里保留 ±3 EV 的硬边界（配置口本身可到 ±8）。
-    const float exposure = qBound(-3.0f, float(ev), 3.0f);
-    if (!m_cache || !currentIsHdrImage()) {
-        syncHdrPanelState();
-        return;
-    }
-    if (m_cache->hdrExposureEv() == exposure) {
-        syncHdrPanelState();
-        return;
-    }
-    // 曝光补偿只留在本会话：不写回配置（否则下次打开任何 HDR 都带着这个偏移，
-    // 探针/冒烟一旦拨过滑条就会把配置写脏）。
-    m_cache->setHdrExposureEv(exposure);
-    // 曝光刷新同一张图，不发可能带默认曝光的通用预览帧。
-    m_hdrRefreshPath = m_currentPath;
-    m_cache->requestFull(m_currentPath, QSize(), true);
-    m_preloadTimer->start();
-    syncHdrPanelState();
-}
-
 void MainWindow::onCopyCurrentFrame()
 {
     if (!m_frames || !m_frames->hasFrames()) {
@@ -10797,6 +10739,10 @@ void cleanupTempDir(const QString &dirPath, const QString &prefix,
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     const QEvent::Type type = event->type();
+    if (!m_hdrFrame.linear.isNull() && watched == this
+        && (type == QEvent::UpdateRequest || type == QEvent::Show
+            || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::WinIdChange))
+        scheduleHdrPresent();
     // 「不显示鼠标悬浮工具提示」：原生 QToolTip（setToolTip 的控件）由这里统一拦。
     // 铬件自绘的 400ms 悬停提示在 TooltipHint::hover 里读同一个键，两处一个口径。
     if (type == QEvent::ToolTip && !Config::instance().showTooltip()) {

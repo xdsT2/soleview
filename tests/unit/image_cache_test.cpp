@@ -1041,6 +1041,12 @@ int main(int argc, char **argv)
                   "等待图入缓存超时（clear 账本用例）");
         CHECK_MSG(ledger.mainCacheBytes() > 0, "入缓存后主帧水位应大于 0");
 
+        const auto cached = ledger.mainCacheBytes();
+        cache.setHdrExposureEv(1.0f);
+        cache.setHdrPolicy({2, false, false});
+        CHECK_MSG(!cache.cachedFull(p).isNull() && ledger.mainCacheBytes() == cached,
+                  "HDR 曝光或识别开关不应清除普通 PNG 缓存或丢失内存记账");
+
         cache.clearFull();
         CHECK_MSG(ledger.mainCacheBytes() == 0,
                   "clearFull() 之后主帧缓存水位必须归零（#78）");

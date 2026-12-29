@@ -96,6 +96,7 @@ struct JpegFacts
     int orientation = 1;       // EXIF 0x0112；无 EXIF 或读不到按 1
     bool hasIcc = false;       // 可解析且 != sRGB
     QColorSpace icc;
+    bool gainMapHint = false;
 };
 
 // BMP 白名单事实。headerSize>=108 时额外检查 V4/V5 的 alpha 掩码与色彩空间标记。
@@ -140,6 +141,7 @@ struct SourceInfo
     // 项目变换表达（像素不动）；5..8 含 90° 转置，仍回落整图路径。
     int orientation = 1;
     QString reason;            // eligible=false 时的短原因（调试/探针）
+    bool gainMapHint = false;  // JPEG 的 APP1/APP2 中存在增益图标记
 
     QSize size() const { return QSize(width, height); }
 };

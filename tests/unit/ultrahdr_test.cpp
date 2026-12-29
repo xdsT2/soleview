@@ -1,12 +1,15 @@
 // Ultra HDR JPEG（增益图）解码单测。
 //
-// 样本通过环境变量给（仓库不内置第三方图片）：
-//   SOLEVIEW_UHDR_SAMPLE  —— 含增益图的 Ultra HDR JPEG（必填才跑解码段）
-//   SOLEVIEW_UHDR_PLAIN   —— 普通 JPEG（必填才跑「不得误判」段）
-// 两者都缺时整条用例直接 PASS（与仓库里可选样本目录的既有口径一致）。
+// 默认用同一套编码器生成带高光的渐变图。可额外用 SOLEVIEW_UHDR_SAMPLE 和
+// SOLEVIEW_UHDR_PLAIN 指定相机原片和普通 JPEG，原片始终只读。
 #include "UltraHdrLoader.h"
+#include "HdrFrame.h"
+#ifdef HAS_LIBULTRAHDR
+#include <ultrahdr_api.h>
+#endif
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -35,8 +38,77 @@ static QByteArray readAll(const QString &path)
     return data;
 }
 
-int main()
+#ifdef HAS_LIBULTRAHDR
+static QByteArray gradient(int width = 96, int height = 64)
 {
+    QImage pixels(width, height, QImage::Format_RGBA16FPx4);
+    for (int y = 0; y < pixels.height(); ++y) {
+        auto *row = reinterpret_cast<qfloat16 *>(pixels.scanLine(y));
+        for (int x = 0; x < pixels.width(); ++x) {
+            const float value = 0.1f + 7.0f * x / (pixels.width() - 1);
+            const float rgb[] = {value, value, value};
+            HdrFrame::write(row + x * 4, rgb, 1.0f);
+        }
+    }
+    auto *encoder = uhdr_create_encoder();
+    if (!encoder)
+        return {};
+    uhdr_raw_image_t input{};
+    input.fmt = UHDR_IMG_FMT_64bppRGBAHalfFloat;
+    input.cg = UHDR_CG_BT_709;
+    input.ct = UHDR_CT_LINEAR;
+    input.range = UHDR_CR_FULL_RANGE;
+    input.w = pixels.width();
+    input.h = pixels.height();
+    input.planes[UHDR_PLANE_PACKED] = pixels.bits();
+    input.stride[UHDR_PLANE_PACKED] = input.w;
+    auto error = uhdr_enc_set_raw_image(encoder, &input, UHDR_HDR_IMG);
+    if (error.error_code == UHDR_CODEC_OK)
+        error = uhdr_encode(encoder);
+    QByteArray bytes;
+    if (error.error_code == UHDR_CODEC_OK) {
+        if (auto *stream = uhdr_get_encoded_stream(encoder))
+            bytes = QByteArray(static_cast<const char *>(stream->data), qsizetype(stream->data_sz));
+    } else {
+        std::fprintf(stderr, "Encoder failure: %s\n", error.detail);
+    }
+    uhdr_release_encoder(encoder);
+    return bytes;
+}
+#endif
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+#ifdef HAS_LIBULTRAHDR
+    const auto bytes = gradient();
+    CHECK(!bytes.isEmpty());
+    if (bytes.isEmpty())
+        return 1;
+    CHECK(UltraHdrLoader::probe(bytes));
+    if (app.arguments().size() == 3 && app.arguments().at(1) == QStringLiteral("--fixture")) {
+        // 超过大图分流的 8000 像素及 libultrahdr 原来的 8192 上限，仍只有约 1.3 MP。
+        const auto wide = gradient(8320, 160);
+        CHECK(!wide.isEmpty());
+        QFile file(app.arguments().at(2));
+        CHECK(file.open(QIODevice::WriteOnly));
+        CHECK(file.write(wide) == wide.size());
+        file.close();
+        CHECK(UltraHdrLoader::probeFile(file.fileName()));
+    }
+    QImage full(96, 64, QImage::Format_RGBA16FPx4);
+    QImage brighter(full.size(), full.format());
+    const auto preview = UltraHdrLoader::decode(bytes, nullptr, nullptr, 0.0f, &full);
+    const auto raised = UltraHdrLoader::decode(bytes, nullptr, nullptr, 1.0f, &brighter);
+    CHECK(preview.size() == QSize(96, 64) && raised.size() == preview.size());
+    CHECK(full.size() == preview.size() && brighter.size() == full.size());
+    if (full.size() == QSize(96, 64) && brighter.size() == full.size() && !preview.isNull()) {
+        const float peak = reinterpret_cast<const qfloat16 *>(full.constScanLine(32))[88 * 4];
+        const float high = reinterpret_cast<const qfloat16 *>(brighter.constScanLine(32))[88 * 4];
+        CHECK(peak > 1.0f && high > peak * 1.98f && high < peak * 2.02f);
+        CHECK(qGray(raised.pixel(20, 32)) > qGray(preview.pixel(20, 32)));
+    }
+#endif
     // 1. 扩展名判定：只有 .jpg/.jpeg 是候选。
     CHECK(UltraHdrLoader::isCandidatePath(QStringLiteral("a.jpg")));
     CHECK(UltraHdrLoader::isCandidatePath(QStringLiteral("a.JPEG")));
@@ -75,9 +147,14 @@ int main()
         QString err;
         LoadErrorCategory cat = LoadErrorCategory::None;
         const QImage img = UltraHdrLoader::decode(data, &err, &cat, 0.0f);
+        if (img.isNull())
+            std::fprintf(stderr, "Sample failed: %s\n", qPrintable(err));
         CHECK(!img.isNull());
         if (!img.isNull()) {
-            const QSize baseSize = QImageReader(p).size();
+            QImageReader reader(p);
+            QSize baseSize = reader.size();
+            if (reader.transformation().testFlag(QImageIOHandler::TransformationRotate90))
+                baseSize.transpose();
             if (baseSize.isValid()) {
                 CHECK(img.size() == baseSize);
             }
@@ -92,7 +169,7 @@ int main()
                     qPrintable(QFileInfo(p).fileName()),
                     img.width(), img.height());
     } else {
-        std::printf("ultrahdr.pure: no SOLEVIEW_UHDR_SAMPLE, decode section skipped\n");
+        std::printf("ultrahdr.pure: no additional camera sample\n");
     }
 
     if (g_failures == 0) {

@@ -940,6 +940,10 @@
         <context>
         <name>MainWindow</name>
         <message>
+            <source>已复制性能数据</source>
+            <translation>已複製效能資料</translation>
+        </message>
+        <message>
             <source>浏览记录</source>
             <translation>瀏覽記錄</translation>
         </message>
@@ -2299,6 +2303,66 @@
 </context>
         <context>
         <name>MetadataPanel</name>
+        <message>
+            <source>✓ 已复制</source>
+            <translation>✓ 已複製</translation>
+        </message>
+        <message>
+            <source>RGB · 亮度</source>
+            <translation>RGB · 亮度</translation>
+        </message>
+        <message>
+            <source>在地图中查看 ↗</source>
+            <translation>在地圖上檢視 ↗</translation>
+        </message>
+        <message>
+            <source>实时统计解码与上屏链路耗时</source>
+            <translation>即時統計解碼與顯示耗時</translation>
+        </message>
+        <message>
+            <source>链路耗时分布</source>
+            <translation>各階段耗時</translation>
+        </message>
+        <message>
+            <source>主缓存池</source>
+            <translation>主快取</translation>
+        </message>
+        <message>
+            <source>图像内存</source>
+            <translation>影像記憶體</translation>
+        </message>
+        <message>
+            <source>复制性能数据</source>
+            <translation>複製效能資料</translation>
+        </message>
+        <message>
+            <source>复制全部图片参数</source>
+            <translation>複製所有圖片資訊</translation>
+        </message>
+        <message>
+            <source>已复制性能数据</source>
+            <translation>已複製效能資料</translation>
+        </message>
+        <message>
+            <source>已复制全部参数</source>
+            <translation>已複製所有圖片資訊</translation>
+        </message>
+        <message>
+            <source>点击任意行复制</source>
+            <translation>按一下任一列複製</translation>
+        </message>
+        <message>
+            <source>相机与参数</source>
+            <translation>相機與參數</translation>
+        </message>
+        <message>
+            <source>拍摄时间与位置</source>
+            <translation>拍攝時間與位置</translation>
+        </message>
+        <message>
+            <source>其他</source>
+            <translation>其他</translation>
+        </message>
         <message>
             <source>相机制造商</source>
             <translation>相機製造商</translation>
@@ -6278,6 +6342,81 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>组件仍在使用中，请结束实况播放后再卸载</source>
             <translation>元件仍在使用中，請結束原況播放後再解除安裝</translation>
+        </message>
+    </context>
+    <context>
+        <name>HdrPanel</name>
+        <message>
+            <source>HDR 显示与曝光</source>
+            <translation>HDR 顯示與曝光</translation>
+        </message>
+        <message>
+            <source>曝光</source>
+            <translation>曝光</translation>
+        </message>
+        <message>
+            <source>重置曝光（也可双击滑条）</source>
+            <translation>重設曝光（也可按兩下滑桿）</translation>
+        </message>
+        <message>
+            <source>重置曝光</source>
+            <translation>重設曝光</translation>
+        </message>
+        <message>
+            <source>自动模式下，识别 JPEG 增益图并还原高光</source>
+            <translation>自動模式下偵測 JPEG 增益圖並還原高光</translation>
+        </message>
+        <message>
+            <source>自动识别 HDR 元数据</source>
+            <translation>自動偵測 HDR 中繼資料</translation>
+        </message>
+        <message>
+            <source>正在更新 HDR 画面…</source>
+            <translation>正在更新 HDR 畫面…</translation>
+        </message>
+        <message>
+            <source>HDR 已关闭，使用 SDR 显示</source>
+            <translation>HDR 已關閉，使用 SDR 顯示</translation>
+        </message>
+        <message>
+            <source>已关闭 JPEG 增益图识别</source>
+            <translation>已關閉 JPEG 增益圖偵測</translation>
+        </message>
+        <message>
+            <source>未检测到 HDR 内容，曝光不可用</source>
+            <translation>未偵測到 HDR 內容，無法調整曝光</translation>
+        </message>
+        <message>
+            <source>%1 · 原生 HDR 高光</source>
+            <translation>%1 · 原生 HDR 高光</translation>
+        </message>
+        <message>
+            <source>%1 · 当前视图使用 SDR 预览</source>
+            <translation>%1 · 目前檢視使用 SDR 預覽</translation>
+        </message>
+        <message>
+            <source>%1 · 屏幕未启用 HDR，使用 SDR 预览</source>
+            <translation>%1 · 螢幕未啟用 HDR，使用 SDR 預覽</translation>
+        </message>
+        <message>
+            <source>HDR 输出</source>
+            <translation>HDR 輸出</translation>
+        </message>
+        <message>
+            <source>SDR 显示</source>
+            <translation>SDR 顯示</translation>
+        </message>
+        <message>
+            <source>自动检测</source>
+            <translation>自動偵測</translation>
+        </message>
+        <message>
+            <source>开启</source>
+            <translation>開啟</translation>
+        </message>
+        <message>
+            <source>关闭</source>
+            <translation>關閉</translation>
         </message>
     </context>
 </TS>

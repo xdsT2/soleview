@@ -14,6 +14,7 @@
 #include "RawImageLoader.h"
 #include "SvgLoader.h"
 #include "TileRowPump.h"
+#include "UltraHdrLoader.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -142,6 +143,9 @@ bool tileOpenOwnsPath(const QString &path, const QString &suffix, const Options 
 // 走的是 ImageCache 全图分支同一批入口，保证复用结果的像素与常规加载一致。
 QImage decodeAndPrepare(const QString &path, const Options &opt)
 {
+    // 预解码槽只存 SDR。增益图必须交给带屏幕策略的主解码，否则首张会丢失高光。
+    if (UltraHdrLoader::hasGainMapHint(path))
+        return {};
     // 测试注入的慢解码：仅用于确定性地覆盖 takeBlocking 超时路径，
     // 正式运行没有这个环境变量（值为空/0）。
     const QByteArray delay = qgetenv("SOLEVIEW_BOOT_PRELOAD_DELAY_MS");
@@ -237,7 +241,8 @@ void start(const QString &path)
     const QString suffix = fi.suffix().toLower();
     // RAW / PSD / SVG / 视口相关矢量走各自 loader，QImageReader 的结果不等价。
     if (isRawFilePath(path) || PsdLoader::isPsdPath(path) || SvgLoader::isSvgPath(path)
-        || isViewportSizedExtra(suffix)) {
+        || isViewportSizedExtra(suffix) || suffix == QLatin1String("hdr")
+        || suffix == QLatin1String("pic") || suffix == QLatin1String("exr")) {
         return;
     }
     // 主线程只做一次本地文件快照和配置读取。文件头、瓦片资格与像素门限

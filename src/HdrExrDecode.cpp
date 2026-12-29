@@ -1,4 +1,5 @@
 #include "HdrExrDecode.h"
+#include "HdrFrame.h"
 
 #include "DecodeLimits.h"   // 全量解码门限（BUG-20261127-02）与主程序同源
 #include "HdrPreview.h"
@@ -245,10 +246,10 @@ public:
     HdrMapTask(int y0, int y1, int w, int h, bool flipX, bool flipY, float invExp,
                const uchar *p, int n, const std::vector<qint64> &rowStart,
                const uchar *rgbe, uchar *base, int bytesPerLine,
-               const HdrPreview::Curve *curve)
+               const HdrPreview::Curve *curve, qfloat16 *linear)
         : m_y0(y0), m_y1(y1), m_w(w), m_h(h), m_flipX(flipX), m_flipY(flipY),
           m_invExp(invExp), m_p(p), m_n(n), m_rowStart(rowStart), m_rgbe(rgbe),
-          m_base(base), m_bytesPerLine(bytesPerLine), m_curve(curve)
+          m_base(base), m_bytesPerLine(bytesPerLine), m_curve(curve), m_linear(linear)
     {
         setAutoDelete(false);
     }
@@ -275,6 +276,8 @@ public:
                 const int sx = m_flipX ? (m_w - 1 - x) : x;
                 float rgb[3];
                 linearFromScan(src, m_w, sx, m_invExp, rgb);
+                if (m_linear)
+                    HdrFrame::write(m_linear + (qsizetype(dstY) * m_w + x) * 4, rgb, m_curve->gain());
                 // RGB 域曲线 + 按目标坐标抖动（x/dstY 决定图案，分块并行仍逐像素一致）。
                 m_curve->map(rgb, dst + x * 3, x, dstY);
             }
@@ -299,6 +302,7 @@ private:
     uchar *m_base = nullptr;
     int m_bytesPerLine = 0;
     const HdrPreview::Curve *m_curve = nullptr;
+    qfloat16 *m_linear = nullptr;
     bool m_ok = true;
     QString m_error;
 };
@@ -440,7 +444,7 @@ bool probeHeader(const QString &path, int *widthOut, int *heightOut)
 // RGBE 缓冲策略不变（16K 为 537 MB，落在 640 MB 门限内）；超大图回退重解 RLE。
 // ---------------------------------------------------------------------------
 QImage decodeRadiance(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                      float exposureEv, int numThreads)
+                      float exposureEv, int numThreads, QImage *linear)
 {
     if (data.size() < 16 || (!data.startsWith("#?RADIANCE") && !data.startsWith("#?RGBE"))) {
         setFail(QStringLiteral("hdr invalid magic"), LoadErrorCategory::Unsupported, errOut, catOut);
@@ -590,13 +594,14 @@ QImage decodeRadiance(const QByteArray &data, QString *errOut, LoadErrorCategory
     uchar *const imgBase = img.bits();
     const int bpl = img.bytesPerLine();
     std::vector<std::unique_ptr<HdrMapTask>> mapTasks;
+    auto *const linearBase = HdrFrame::pixels(linear, w, h);
     mapTasks.reserve(size_t(chunks));
     for (int c = 0; c < chunks; ++c) {
         const int y0 = h * c / chunks;
         const int y1 = h * (c + 1) / chunks;
         mapTasks.push_back(std::make_unique<HdrMapTask>(
             y0, y1, w, h, flipX, flipY, invExp, p, n, rowStart,
-            bufferRgbe ? rgbe.data() : nullptr, imgBase, bpl, &curve));
+            bufferRgbe ? rgbe.data() : nullptr, imgBase, bpl, &curve, linearBase));
     }
     if (threads > 1) {
         QThreadPool pool;
@@ -688,9 +693,9 @@ class ExrMapTask : public QRunnable
 public:
     ExrMapTask(int y0, int y1, int w, const Imf::Rgba *pixels, bool convert,
                const Imath::M44f &matrix, const HdrPreview::Curve *curve,
-               uchar *base, int bytesPerLine)
+               uchar *base, int bytesPerLine, qfloat16 *linear)
         : m_y0(y0), m_y1(y1), m_w(w), m_pixels(pixels), m_convert(convert),
-          m_matrix(matrix), m_curve(curve), m_base(base), m_bytesPerLine(bytesPerLine)
+          m_matrix(matrix), m_curve(curve), m_base(base), m_bytesPerLine(bytesPerLine), m_linear(linear)
     {
         setAutoDelete(false);
     }
@@ -720,8 +725,10 @@ public:
                 dst[x * 4 + 1] = rgb8[1];
                 dst[x * 4 + 2] = rgb8[2];
                 const float a = float(px.a);
+                if (m_linear)
+                    HdrFrame::write(m_linear + (qsizetype(y) * m_w + x) * 4, rgb, m_curve->gain(), a);
                 dst[x * 4 + 3] = std::isfinite(a)
-                    ? uchar(std::clamp(int(std::lround(a * 255.0f)), 0, 255))
+                    ? uchar(std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f))
                     : 255;
             }
         }
@@ -737,6 +744,7 @@ private:
     const HdrPreview::Curve *m_curve = nullptr;
     uchar *m_base = nullptr;
     int m_bytesPerLine = 0;
+    qfloat16 *m_linear = nullptr;
 };
 
 // 进程级 OpenEXR 线程池只初始化一次。main.cpp 启动时也会设同一值；这里兜底覆盖
@@ -753,7 +761,7 @@ void ensureExrThreadPool()
 #endif
 
 QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *catOut,
-                 float exposureEv, int numThreads)
+                 float exposureEv, int numThreads, QImage *linear)
 {
 #ifdef HAS_OPENEXR
     try {
@@ -818,12 +826,13 @@ QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *cat
         const int bpl = img.bytesPerLine();
         const Imf::Rgba *const pxBase = &pixels[0][0];
         std::vector<std::unique_ptr<ExrMapTask>> mapTasks;
+        auto *const linearBase = HdrFrame::pixels(linear, w, h);
         mapTasks.reserve(size_t(exrChunks));
         for (int c = 0; c < exrChunks; ++c) {
             const int y0 = h * c / exrChunks;
             const int y1 = h * (c + 1) / exrChunks;
             mapTasks.push_back(std::make_unique<ExrMapTask>(
-                y0, y1, w, pxBase, convert, toSrgb, &curve, imgBase, bpl));
+                y0, y1, w, pxBase, convert, toSrgb, &curve, imgBase, bpl, linearBase));
         }
         if (exrThreads > 1) {
             QThreadPool pool;
@@ -845,6 +854,7 @@ QImage decodeExr(const QByteArray &data, QString *errOut, LoadErrorCategory *cat
     }
 #else
     Q_UNUSED(data);
+    Q_UNUSED(linear);
     setFail(QStringLiteral("exr unsupported build"), LoadErrorCategory::Unsupported, errOut, catOut);
     return QImage();
 #endif
