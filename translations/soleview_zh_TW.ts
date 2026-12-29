@@ -3408,6 +3408,66 @@
             <translation>下一次通知時生效</translation>
         </message>
         <message>
+            <source>手动检查更新</source>
+            <translation>手動檢查更新</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>目前版本 v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>接收預先發行版更新</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>開啟後只檢查預先發行版，測試功能可能不穩定</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>選取版本號碼以查看版本說明</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>近期正式版</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>近期預先發行版</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>檢視清單</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>重新整理清單</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>關閉預先發行版更新後只檢查正式版，不會自動降級。如要回復，請先備份設定，再手動安裝正式版。</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>正在取得版本清單…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>暫時無法取得版本清單，請稍後再試</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>此通道尚無已發行的版本</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>操作回饋與外部工具</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>在預設瀏覽器開啟 SoleView 發行頁面以取得最新語言包</translation>
+        </message>
+        <message>
             <source>检查更新</source>
             <translation>檢查更新</translation>
         </message>
@@ -5109,66 +5169,6 @@ https://github.com/xdsT2/soleview</translation>
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>要重設所有設定嗎？
 所有頁面都將立即還原預設值，無法復原。若只要重設這一頁，請使用上方的「還原本頁預設」。</translation></message>
-        <message>
-            <source>手动检查更新</source>
-            <translation>手動檢查更新</translation>
-        </message>
-        <message>
-            <source>当前版本 v%1</source>
-            <translation>目前版本 v%1</translation>
-        </message>
-        <message>
-            <source>接收预发布更新</source>
-            <translation>接收預先發行版更新</translation>
-        </message>
-        <message>
-            <source>开启后只检查预发布版，测试功能可能不稳定</source>
-            <translation>開啟後只檢查預先發行版，測試功能可能不穩定</translation>
-        </message>
-        <message>
-            <source>选择版本号可查看发布说明</source>
-            <translation>選取版本號碼以查看版本說明</translation>
-        </message>
-        <message>
-            <source>近期正式版</source>
-            <translation>近期正式版</translation>
-        </message>
-        <message>
-            <source>近期预发布版</source>
-            <translation>近期預先發行版</translation>
-        </message>
-        <message>
-            <source>查看列表</source>
-            <translation>檢視清單</translation>
-        </message>
-        <message>
-            <source>刷新列表</source>
-            <translation>重新整理清單</translation>
-        </message>
-        <message>
-            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
-            <translation>關閉預先發行版更新後只檢查正式版，不會自動降級。如要回復，請先備份設定，再手動安裝正式版。</translation>
-        </message>
-        <message>
-            <source>正在获取版本列表…</source>
-            <translation>正在取得版本清單…</translation>
-        </message>
-        <message>
-            <source>暂时无法获取版本列表，请稍后重试</source>
-            <translation>暫時無法取得版本清單，請稍後再試</translation>
-        </message>
-        <message>
-            <source>此通道暂无已发布的版本</source>
-            <translation>此通道尚無已發行的版本</translation>
-        </message>
-        <message>
-            <source>操作反馈与外部工具</source>
-            <translation>操作回饋與外部工具</translation>
-        </message>
-        <message>
-            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
-            <translation>在預設瀏覽器開啟 SoleView 發行頁面以取得最新語言包</translation>
-        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>

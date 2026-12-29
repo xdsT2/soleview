@@ -3408,6 +3408,66 @@
             <translation>Applies from the next notification on</translation>
         </message>
         <message>
+            <source>手动检查更新</source>
+            <translation>Check manually</translation>
+        </message>
+        <message>
+            <source>当前版本 v%1</source>
+            <translation>Current version v%1</translation>
+        </message>
+        <message>
+            <source>接收预发布更新</source>
+            <translation>Get prerelease updates</translation>
+        </message>
+        <message>
+            <source>开启后只检查预发布版，测试功能可能不稳定</source>
+            <translation>Check only for prereleases. Experimental features may be unstable.</translation>
+        </message>
+        <message>
+            <source>选择版本号可查看发布说明</source>
+            <translation>Select a version to read the release notes</translation>
+        </message>
+        <message>
+            <source>近期正式版</source>
+            <translation>Recent stable releases</translation>
+        </message>
+        <message>
+            <source>近期预发布版</source>
+            <translation>Recent prereleases</translation>
+        </message>
+        <message>
+            <source>查看列表</source>
+            <translation>View list</translation>
+        </message>
+        <message>
+            <source>刷新列表</source>
+            <translation>Refresh list</translation>
+        </message>
+        <message>
+            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
+            <translation>Turning this off restores stable updates without downgrading. To roll back, back up your settings and install a stable release manually.</translation>
+        </message>
+        <message>
+            <source>正在获取版本列表…</source>
+            <translation>Loading versions…</translation>
+        </message>
+        <message>
+            <source>暂时无法获取版本列表，请稍后重试</source>
+            <translation>Couldn’t load the list. Try again later.</translation>
+        </message>
+        <message>
+            <source>此通道暂无已发布的版本</source>
+            <translation>No releases in this channel yet</translation>
+        </message>
+        <message>
+            <source>操作反馈与外部工具</source>
+            <translation>Feedback and external tools</translation>
+        </message>
+        <message>
+            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
+            <translation>Open SoleView releases in your browser to get the latest language pack</translation>
+        </message>
+        <message>
             <source>检查更新</source>
             <translation>Check for Updates</translation>
         </message>
@@ -5109,66 +5169,6 @@ Only this page will change. Changes are saved immediately.</translation></messag
         <message><source>是否要初始化所有设置？
 所有页都会回到默认值，并立即写入配置（不能撤销）；只想重置当前页请用页头的「恢复本页默认」。</source><translation>Reset all settings?
 This immediately resets every page and cannot be undone. To reset just this page, use Reset Page at the top.</translation></message>
-        <message>
-            <source>手动检查更新</source>
-            <translation>Check manually</translation>
-        </message>
-        <message>
-            <source>当前版本 v%1</source>
-            <translation>Current version v%1</translation>
-        </message>
-        <message>
-            <source>接收预发布更新</source>
-            <translation>Get prerelease updates</translation>
-        </message>
-        <message>
-            <source>开启后只检查预发布版，测试功能可能不稳定</source>
-            <translation>Check only for prereleases. Experimental features may be unstable.</translation>
-        </message>
-        <message>
-            <source>选择版本号可查看发布说明</source>
-            <translation>Select a version to read the release notes</translation>
-        </message>
-        <message>
-            <source>近期正式版</source>
-            <translation>Recent stable releases</translation>
-        </message>
-        <message>
-            <source>近期预发布版</source>
-            <translation>Recent prereleases</translation>
-        </message>
-        <message>
-            <source>查看列表</source>
-            <translation>View list</translation>
-        </message>
-        <message>
-            <source>刷新列表</source>
-            <translation>Refresh list</translation>
-        </message>
-        <message>
-            <source>关闭预发布更新后只检查正式版，不会自动降级。要回退，请先备份设置，再手动安装正式版。</source>
-            <translation>Turning this off restores stable updates without downgrading. To roll back, back up your settings and install a stable release manually.</translation>
-        </message>
-        <message>
-            <source>正在获取版本列表…</source>
-            <translation>Loading versions…</translation>
-        </message>
-        <message>
-            <source>暂时无法获取版本列表，请稍后重试</source>
-            <translation>Couldn’t load the list. Try again later.</translation>
-        </message>
-        <message>
-            <source>此通道暂无已发布的版本</source>
-            <translation>No releases in this channel yet</translation>
-        </message>
-        <message>
-            <source>操作反馈与外部工具</source>
-            <translation>Feedback and external tools</translation>
-        </message>
-        <message>
-            <source>在默认浏览器打开 SoleView 发布页获取最新语言包</source>
-            <translation>Open SoleView releases in your browser to get the latest language pack</translation>
-        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
