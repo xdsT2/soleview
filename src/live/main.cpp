@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("SoleView Live"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(SOLEVIEW_LIVE_VERSION));
     app.setWindowIcon(QIcon(QStringLiteral(":/soleview.ico")));
 
     QCommandLineParser parser;

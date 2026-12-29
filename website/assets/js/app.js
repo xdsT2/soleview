@@ -531,6 +531,42 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.7",
+      version: "0.9.7",
+      title: "SoleView 0.9.7",
+      subtitle: "HDR 显示与曝光、面板复制修复、安装包瘦身",
+      date: "2026-12-29",
+      url: REPO_URL + "/releases/tag/v0.9.7",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.7-setup.exe", size: 28042661, url: REPO_URL + "/releases/download/v0.9.7/SoleView-0.9.7-setup.exe" },
+        { name: "soleview-0.9.7-win64.zip", size: 38872578, url: REPO_URL + "/releases/download/v0.9.7/soleview-0.9.7-win64.zip" },
+        { name: "soleview-live-0.9.7.zip", size: 219534, url: REPO_URL + "/releases/download/v0.9.7/soleview-live-0.9.7.zip" },
+        { name: "soleview-pano-0.9.7.zip", size: 192628, url: REPO_URL + "/releases/download/v0.9.7/soleview-pano-0.9.7.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.7/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 打开 HDR 照片后，点击顶栏的「HDR」即可查看当前图片类型和显示方式。安装包比上一版小约 19%，便携包小约 21%。",
+        "",
+        "### HDR 显示与曝光",
+        "",
+        "- 支持 Ultra HDR JPEG、Radiance HDR 和 OpenEXR。Windows 已开启 HDR 且当前视图受支持时，使用原生 HDR 显示高光。普通屏幕、内存不足或不支持的视图会自动使用 SDR 预览。",
+        "- 「自动检测」会遵循「自动识别 HDR 元数据」开关。「开启」会尝试读取有效的 JPEG 增益图。「关闭」会显示 JPEG 底图或 HDR 文件的 SDR 预览。",
+        "- 拖动大幅增益图的曝光滑块时可预览效果，松手后更新完整画面。调整曝光保留缩放、旋转和反色。曝光值只在本次使用期间有效。",
+        "- 修复切换桌面后原生 HDR 画面可能无法恢复的问题。复制图片、截图和导出仍使用 SDR 画面。",
+        "",
+        "### 信息与性能面板",
+        "",
+        "- 鼠标靠近窗口顶部时，顶栏显示和收起不再推动信息面板。小窗口下可以滚动查看内容，切换、复制和关闭按钮留在顶部。",
+        "- 「信息」页复制图片参数，「性能」页复制解码耗时、缓存和资源占用。复制性能数据时不再带上文件名和拍摄信息。",
+        "",
+        "### 更小的安装包",
+        "",
+        "- 精简 Windows 运行库和调试符号，优化压缩方式。保留原有图片格式支持、九种界面语言，以及全景和实况照片的离线组件。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.6",
       version: "0.9.6",
       title: "SoleView 0.9.6",
@@ -1253,8 +1289,8 @@
   function formatSizeMB(bytes) {
     if (!bytes || isNaN(bytes)) return "";
     if (bytes < 1024) return bytes + " B";
-    if (bytes < 1048576) return Math.round(bytes / 1024) + " KB";
-    return (bytes / 1048576).toFixed(1) + " MB";
+    if (bytes < 1048576) return Math.round(bytes / 1024) + " KiB";
+    return (bytes / 1048576).toFixed(1) + " MiB";
   }
 
   function syncHeroAndDownload(releases) {
@@ -1574,6 +1610,8 @@
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.releases) || !parsed.releases.length) return null;
+      // 套用旧站缓存会把新安装包的下载链接改回上一版。
+      if (parsed.siteVersion !== FALLBACK_RELEASES[0].version) return null;
       if (!allowExpired && (Date.now() - Number(parsed.timestamp || 0) > CACHE_TTL_MS)) {
         return null;
       }
@@ -1587,6 +1625,7 @@
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({
         timestamp: Date.now(),
+        siteVersion: FALLBACK_RELEASES[0].version,
         sourceLabel: sourceLabel,
         releases: releases
       }));

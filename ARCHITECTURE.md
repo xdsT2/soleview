@@ -1,6 +1,6 @@
 # SoleView 架构
 
-> 当前版本 **0.9.6**（2026-12-29 发布，tag `v0.9.6`）。全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
+> 当前版本 **0.9.7**（2026-12-29 发布，tag `v0.9.7`）。全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
 ## 打开图片和首次绘制
@@ -89,6 +89,7 @@
 | `PyramidEngine` / `RegionProvider` / `RhiCanvas` | 750+135 / 414+87 / 602+156 (+61) | 超大图瓦片金字塔（`tiles/v3` 256 行带 `.svp` 磁盘缓存、条带 TIFF 按需读盘、并发句柄池）、区域瓦片提供器与 Qt RHI / D3D11 硬件多瓦片渲染（`RhiTileMath.h`） |
 | `PerfBudget` | 69 + 50 | 设置页四档「性能预算」（低 / 中 / 高 / 无限制）：控制缓存上限与整图直出 / 流式加载回落阈值 |
 | `ImageEffects` | 90 + 12 | 像素处理：反色、裁剪、旋转等 |
+| `MainWindow.Hdr` / `HdrScreen` / `HdrOutput` | [显示管线](docs/IMAGE-PIPELINE.md) | 按显示器状态选择原生 scRGB 输出或 SDR 预览，处理曝光刷新、遮挡恢复与控件避让 |
 | `ToneMap` / `HdrPreview` | 155+20 / 235+67 | `ToneMap` 基础曲线与 `HdrPreview` 统一 HDR 显示管线：中灰锚定自动曝光、AgX / ACES Fitted / Khronos PBR Neutral / Reinhard 四曲线、曝光 EV 会话态与 8bit 抖动 |
 | `CompareWindow` | 244 + 44 | 双图并排对比窗口（`Ctrl+Shift+D` / `--compare`）：左右对照画布、同步缩放与归一化中心同步平移 |
 | `GammaDialog` | 125 + 23 | Gamma 调节对话框 |
