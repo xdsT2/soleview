@@ -11,6 +11,8 @@
 #include "Config.h"
 #include "ImageCanvas.h"
 #include "ImageCache.h"
+#include "ImageProbe.h"
+#include "RepeatNavigation.h"
 #include "BootPreloader.h"
 #include "LoadError.h"
 #include "PerfProbe.h"
@@ -19,6 +21,8 @@
 #include "OverviewProbeChecks.h"
 
 #include <QApplication>
+#include <QBuffer>
+#include <QDataStream>
 #include <QColorSpace>
 #include <QDateTime>
 #include <QDir>
@@ -947,6 +951,96 @@ int main(int argc, char **argv)
             CHECK(!col.fullPaths.contains(imgs.at(i)));
             CHECK(!previewPaths.contains(imgs.at(i)));
         }
+    }
+
+    // #120：慢解码只等当前帧，不积压；反向、另开文件和普通单击直接生效。
+    {
+        RepeatNavigation gate;
+        CHECK(!gate.defer("02", 0));
+        gate.begin(1);
+        CHECK(gate.defer("04", 1) && gate.defer("05", 1));
+        gate.arrived();
+        CHECK(!gate.waiting() && gate.hasNext());
+        const auto target = gate.takeNext();
+        CHECK(target.path == "05" && target.direction == 1 && !gate.hasNext());
+        gate.begin(1);
+        CHECK(gate.defer("06", 1) && !gate.defer("05", -1));
+        gate.begin(-1);
+        CHECK(!gate.hasNext() && gate.defer("04", -1));
+        CHECK(gate.takeNext().path == "04" && gate.takeNext().path.isEmpty());
+        CHECK(gate.defer("03", -1));
+        gate.begin(0);
+        CHECK(!gate.hasNext() && !gate.waiting() && !gate.defer("02", -1));
+    }
+    // #120：蓝色缩略图、红色正文。用颜色证明连按、普通翻页与升清各自的数据来源。
+    {
+        const auto jpeg = [](QSize size, QColor color) {
+            QImage image(size, QImage::Format_RGB32);
+            image.fill(color);
+            QByteArray bytes;
+            QBuffer buffer(&bytes);
+            buffer.open(QIODevice::WriteOnly);
+            CHECK(image.save(&buffer, "JPEG"));
+            return bytes;
+        };
+        const QSize encoded(1280, 960);
+        const auto photo = jpeg(encoded, Qt::red);
+        const auto thumb = jpeg({160, 120}, Qt::blue);
+        const auto fixture = [&](const QString &name, bool corrupt) {
+            QByteArray exif("Exif\0\0MM", 8);
+            QDataStream data(&exif, QIODevice::Append);
+            data.setByteOrder(QDataStream::BigEndian);
+            data << quint16(42) << quint32(8) << quint16(1)
+                 << quint16(0x112) << quint16(3) << quint32(1) << quint16(6) << quint16(0)
+                 << quint32(26) << quint16(2)
+                 << quint16(0x201) << quint16(4) << quint32(1) << quint32(corrupt ? 0xfffffff0u : 56u)
+                 << quint16(0x202) << quint16(4) << quint32(1) << quint32(thumb.size())
+                 << quint32(0);
+            exif += thumb;
+            QByteArray app1("\xff\xe1", 2);
+            app1 += char((exif.size() + 2) >> 8);
+            app1 += char(exif.size() + 2);
+            app1 += exif;
+            QFile file(tmp.filePath(name));
+            CHECK(file.open(QIODevice::WriteOnly));
+            const auto bytes = photo.left(2) + app1 + photo.mid(2);
+            CHECK(file.write(bytes) == bytes.size());
+            return file.fileName();
+        };
+        const auto good = fixture(QStringLiteral("repeat-good.jpg"), false);
+        const auto bad = fixture(QStringLiteral("repeat-bad.jpg"), true);
+        CHECK(ImageProbe::jpegThumbnail(good, encoded).size() == QSize(160, 120));
+        CHECK(ImageProbe::jpegThumbnail(good, QSize(1200, 600)).isNull());
+        CHECK(ImageProbe::jpegThumbnail(bad, encoded).isNull());
+        ImageCache cache;
+        cache.setPreviewModeLive(true, true);
+        QImage preview;
+        QStringList shown;
+        QObject::connect(&cache, &ImageCache::previewReady, &cache, [&](const QString &path, const QImage &img) {
+            shown.append(path);
+            preview = img;
+        });
+        const auto step = [&](const QString &path, ImageCache::PreviewHint hint) {
+            preview = {};
+            cache.requestFull(path, QSize(400, 400), false, true, false, hint);
+        };
+        step(good, ImageCache::PreviewHint::Normal);
+        CHECK(waitUntil(cache, [&]() { return !preview.isNull(); }));
+        CHECK(preview.size() == QSize(300, 400) && preview.pixelColor(0, 0).red() > 240);
+        step(bad, ImageCache::PreviewHint::KeyRepeat);
+        CHECK(waitUntil(cache, [&]() { return !preview.isNull(); }));
+        CHECK(preview.size() == QSize(300, 400) && preview.pixelColor(0, 0).red() > 240);
+        shown.clear();
+        for (const auto &path : {good, bad, good})
+            step(path, ImageCache::PreviewHint::KeyRepeat);
+        CHECK(waitUntil(cache, [&]() { return !preview.isNull() && cache.isIdle(); }));
+        CHECK(shown == QStringList{good});
+        CHECK(preview.size() == QSize(120, 160) && preview.pixelColor(0, 0).blue() > 240);
+        CHECK(!cache.cacheFresh(good));
+        cache.requestFull(good);
+        CHECK(waitUntil(cache, [&]() { return cache.cacheFresh(good); }));
+        const auto full = cache.cachedFull(good);
+        CHECK(full.size() == encoded.transposed() && full.pixelColor(0, 0).red() > 240);
     }
 
     // —— 用例 16：loadRawImage 传入已取消回调时立刻中止且不写损坏错误 ——

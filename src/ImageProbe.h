@@ -5,6 +5,7 @@
 
 #include <QCache>
 #include <QFutureWatcher>
+#include <QImage>
 #include <QMetaType>
 #include <QObject>
 #include <QStringList>
@@ -31,6 +32,9 @@ class ImageProbe : public QObject
 public:
     explicit ImageProbe(QObject *parent = nullptr);
     ~ImageProbe() override;
+
+    // 仅供后台连翻预览使用。返回未按 EXIF 旋转的缩略图，不能写入原图缓存。
+    static QImage jpegThumbnail(const QString &path, QSize encodedSize);
 
     // GUI 线程调用。替换而非追加，缓存命中也通过 probed 交付。
     void setFiles(const QStringList &paths);

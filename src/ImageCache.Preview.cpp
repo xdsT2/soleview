@@ -4,6 +4,7 @@
 #include "Config.h"
 #include "DecodeLimits.h"
 #include "ExtraImageLoader.h"
+#include "ImageProbe.h"
 #include "PathNormalize.h"
 #include "PsdLoader.h"
 #include "RawImageLoader.h"
@@ -14,6 +15,7 @@
 #include <QImageIOHandler>
 #include <QImageReader>
 #include <QPointer>
+#include <QTransform>
 #include <QVector>
 
 namespace {
@@ -205,7 +207,7 @@ QImage sample(const QString &path, const Layout &L, const QSize &scaled)
 
 // D2-1 快帧：按视口尺寸降采样读一帧；后端不支持 / 读回尺寸不符就返回空图，
 // 调用方静默退回全量。RAW/PSD/SVG 不走这里（各自 loader 没有廉价降采样路径）。
-QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
+QImage scaledReaderPreview(const QString &path, const QSize &previewSize, bool keyRepeat = false)
 {
     if (!previewSize.isValid()) {
         return QImage();
@@ -224,7 +226,7 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
     // 快帧只负责降采样。小图直接走全量，是否拉伸由画布的缩放策略决定。
     if (src.width() <= previewSize.width() && src.height() <= previewSize.height())
         return {};
-    const QSize scaled = src.scaled(previewSize, Qt::KeepAspectRatio);
+    QSize scaled = src.scaled(previewSize, Qt::KeepAspectRatio);
     if (scaled.isEmpty()) {
         return QImage();
     }
@@ -234,6 +236,27 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
     // 所以这条路径必须放在插件能力检查之前。布局尺寸与 QImageReader 看到的
     // 不一致时（内嵌缩略图 / SubIFD）不接管，交回原路径。
     const QByteArray format = fast.format().toLower();
+    if (keyRepeat && format == "jpeg" && !PathNormalize::isUncPath(path)
+        && !DecodeLimits::exceeds(src)) {
+        // #120：连按的两次请求只隔约 33ms。只用内嵌图顶住当前一帧；
+        // 方向沿用主图的 Qt 变换，拿不到可靠缩略图仍走下方插件预览。
+        QImage thumb = ImageProbe::jpegThumbnail(path, swapsAxes ? src.transposed() : src);
+        if (!thumb.isNull()) {
+            if (t.testFlag(QImageIOHandler::TransformationMirror)) thumb.flip(Qt::Horizontal);
+            if (t.testFlag(QImageIOHandler::TransformationFlip)) thumb.flip(Qt::Vertical);
+            if (swapsAxes) thumb = thumb.transformed(QTransform().rotate(90));
+            return thumb;
+        }
+        // 无缩略图的相机照片使用 JPEG 的 1/8 解码档，避免连翻中反复插值到全视口。
+        // 小图沿用普通预览尺寸。停手升清仍按原始视口和全分辨率请求。
+        if (qMax(src.width(), src.height()) >= 3072) {
+            const QSize eighth((src.width() + 7) / 8, (src.height() + 7) / 8);
+            if (eighth.width() < scaled.width() && eighth.height() < scaled.height()) {
+                scaled = eighth;
+                fast.setQuality(25);
+            }
+        }
+    }
     const bool mayBeTiff = format.isEmpty() || format == "tif" || format == "tiff";
     TiffFast::Layout layout;
     if (mayBeTiff && t == QImageIOHandler::TransformationNone && TiffFast::parse(path, layout)
@@ -259,7 +282,8 @@ QImage scaledReaderPreview(const QString &path, const QSize &previewSize)
 
 bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSize,
                                     quint64 generation,
-                                    const std::shared_ptr<std::atomic<bool>> &cancel)
+                                    const std::shared_ptr<std::atomic<bool>> &cancel,
+                                    PreviewHint hint)
 {
     if (path.isEmpty() || !previewSize.isValid() || !cancel) {
         return false;
@@ -303,7 +327,7 @@ bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSiz
     const auto previewSeqPtr = m_previewSeq;   // shared_ptr 副本，worker 跨线程读不碰 this
     DecodeService::instance().submit(DecodeService::Lane::InteractiveFast,
                       [this, guard = QPointer<ImageCache>(this), path, previewSize, generation,
-                       previewSeq, cancel, rawThumb, previewSeqPtr]() {
+                       previewSeq, cancel, rawThumb, previewSeqPtr, hint]() {
         // 取消/换代检测：cancel 在换代时被置真，previewSeq 落后表示又有新 requestFull。
         // 不读 this 的 m_generation/m_previewSeq——那些是 owner 成员，退出时 worker
         // 若还在跑会悬空。
@@ -330,7 +354,7 @@ bool ImageCache::startPreviewDecode(const QString &path, const QSize &previewSiz
                 img = loadRawThumbnail(path);
             }
         } else if (!stale()) {
-            img = scaledReaderPreview(path, previewSize);
+            img = scaledReaderPreview(path, previewSize, hint == PreviewHint::KeyRepeat);
         }
         // 取消后也回主线程清在飞标记；img 为空时 finishPreview 只做清理。
         // 回主线程用 guard 判活（owner 销毁后不投递），functor 捕获 this（执行时存活）。

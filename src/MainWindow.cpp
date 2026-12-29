@@ -880,6 +880,10 @@ MainWindow::MainWindow(QWidget *parent, bool gpuCanvas)
     m_preloadTimer->setInterval(300);
     connect(m_preloadTimer, &QTimer::timeout, this, &MainWindow::preloadNeighbors);
 
+    m_repeatTimer = new QTimer(this);
+    m_repeatTimer->setSingleShot(true);
+    connect(m_repeatTimer, &QTimer::timeout, this, &MainWindow::flushRepeatStep);
+
     // 连续翻页加载反馈：目标图 200ms 未出画面 → 页码旁等待提示（派单 §二，
     // 约 200ms 作试测起点）。只提示、不抢焦点、不挡输入（见 m_loadStatus）。
     m_loadWaitTimer = new QTimer(this);
@@ -1707,6 +1711,21 @@ void MainWindow::paintEvent(QPaintEvent *event)
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qint64 *result)
 {
     MSG *msg = static_cast<MSG *>(message);
+    // 左右键经 QAction 激活，通常到不了 keyPressEvent。按键消息的第 30 位
+    // 能区分首次按下和经过系统延迟的第一次重复，不用把慢单击也当作连翻。
+    if (msg->message == WM_KEYDOWN && (msg->wParam == VK_LEFT || msg->wParam == VK_RIGHT)) {
+        if (msg->lParam & (1u << 30))
+            m_arrowRepeatClock.restart();
+        // 连翻中换向的第一下也按快帧处理。只消费这一次方向键，滚轮不继承。
+        m_repeatInput = m_arrowRepeatClock.isValid() && m_arrowRepeatClock.elapsed() < 100;
+    } else if (msg->message == WM_KEYUP && (msg->wParam == VK_LEFT || msg->wParam == VK_RIGHT)) {
+        m_repeatInput = false;
+        if (m_repeat.hasNext())
+            flushRepeatStep();
+    } else if (msg->message == WM_KILLFOCUS) {
+        m_repeatInput = false;
+        m_arrowRepeatClock.invalidate();
+    }
     if (msg->message == WM_DISPLAYCHANGE || msg->message == WM_SETTINGCHANGE) {
         QTimer::singleShot(100, this, &MainWindow::refreshHdrScreen);
     }
@@ -3538,7 +3557,7 @@ void MainWindow::jumpTo(const QString &path)
     loadAsync(path, /*preempt=*/true);
 }
 
-void MainWindow::loadAsync(const QString &path, bool preempt)
+void MainWindow::loadAsync(const QString &path, bool preempt, int repeatDirection)
 {
     m_gifSession = false;
     if (m_animPlaying)
@@ -3547,6 +3566,8 @@ void MainWindow::loadAsync(const QString &path, bool preempt)
     // #50：所有真正换图入口（jumpTo / onNext/onPrev / ±10 / 幻灯片 / 换目录 /
     // --smoke next/prev）最终都汇到这里，统一自增导航代次。
     ++m_navGeneration;
+    m_repeatTimer->stop();
+    m_repeat.begin(repeatDirection);
     m_canvas->setTileRequestsEnabled(false);
     if (!m_pendingSpreadSecond.isEmpty()) {
         m_cache->cancelPending();
@@ -3678,7 +3699,8 @@ void MainWindow::loadAsync(const QString &path, bool preempt)
         startPyramidProbe(path, previewSize, preempt, deferFull, probeToken);
         return;
     }
-    m_cache->requestFull(path, previewSize, preempt, deferFull);
+    m_cache->requestFull(path, previewSize, preempt, deferFull, false,
+                         repeatDirection ? ImageCache::PreviewHint::KeyRepeat : ImageCache::PreviewHint::Normal);
     if (m_preloadTimer) {
         m_preloadTimer->start();   // 又有输入：空闲预读重新计时
     }
@@ -5229,6 +5251,12 @@ void MainWindow::onFullReady(const QString &path, const QImage &image, bool prev
                             && m_lastShownPixelSize != image.size();
     showImage(image, path, preview, true, hdr);
     m_pendingPixelUpgrade = false;
+    if (m_repeat.waiting() && path == m_currentPath) {
+        m_repeat.arrived();
+        // 让本次画布更新先完成。新输入、反向或显式跳转会撤销这次调度。
+        if (m_repeat.hasNext())
+            m_repeatTimer->start(5);
+    }
     if (!preview) {
         scheduleTileStoreMaintenance();   // A11：打开完成后 2s 延迟 prune
     }
@@ -5321,6 +5349,13 @@ void MainWindow::onLoadFailed(const QString &path, const QString &error,
     // 队列上限丢最旧项的场景里路径也不再 pending，失败照常落 state。
     if (m_cache->isFullPending(path)) {
         return;
+    }
+    if (m_repeat.waiting()) {
+        m_repeat.arrived();
+        if (m_repeat.hasNext()) {
+            m_repeatTimer->start(0);
+            return;
+        }
     }
     // #67：真失败也结束本次性能窗口（停止 RSS 采样，耗时留空，不伪造数值）。
     if (m_perfLoadActive && path == m_perfPath) {
@@ -5716,11 +5751,12 @@ void MainWindow::showImage(const QImage &image, const QString &path, bool previe
         if (m_emptyState) {
             m_emptyState->hide();
         }
-        // S1.5 升清：停手 260ms 仍是这张，就把全分辨率补上；连续翻页时
-        // m_currentPath 已经变了，直接作废（不产生多余的全量解码）。
+        // 连翻只等约两次按键间隔即升清。回跳到同一路径也不能触发旧定时器。
         const QString upgradePath = path;
-        QTimer::singleShot(260, this, [this, upgradePath]() {
-            if (!m_cache || upgradePath != m_currentPath
+        const auto generation = m_navGeneration;
+        const int settleMs = m_repeat.waiting() && path == m_currentPath ? 75 : 260;
+        QTimer::singleShot(settleMs, this, [this, upgradePath, generation]() {
+            if (!m_cache || generation != m_navGeneration || upgradePath != m_currentPath
                 || m_previewOnlyPath != upgradePath) {
                 return;
             }
@@ -6624,17 +6660,34 @@ void MainWindow::updateShowModeIcon()
 //   循环（edge_action=first）：回绕，但明确告知回到了另一端；
 //   询问（edge_action=ask，翻页批次 2）：弹一次确认，确认后从另一端继续，
 //   取消留在当前图片；幻灯片到边界暂停，确认后恢复、取消后停止。
-void MainWindow::loadPageStep(const QString &path)
+void MainWindow::loadPageStep(const QString &path, int direction)
+{
+    const int repeat = std::exchange(m_repeatInput, false) && !isSpreadMode() ? direction : 0;
+    // 目录下标已经消费了每一次按键。慢解码期间只保留同方向的最新目标，
+    // 让当前正在解的帧有机会画出来。反向、松键直接改目标，无 FIFO 补播。
+    if (m_repeat.defer(path, repeat)) {
+        m_repeatTimer->start(85); // 丢失 KeyUp 或长按停止产生重复事件时也能收敛
+        return;
+    }
+    dispatchPageStep(path, repeat);
+}
+
+void MainWindow::flushRepeatStep()
+{
+    const auto next = m_repeat.takeNext();
+    if (!next.path.isEmpty() && m_dir && next.path == m_dir->current() && !isSpreadMode())
+        dispatchPageStep(next.path, next.direction);
+}
+
+void MainWindow::dispatchPageStep(const QString &path, int repeatDirection)
 {
     const bool fastRapid = !isSpreadMode()
                            && !Config::instance().decodeViewportScaled()
                            && m_seqNavClock.isValid() && m_seqNavClock.elapsed() < 250;
     m_seqNavClock.restart();
-    if (fastRapid) {
-        jumpTo(path);
-    } else {
-        loadAsync(path);
-    }
+    if (fastRapid)
+        m_cache->cancelPending();
+    loadAsync(path, fastRapid, repeatDirection);
 }
 
 void MainWindow::onPrev()
@@ -6662,7 +6715,7 @@ void MainWindow::onPrev()
         if (m_toast) m_toast->showMessage(tr("已经是第一张图片"));
         return;
     }
-    loadPageStep(p);
+    loadPageStep(p, -1);
     playPageturnTone();
     if (before - step < 0 && m_dir->count() > 1 && m_toast) {
         m_toast->showMessage(tr("已回到最后一张图片"));
@@ -6693,7 +6746,7 @@ void MainWindow::onNext()
         if (m_toast) m_toast->showMessage(tr("已经是最后一张图片"));
         return;
     }
-    loadPageStep(p);
+    loadPageStep(p, 1);
     playPageturnTone();
     if (before + step >= m_dir->count() && m_dir->count() > 1 && m_toast) {
         m_toast->showMessage(tr("已回到第一张图片"));
