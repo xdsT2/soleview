@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.7** adds native HDR output on Windows and improves exposure previews. The info panel now stays in place when the toolbar appears, and each tab copies its own data. The installer is about 19% smaller. See the [changelog](CHANGELOG.md) and [v0.9.7 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.7).
+> **0.9.8** improves borderless zoom and navigation with the arrow keys, redesigns print preview and batch conversion, and lets you convert multiple selected images from File Explorer. Pre-release notifications are off by default. See the [changelog](CHANGELOG.md) and [v0.9.8 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.8).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 

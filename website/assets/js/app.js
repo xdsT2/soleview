@@ -531,6 +531,44 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.8",
+      version: "0.9.8",
+      title: "SoleView 0.9.8",
+      subtitle: "无边框看图、连续翻图、打印和图片转换",
+      date: "2026-12-30",
+      url: REPO_URL + "/releases/tag/v0.9.8",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.8-setup.exe", size: 28117778, url: REPO_URL + "/releases/download/v0.9.8/SoleView-0.9.8-setup.exe" },
+        { name: "soleview-0.9.8-win64.zip", size: 38966287, url: REPO_URL + "/releases/download/v0.9.8/soleview-0.9.8-win64.zip" },
+        { name: "soleview-live-0.9.8.zip", size: 219534, url: REPO_URL + "/releases/download/v0.9.8/soleview-live-0.9.8.zip" },
+        { name: "soleview-pano-0.9.8.zip", size: 192629, url: REPO_URL + "/releases/download/v0.9.8/soleview-pano-0.9.8.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.8/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 在图片上点右键，选择「无边框模式」。现在可以拖着图片移动窗口，透明 PNG 的镂空处也能看到桌面。按 Esc 即可回到原来的窗口。",
+        "",
+        "### 看图与翻页",
+        "",
+        "- 无边框窗口随图片居中缩放，减少滚轮缩放时的抖动。窗口碰到桌面工作区边缘后，滚轮仍能放大图片。拖动时先在图内平移，到达图片边缘后再移动窗口。",
+        "- 改进长按左右方向键时的连续显示。快速翻页优先显示预览，松手后尽快显示目标原图。中途反向不会排队补放旧图。",
+        "- 修复无边框翻页时高清图突然撑满工作区的问题。在预览阶段滚动一格，原图载入后会保留这一格的完整倍率。",
+        "- 调整右键菜单顶部快捷按钮的留白。悬停提示放在菜单外侧，减少对下一行和快捷键的遮挡。",
+        "",
+        "### 打印与图片转换",
+        "",
+        "- 按 Ctrl+Shift+P 打开打印预览，调整纸张方向、页边距和打印尺寸。按 Ctrl+P 或从预览中点击「打印」，都会进入系统打印窗口。",
+        "- 打开「灰度打印」只会改变输出，预览和原图仍保留颜色。成功打印后记住使用的打印机，取消时保留原来的选择。设备不可用时会提示并优先改用系统默认打印机。",
+        "- 按 Ctrl+T 打开图片转换，从当前照片开始选择文件，调整格式、尺寸、比例、旋转和输出位置。转换时可查看进度或取消，遇到同名文件会另存。",
+        "- 安装时启用资源管理器集成后，可在支持的图片上右键选择「用 SoleView 转换」。支持一次选中多张图片。在 Windows 11 上可从「显示更多选项」进入，无需更改默认看图程序。",
+        "",
+        "### 更新通知",
+        "",
+        "- 默认只检查正式版。在「设置 → 通用 → 检查更新」开启「接收预发布更新」后，可单独查看预发布版本和通知。关闭开关回到正式通道，程序不会自动降级。若要回退，请先备份设置，再手动安装正式版。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.7",
       version: "0.9.7",
       title: "SoleView 0.9.7",

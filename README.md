@@ -10,7 +10,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 > **Windows x64 下载** · 到[最新发布页](https://github.com/xdsT2/soleview/releases/latest)选择安装版或便携 ZIP。便携版解压即可运行，无需另装 Qt。
 > **官方网站**：[https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ 交流群**：`1134122173`
 
-> **0.9.7** 已发布。新增 Windows 原生 HDR 显示，改进曝光预览，修复信息面板跳动和性能页复制错误。安装包体积减少约 19%。详见[更新日志](CHANGELOG.md)与 [v0.9.7 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.7)。
+> **0.9.8** 改进无边框缩放和长按翻图，重新设计打印预览与图片转换。启用资源管理器集成后，可以直接右键转换多张图片。预发布通知默认关闭。详见[更新日志](CHANGELOG.md)与 [v0.9.8 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.8)。
 
 ![SoleView 主窗口：顶部栏与底部控制胶囊浮在照片上](docs/screenshots/01-main.webp)
 
