@@ -1986,6 +1986,14 @@ void MainWindow::fitPictureBorderless(const QRect &target, const QPointF &imageC
         next = PictureWindow::confined(next, available);
     }
     setGeometry(next);
+#ifdef Q_OS_WIN
+    // 新建分层窗口时，系统有时还保留普通窗口的圆角裁剪。首次显示和
+    // 滚轮缩放后都由图片自身的 alpha 决定轮廓，避免首帧裁掉角落像素。
+    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    RECT clip{};
+    if (GetWindowRgnBox(hwnd, &clip) == COMPLEXREGION && mask().isEmpty())
+        SetWindowRgn(hwnd, nullptr, FALSE);
+#endif
     applyChromeLayout();
     m_canvas->centerImageAt(imageCenter);
 }

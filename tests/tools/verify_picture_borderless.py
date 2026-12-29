@@ -176,11 +176,11 @@ def verify(exe, root, trace=False):
         original = gui.GetWindowRect(wait_for(lambda: window(thread, False)))
         hwnd = wait_for(lambda: window(thread, True))
         time.sleep(1.6)
-        # Avoid the native rounded corners and the edge hover controls.
+        # The image's alpha owns all four corners on the first frame, too.
         interior = (6, 6, 506, 506)
         before = capture(hwnd)
         assert before.size == image.size, before.size
-        assert not ImageChops.difference(before.crop(interior), image.crop(interior)).getbbox()
+        assert not ImageChops.difference(before, image).getbbox(), "first frame clipped"
         if trace:
             check_motion(hwnd)
         drag(hwnd, 176, -35)
@@ -190,7 +190,7 @@ def verify(exe, root, trace=False):
         assert zoom(hwnd, 1) == (left - 64, top - 64, right + 64, bottom + 64)
         drag(hwnd, -50, 45)
         assert zoom(hwnd, -1) == (left - 50, top + 45, right - 50, bottom + 45)
-        assert not ImageChops.difference(capture(hwnd).crop(interior), image.crop(interior)).getbbox()
+        assert not ImageChops.difference(capture(hwnd), before).getbbox(), "zoom changed corners"
         check_overflow(hwnd)
         assert not ImageChops.difference(capture(hwnd).crop(interior), image.crop(interior)).getbbox()
         # Centre a smaller viewport over the 512 px grid. Panning consumes 76 / 96 px
