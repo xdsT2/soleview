@@ -37,10 +37,21 @@ command -v objdump >/dev/null || { echo "需要 objdump" >&2; exit 1; }
 QT_BIN="$(cd "$(dirname "$(command -v windeployqt)")" && pwd)"
 [ -f "$BUILD_DIR/soleview.exe" ] || { echo "先构建：cmake --build $BUILD_DIR" >&2; exit 1; }
 
+# 仅处理项目自己的未签名 MinGW 分发副本。保留 build 中的完整符号用于定位崩溃，
+# 对已签名、工具不认识的 PE 及第三方 DLL 一律保持原样。
+strip_distribution_binary() {
+    local file="$1"
+    if command -v strip >/dev/null 2>&1 && LC_ALL=C objdump -p "$file" \
+            | grep -E '^Entry 4 +0+ +0+ Security Directory' >/dev/null; then
+        strip --strip-unneeded "$file"
+    fi
+}
+
 echo "[1/7] staging"
 rm -rf "$OUT_DIR/$STAGE_NAME"
 mkdir -p "$STAGE"
 cp "$BUILD_DIR/soleview.exe" "$STAGE/"
+strip_distribution_binary "$STAGE/soleview.exe"
 # 安装向导的 MUI_ICON / MUI_UNICON 直接引用 ${SRC}\soleview.ico（exe 内已内嵌一份，
 # 这里放一份是给 NSIS 编译期用的），缺了 package-installer.sh 会中止
 cp "$REPO_ROOT/resources/soleview.ico" "$STAGE/"
@@ -53,6 +64,7 @@ cp "$REPO_ROOT/resources/soleview.ico" "$STAGE/"
 # 构建产物仍叫 solethumb.dll，只在本脚本改名。
 [ -f "$REPO_ROOT/build-shell64/solethumb.dll" ] || { echo "缺 build-shell64/solethumb.dll：先构建 64 位壳扩展（见 shell-ext/README.md）" >&2; exit 1; }
 cp "$REPO_ROOT/build-shell64/solethumb.dll" "$STAGE/solethumb-${VERSION}.dll"
+strip_distribution_binary "$STAGE/solethumb-${VERSION}.dll"
 # 32 位壳扩展需要 MSVC x86（见 shell-ext/README.md）。GitHub Actions 的 Windows
 # runner 没有 Visual Studio 实例，CI 只能做构建烟测：显式设置
 # SOLEVIEW_CI_SKIP_SHELL32=1 才允许跳过这一枚 DLL，并打警告。
@@ -67,9 +79,21 @@ else
 fi
 
 echo "[2/7] windeployqt（Qt 运行时 + 插件）"
+# Windows 使用系统的 Network List Manager。只在对应插件可用时排除 GLib 后端，
+# 再正常遍历依赖。HarfBuzz 等仍然需要的 GLib 库由导入表保留。
+NETWORK_FLAGS=()
+if [ -f "$QT_BIN/../share/qt6/plugins/networkinformation/qnetworklistmanager.dll" ] \
+        && windeployqt --help 2>&1 | grep -- '--exclude-plugins' >/dev/null; then
+    NETWORK_FLAGS=(--exclude-plugins qglib)
+fi
 windeployqt --release --no-translations --no-opengl-sw \
     --no-system-d3d-compiler --no-system-dxc-compiler --no-quick-import \
+    "${NETWORK_FLAGS[@]}" \
     --dir "$STAGE" "$STAGE/soleview.exe" >/dev/null
+if [ "${#NETWORK_FLAGS[@]}" -gt 0 ] && [ ! -f "$STAGE/networkinformation/qnetworklistmanager.dll" ]; then
+    echo "缺 Windows 网络状态插件，停止打包" >&2
+    exit 1
+fi
 
 # 图像格式插件整目录兜底：windeployqt 有时只挑它认为用得到的
 if [ -d "$QT_BIN/../share/qt6/plugins/imageformats" ]; then
@@ -202,6 +226,16 @@ done
 fi
 [ "$BAD" = "0" ] || { echo "自检失败，中止" >&2; exit 1; }
 
+# 仅精简暂存副本，工具链或实际调用变化时保留原始 ICU。
+case "${SOLEVIEW_COMPACT_ICU:-auto}" in
+    auto) if command -v python >/dev/null 2>&1; then
+              python "$REPO_ROOT/tools/compact_icu.py" "$STAGE"
+          fi ;;
+    required) python "$REPO_ROOT/tools/compact_icu.py" --required "$STAGE" ;;
+    off) ;;
+    *) echo "SOLEVIEW_COMPACT_ICU 只接受 auto、required、off" >&2; exit 1 ;;
+esac
+
 # 可选冒烟：SAMPLE=/path/to/img 时验证 staging 里的 exe 能自渲染
 if [ -n "${SAMPLE:-}" ] && [ -f "$SAMPLE" ]; then
     if (cd "$STAGE" && ./soleview.exe "$SAMPLE" --screenshot "$OUT_DIR/_smoke.png" \
@@ -227,13 +261,14 @@ if [ -f "$PANO_EXE" ]; then
     rm -rf "$PANO_PAYLOAD"
     mkdir -p "$PANO_PAYLOAD"
     cp "$PANO_EXE" "$PANO_PAYLOAD/"
+    strip_distribution_binary "$PANO_PAYLOAD/soleview-pano.exe"
     # 组件包（设置页「安装」的下载物）：zip 内含 exe + 版本文件，同址 .sha256
     # 摘要。正式分发由受控下载入口提供；离线与本地验证也用这份当测试源。
     PANO_ZIP="$OUT_DIR/soleview-pano-${VERSION}.zip"
     PANO_PKG="$OUT_DIR/_pano-pkg"
     rm -rf "$PANO_PKG"
     mkdir -p "$PANO_PKG"
-    cp "$PANO_EXE" "$PANO_PKG/"
+    cp "$PANO_PAYLOAD/soleview-pano.exe" "$PANO_PKG/"
     printf '%s\n' "$VERSION" > "$PANO_PKG/pano-version.txt"
     rm -f "$PANO_ZIP" "$PANO_ZIP.sha256"
     # 打 zip 的三种后端：zip / python / powershell。MSYS2 的精简安装常常没有 zip，
@@ -271,12 +306,13 @@ if [ -f "$LIVE_EXE" ]; then
     rm -rf "$LIVE_PAYLOAD"
     mkdir -p "$LIVE_PAYLOAD"
     cp "$LIVE_EXE" "$LIVE_PAYLOAD/"
+    strip_distribution_binary "$LIVE_PAYLOAD/soleview-live.exe"
 
     LIVE_ZIP="$OUT_DIR/soleview-live-${VERSION}.zip"
     LIVE_PKG="$OUT_DIR/_live-pkg"
     rm -rf "$LIVE_PKG"
     mkdir -p "$LIVE_PKG"
-    cp "$LIVE_EXE" "$LIVE_PKG/"
+    cp "$LIVE_PAYLOAD/soleview-live.exe" "$LIVE_PKG/"
     # 版本文件是兼容性判断的唯一依据（major.minor 必须与主程序一致）。
     printf '%s\n' "$VERSION" > "$LIVE_PKG/live-version.txt"
     rm -f "$LIVE_ZIP" "$LIVE_ZIP.sha256"
@@ -334,8 +370,12 @@ rm -f "$ZIP"
 : > "$STAGE/soleview.portable"
 : > "$STAGE/config.ini"
 cd "$OUT_DIR"
-if command -v zip >/dev/null 2>&1; then
-    zip -qr "$(basename "$ZIP")" "$STAGE_NAME"
+# 仍使用标准 ZIP Deflate，支持资源管理器直接解压。
+if command -v 7z >/dev/null 2>&1; then
+    7z a -tzip -mm=Deflate -mx=9 -mfb=258 -mpass=8 -mmt=4 \
+        "$(basename "$ZIP")" "$STAGE_NAME" >/dev/null
+elif command -v zip >/dev/null 2>&1; then
+    zip -9qr "$(basename "$ZIP")" "$STAGE_NAME"
 elif command -v python >/dev/null 2>&1; then
     python -m zipfile -c "$(basename "$ZIP")" "$STAGE_NAME"
 elif command -v powershell >/dev/null 2>&1; then

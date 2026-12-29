@@ -33,6 +33,14 @@ tools/package-installer.sh
 `package-installer.sh` 内部先跑 `package.sh` 产 staging（windeployqt + DLL 闭包 + 自检）与 zip，
 再用同一份 staging 调 `makensis` —— 两个产物永远同源同版本。
 
+### Windows 包体积与回退
+
+- 暂存阶段只从本项目未签名的 64 位主程序、壳扩展和两套组件副本移除无用符号。保留构建目录的符号。单独下载的组件和安装向导使用相同的可执行文件。
+- Windows 网络状态使用随 Qt 提供的 Network List Manager 插件。有该插件时在收集依赖前排除备用的 GLib 网络插件，保留其他模块仍在使用的 GLib 库。图像插件继续按完整清单自检。
+- 默认 `SOLEVIEW_COMPACT_ICU=auto`。工具 [compact_icu.py](../tools/compact_icu.py) 只处理已验证的 MinGW ICU 78 数据布局。先核对 Qt 的实际导入和 ICU 依赖，再从暂存副本排除未调用的分词、货币、单位、语言和地区名称、拼写数字及转写资源。保留各地区的排序、字符转换、日历与时区。源数据和本机工具链保持原样，包内附 ICU 许可。
+- [Qt 对照测试](../tests/packaging/icu_probe.cpp) 分别装载完整与精简数据，比较多语言文件名、大小写、时区和传统字符编码。工具缺失、依赖变化或结果不一致时沿用完整库。设置 `SOLEVIEW_COMPACT_ICU=required` 可要求精简验证必须通过，设置 `off` 可直接使用完整库。
+- 便携包优先用 7-Zip 生成标准 Deflate ZIP。没有 7-Zip 时继续支持 zip、Python 或 PowerShell。安装包使用 32 MiB 的 LZMA 固实压缩字典。
+
 ### 版本从哪来
 
 唯一真源是 `CMakeLists.txt` 第 2 行 `project(SoleView VERSION x.y.z ...)`：
