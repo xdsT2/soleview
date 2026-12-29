@@ -79,6 +79,7 @@ public:
     void replacePixmapInPlace(const QPixmap &pixmap, bool animated = false);
     QPointF viewCenterNormalized() const;
     QRect imageViewportRect() const;
+    void setPictureWindow(bool enabled);
     // 返回适合叠加原生 HDR 的区域（窗口逻辑坐标），不适用时保持 Qt 预览。
     QRectF hdrImageRect(QRegion *visible) const;
     void setLiveFrame(const QImage &frame);
@@ -336,6 +337,7 @@ private:
     // 场景矩形收口：图片矩形四周各加 2 倍视口 padding，fit 态也有滚动行程
     // → 打开即可拖、可拖出边界。m_item 始终保持 (0,0) 起，pad 只在 sceneRect。
     void updateSceneRect();
+    QPointF pictureWindowCenter() const;
     // 「图片大于窗口时显示图片顶部」：高于视口时滚到顶（fit / 100% 适配路径共用）
     void applyAlignTopIfLarge();
     // 长图轴锁（D2）：当前图满足「高/宽 ≥ 2.5 且纵向溢出视口」时返回 true。
@@ -460,6 +462,9 @@ private:
     // 其余仍是 ScrollHandDrag 拖拽平移
     QElapsedTimer m_pressClock;
     QPoint m_pressPos;
+    bool m_pictureWindow = false;
+    bool m_movingPictureWindow = false;
+    QPoint m_pictureDragLast;
     bool m_pressTracked = false;
     // 中键按下记账：与左键那套分开，互不干扰。松手时「位移 <3px 且 <300ms」
     // 判定为单击（切全屏），否则算拖动平移。m_item 为空 / 裁剪模式不记。

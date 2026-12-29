@@ -231,6 +231,8 @@ add_executable(soleview WIN32
     src/Config.h
     src/ImageCanvas.cpp
     src/ImageCanvas.h
+    src/PictureWindow.cpp
+    src/PictureWindow.h
     # #16 首版：双图并排对比（同步缩放 / 平移）
     src/CompareWindow.cpp
     src/CompareWindow.h

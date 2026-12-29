@@ -1,4 +1,5 @@
 #include "ImageCanvas.h"
+#include "PictureWindow.h"
 #include "DecodeService.h"
 #include "ITileSource.h"
 #include "PerfProbe.h"
@@ -902,8 +903,30 @@ void ImageCanvas::setBackgroundImage(const QImage &image)
     viewport()->update();
 }
 
+void ImageCanvas::setPictureWindow(bool enabled)
+{
+    m_pictureWindow = enabled;
+    updateSceneRect();
+    m_movingPictureWindow = false;
+    m_pressTracked = false;
+    m_pendingActionTimer.stop();
+    m_pendingAction.clear();
+    viewport()->unsetCursor();
+    viewport()->update();
+}
+
 void ImageCanvas::drawBackground(QPainter *painter, const QRectF &rect)
 {
+    if (m_pictureWindow) {
+        // Windows 分层窗口的 alpha=0 会穿透鼠标。用最低非零 alpha 保留
+        // 透明洞和空白区的拖动、右键及边缘命中，不对图像颜色做色键处理。
+        painter->save();
+        painter->resetTransform();
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillRect(viewport()->rect(), QColor(0, 0, 0, 1));
+        painter->restore();
+        return;
+    }
     const bool light = UiStyle::isLight();
     const bool checkerMode = m_backdrop != int(UiStyle::canvas::Backdrop::Solid);
     // 图片外接框（场景→视口）：指示棋盘与阴影环都以它为界。
@@ -1213,7 +1236,7 @@ bool ImageCanvas::syncGpuCanvas()
                              && (vt.type() <= QTransform::TxScale)
                              && vt.m11() > 0.0 && vt.m22() > 0.0;
     const bool hasPlane = m_tiledItem ? axisAligned : (m_item && !m_item->pixmap().isNull());
-    const bool supported = hasPlane
+    const bool supported = hasPlane && !m_pictureWindow
                            && !m_cropMode && !m_gpuAnimationFrame && m_liveFrame.isNull()
                            && m_exposurePreview.isNull()
                            && m_transProgress >= 1.0 && m_backgroundImage.isNull()
@@ -2081,8 +2104,12 @@ void ImageCanvas::smokePanBy(int dx, int dy)
 
 QRect ImageCanvas::imageViewportRect() const
 {
-    return m_item ? viewportTransform().mapRect(m_item->sceneBoundingRect()).toAlignedRect()
-                  : QRect();
+    if (!m_item)
+        return {};
+    const QRectF image = viewportTransform().mapRect(m_item->sceneBoundingRect());
+    // 缩放动画的整数边界会带微小浮点误差，向外取整会使 640 变成 641。
+    return m_pictureWindow ? QRect(image.topLeft().toPoint(), image.size().toSize())
+                           : image.toAlignedRect();
 }
 
 QRectF ImageCanvas::hdrImageRect(QRegion *visible) const
@@ -2108,7 +2135,10 @@ void ImageCanvas::centerImageAt(const QPointF &normalized)
     const QRectF rect = m_item->sceneBoundingRect();
     const QPointF point(rect.left() + normalized.x() * rect.width(),
                         rect.top() + normalized.y() * rect.height());
-    keepScenePointAt(point, viewport()->rect().center());
+    if (m_pictureWindow)
+        centerOn(point);  // 偶数尺寸用 QRect::center() 会截掉首行、首列各一像素。
+    else
+        keepScenePointAt(point, viewport()->rect().center());
 }
 
 void ImageCanvas::clear()
@@ -2143,6 +2173,12 @@ void ImageCanvas::updateSceneRect()
 {
     if (!m_item) {
         scene()->setSceneRect(QRectF());
+        return;
+    }
+    // 无边框下按图像本身限定滚动范围。整图可见时行程为零，超出时
+    // 只允许拖至图像边缘，不能借普通窗口的自由拖动留白继续拖出空底。
+    if (m_pictureWindow) {
+        scene()->setSceneRect(m_item->sceneBoundingRect());
         return;
     }
     const QRectF img = m_item->boundingRect();
@@ -2637,6 +2673,21 @@ void ImageCanvas::applyZoomAt(qreal zoom, const QPoint &anchorViewportPt)
     applyZoomAtInternal(zoom, anchorViewportPt, false);
 }
 
+QPointF ImageCanvas::pictureWindowCenter() const
+{
+    // 触边前锁住图心，触边平移后锁住用户正在看的位置。滚动条是整数，
+    // 不能把奇偶尺寸切换造成的半像素误差逐帧放大。
+    const QRectF view(viewport()->rect());
+    const QPointF middle = m_item->sceneBoundingRect().center();
+    const QPointF offset = viewportTransform().map(middle) - view.center();
+    QPointF point = viewportTransform().inverted().map(view.center());
+    if (qAbs(offset.x()) <= 1)
+        point.setX(middle.x());
+    if (qAbs(offset.y()) <= 1)
+        point.setY(middle.y());
+    return point;
+}
+
 void ImageCanvas::applyZoomAtInternal(qreal zoom, const QPoint &anchorViewportPt, bool deferSampling)
 {
     if (!m_item || zoom <= 0.0) {
@@ -2651,12 +2702,20 @@ void ImageCanvas::applyZoomAtInternal(qreal zoom, const QPoint &anchorViewportPt
     // 锚点同时记一份**窗口坐标系**的副本：进入手动缩放时主窗口会把顶部 76px 安全区
     // 收掉，视口在窗口里整体上移，若仍按视口坐标对齐，图片会跟着往上窜 30~40px。
     const QPoint anchorWindowPt = viewport()->mapTo(this, anchorViewportPt);
-    resetTransform();
-    scale(zoom, zoom);
+    QPointF oldCenter;
+    if (m_pictureWindow) {
+        oldCenter = m_zoomTimer.isActive() ? m_zoomAnchorScene : pictureWindowCenter();
+        setTransform(QTransform::fromScale(zoom, zoom));
+    } else {
+        resetTransform();
+        scale(zoom, zoom);
+    }
     m_zoom = zoom;
     m_fitToWindow = false;
     m_fitWidth = false;
     noteZoomMode(ZoomMode::Manual);   // 任何显式缩放入口都记为手动
+    if (m_pictureWindow)
+        centerOn(oldCenter);
     // 先发信号：主窗口会在这里同步把上下安全区归零（并 centerOn 保持中心），
     // 之后再按锚点做一次像素级对齐，避免「进入手动缩放」那一下跳图。
     emit zoomChanged(m_zoom);
@@ -2664,7 +2723,12 @@ void ImageCanvas::applyZoomAtInternal(qreal zoom, const QPoint &anchorViewportPt
     // 之前重算 sceneRect，否则对齐/拖动用的还是旧 zoom 的滚动行程
     // （insets 收完 viewport 已定型，这里算出的 padding 是最终值）。
     updateSceneRect();
-    keepScenePointAt(anchorScene, viewport()->mapFrom(this, anchorWindowPt));
+    if (m_pictureWindow) {
+        centerOn(oldCenter);
+        window()->update();
+    } else {
+        keepScenePointAt(anchorScene, viewport()->mapFrom(this, anchorWindowPt));
+    }
     if (!deferSampling) {
         refreshSampling();
     }
@@ -2692,7 +2756,10 @@ void ImageCanvas::animateZoomBy(qreal factor, const QPoint &anchorViewportPt)
     if (qFuzzyCompare(target, base) && !m_zoomMotion.active) {
         return;
     }
-    m_zoomAnchorScene = mapToScene(anchorViewportPt);
+    if (!m_pictureWindow)
+        m_zoomAnchorScene = mapToScene(anchorViewportPt);
+    else if (!m_zoomMotion.active)
+        m_zoomAnchorScene = pictureWindowCenter();
     m_zoomAnchorWindow = viewport()->mapTo(this, anchorViewportPt);
     ZoomMotion::push(m_zoomMotion, m_zoom, target, 120.0);
     if (!m_zoomMotion.active) {
@@ -2720,7 +2787,8 @@ void ImageCanvas::stepZoomAnimation()
     const QPoint vpAnchor = viewport()->mapFrom(this, m_zoomAnchorWindow);
     applyZoomAtInternal(nextZoom, vpAnchor, /*deferSampling=*/stillRunning);
     // 动画帧内把最新锚点锁回起点，避免首帧 insets 收起时漂移。
-    keepScenePointAt(m_zoomAnchorScene, viewport()->mapFrom(this, m_zoomAnchorWindow));
+    if (!m_pictureWindow)
+        keepScenePointAt(m_zoomAnchorScene, viewport()->mapFrom(this, m_zoomAnchorWindow));
     if (!stillRunning) {
         m_zoomTimer.stop();
         refreshSampling();
@@ -2985,6 +3053,13 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
         m_pressTracked = m_item != nullptr && !m_sourcePixmap.isNull() && !m_cropMode;
         m_pressPos = event->pos();
         m_pressClock.restart();
+        if (m_pictureWindow && m_pressTracked) {
+            // 不启动 ScrollHandDrag，保留原有的短按、双击和侧边翻页判定。
+            m_pictureDragLast = event->globalPosition().toPoint();
+            m_movingPictureWindow = false;
+            event->accept();
+            return;
+        }
     }
     // 保留 Qt 的拖拽处理，但侧边单击在超过拖拽阈值前保持普通箭头。
     QGraphicsView::mousePressEvent(event);
@@ -2995,6 +3070,38 @@ void ImageCanvas::mousePressEvent(QMouseEvent *event)
 
 void ImageCanvas::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_pictureWindow && (m_pressTracked || m_movingPictureWindow)
+        && (event->buttons() & Qt::LeftButton)) {
+        if (!m_movingPictureWindow && (event->pos() - m_pressPos).manhattanLength() >= 3) {
+            m_movingPictureWindow = true;
+            m_pressTracked = false;
+            m_pendingActionTimer.stop();
+            m_pendingAction.clear();
+            viewport()->setCursor(Qt::ClosedHandCursor);
+        }
+        if (m_movingPictureWindow) {
+            const QPoint cursor = event->globalPosition().toPoint();
+            const QPoint delta = cursor - m_pictureDragLast;
+            m_pictureDragLast = cursor;
+            // 每轴独立接力。滚动条先吃掉图内可用行程，余量才交给窗口。
+            const auto remaining = [](QScrollBar *bar, int step) {
+                const int before = bar->value();
+                bar->setValue(before - step);
+                return step - (before - bar->value());
+            };
+            const QPoint rest(remaining(horizontalScrollBar(), delta.x()),
+                              remaining(verticalScrollBar(), delta.y()));
+            if (m_zoomMotion.active && m_item)
+                m_zoomAnchorScene = pictureWindowCenter();
+            QWidget *host = window();
+            if (!rest.isNull()) {
+                const QRect frame(host->pos() + rest, host->size());
+                host->move(PictureWindow::confined(frame, PictureWindow::workArea(host, cursor)).topLeft());
+            }
+        }
+        event->accept();
+        return;
+    }
     if (m_selecting && m_rubber) {
         const QPointF cur = mapToScene(event->pos());
         m_rubber->setRect(QRectF(m_origin, cur).normalized());
@@ -3072,6 +3179,12 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent *event)
 
 void ImageCanvas::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (m_movingPictureWindow && event->button() == Qt::LeftButton) {
+        m_movingPictureWindow = false;
+        refreshEdgeHover();
+        event->accept();
+        return;
+    }
     if (m_selecting && event->button() == Qt::LeftButton) {
         m_selecting = false;
         event->accept();
