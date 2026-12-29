@@ -531,6 +531,42 @@
 
   var FALLBACK_RELEASES = [
     {
+      tag: "v0.9.6",
+      version: "0.9.6",
+      title: "SoleView 0.9.6",
+      subtitle: "实况与 GIF 原位播放、浏览记录与更新修复",
+      date: "2026-12-29",
+      url: REPO_URL + "/releases/tag/v0.9.6",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-0.9.6-setup.exe", size: 34596440, url: REPO_URL + "/releases/download/v0.9.6/SoleView-0.9.6-setup.exe" },
+        { name: "soleview-0.9.6-win64.zip", size: 48918168, url: REPO_URL + "/releases/download/v0.9.6/soleview-0.9.6-win64.zip" },
+        { name: "soleview-live-0.9.6.zip", size: 258531, url: REPO_URL + "/releases/download/v0.9.6/soleview-live-0.9.6.zip" },
+        { name: "soleview-pano-0.9.6.zip", size: 212199, url: REPO_URL + "/releases/download/v0.9.6/soleview-pano-0.9.6.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v0.9.6/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 点击「播放实况」或「播放 GIF」，画面会在主窗口里动起来。播放一遍后，控制条自动收起，原来的缩放位置保持不变。",
+        "",
+        "### 实况照片与 GIF",
+        "",
+        "- 实况照片在原图位置静音播放，结束后恢复静态照片。升级时请一并更新实况照片组件，也可以在「设置 → 扩展」里安装。部分 HEVC 片段需要系统解码支持或本机可用的 FFmpeg。",
+        "- 多帧 GIF 打开时停在首帧。点击后只播放一遍，即使文件设了无限循环，结束后也会回到首帧。单帧 GIF 仍按静态图片显示。",
+        "- 播放时可暂停、拖动进度条、逐帧查看并将当前帧另存为 PNG。按 Esc 或切换图片可提前结束。",
+        "- 修复部分手机实况照片旋转方向错误、画面倾斜和末帧无法定位的问题。底栏展开时，360° 查看和播放按钮保持原位。",
+        "",
+        "### 看图与回跳",
+        "",
+        "- 打开右上角菜单中的「浏览记录」，可重新查看最近浏览的图片。右键单击底部进度条，可回到当前列表最近六次跳转前的位置。拖动时经过的预览不会占用记录。",
+        "- 修复第二次移入子菜单时选项难以点中的问题。改进高精度滚轮缩放，在适合宽度模式下翻页、调整窗口和从预览切换到高清图时保持宽度适配。",
+        "",
+        "### 联网更新",
+        "",
+        "- 启动检查优先通过 GitHub 发布页获取正式版本，减少匿名 API 限流造成的漏报。成功后间隔 24 小时，失败后间隔 1 小时，下次启动时再试。手动检查不受该间隔限制。"
+      ].join("\n")
+    },
+    {
       tag: "v0.9.5",
       version: "0.9.5",
       title: "SoleView 0.9.5",

@@ -33,6 +33,9 @@ set(ENV{PATH} "${bin};$ENV{PATH}")
 set(ENV{QT_PLUGIN_PATH} "${bin}")
 set(ENV{SOLEVIEW_CONFIG_PATH} "${work}/test.ini")
 set(ENV{QT_QPA_PLATFORM} "offscreen")
+# 复制到工作区的测试程序可能继承低完整性标签。片段和截图都写入用例自己的目录。
+set(ENV{TEMP} "${work}/Temp")
+set(ENV{TMP} "${work}/Temp")
 execute_process(COMMAND "${work}/soleview-live.exe" --image "${work}/motion.jpg"
     --frame-shot "${work}/frame.png" --at 0
     WORKING_DIRECTORY "${work}" RESULT_VARIABLE shot TIMEOUT 8)
