@@ -45,17 +45,18 @@ public:
     bool cacheFresh(const QString &path) const;
     // 同时移除全图位图缓存条目与其新鲜度元数据。
     void removeFullEntry(const QString &path);
+    enum class PreviewHint { Normal, KeyRepeat };
     // preempt=true：显式跳转（打开/换目录/滑杆落点/缩略图/书签/首尾/快速反向）。
     // 进入新代次并允许在旧任务仍在解码时立刻启动新目标，旧结果只入缓存不上屏。
     // preempt=false：顺序翻页，保持 FIFO 单飞、逐张按序上屏（连按体感不变）。
     // deferFull=true（S1.5 顺序翻页）：只让预览快车道按视口尺寸出帧，不排全量解码；
-// 停手/放大后由 MainWindow 再以 deferFull=false 请求全分辨率。
+    // 停手/放大后由 MainWindow 再以 deferFull=false 请求全分辨率。
     // spreadFill=true：双页模式的第二页补拼（preempt=false 的第二页解码）。它不参与
     // Latest-Wins 高频连按换代判定，否则第一页刚落地立刻补拼第二页会被误判成「高频
     // 连按」而误 bumpGeneration 清队，把补拼帧误杀。
     void requestFull(const QString &path, const QSize &previewSize = QSize(),
                      bool preempt = false, bool deferFull = false,
-                     bool spreadFill = false);
+                     bool spreadFill = false, PreviewHint hint = PreviewHint::Normal);
     // #73：显式「补全分辨率」。缩放 ≥95% 时用这条，不要用 requestFull——
     // 全览帧会被放进主帧缓存，requestFull 会判定缓存命中、把那张降采样图
     // 重新发一遍（等于什么都没做）。本接口置升级标记并跳过缓存与全览分支。
@@ -157,7 +158,7 @@ private:
     // 返回 false = 不会再有人调 finishPreview，调用方必须自己排全量。
     bool startPreviewDecode(const QString &path, const QSize &previewSize,
                             quint64 generation,
-                            const std::shared_ptr<std::atomic<bool>> &cancel);
+                            const std::shared_ptr<std::atomic<bool>> &cancel, PreviewHint hint);
     void finishPreview(const QString &path, const QImage &img, quint64 generation);
     void startNext();
     void startNextPreload();

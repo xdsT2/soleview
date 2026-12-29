@@ -1,6 +1,7 @@
 #include "ImageProbe.h"
 
 #include <QByteArray>
+#include <QBuffer>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -51,7 +52,8 @@ quint32 be32(const QByteArray &d, int off)
 // 在 TIFF 块起点上取 IFD0 的 Orientation 与 IFD1 的内嵌缩略图存在性。
 // 头部窗口可能从中间截断（大 ICC / 大缩略图），所有偏移都按「窗口内可读」
 // 校验，越界即视为未知——坏文件不能把探测线程带崩。
-void scanTiff(const QByteArray &d, int base, int *orientation, bool *hasThumb)
+void scanTiff(const QByteArray &d, int base, int *orientation, bool *hasThumb,
+              QByteArray *thumbnail = nullptr)
 {
     if (base < 0 || base + 8 > d.size()) {
         return;
@@ -102,7 +104,7 @@ void scanTiff(const QByteArray &d, int base, int *orientation, bool *hasThumb)
     }
     // IFD0 末尾的四字节是下一个 IFD 的偏移（= IFD1，缩略图那张 IFD）。
     const quint64 ifd1Rel = rd32(d, ifd0 + 2 + int(count) * 12, le);
-    if (ifd1Rel == 0 || ifd1Rel + 2 > span) {
+    if (ifd1Rel < 8 || ifd1Rel + 2 > span) {
         return;
     }
     const int ifd1 = base + int(ifd1Rel);
@@ -110,24 +112,27 @@ void scanTiff(const QByteArray &d, int base, int *orientation, bool *hasThumb)
     if (ifd1Rel + 2 + quint64(thumbCount) * 12 > span) {
         return;
     }
-    bool hasOffset = false;
-    bool hasLength = false;
+    quint64 offset = 0, length = 0;
     for (int i = 0; i < int(thumbCount); ++i) {
         const int entry = ifd1 + 2 + i * 12;
         const quint16 tag = rd16(d, entry, le);
-        if (tag == kTagThumbOffset) {
-            hasOffset = rd32(d, entry + 8, le) != 0;
-        } else if (tag == kTagThumbLength) {
-            hasLength = rd32(d, entry + 8, le) != 0;
-        }
+        if (rd16(d, entry + 2, le) != 4 || rd32(d, entry + 4, le) != 1)
+            continue; // 这两项必须是单个 LONG，不能把其它字段解释成偏移
+        if (tag == kTagThumbOffset)
+            offset = rd32(d, entry + 8, le);
+        else if (tag == kTagThumbLength)
+            length = rd32(d, entry + 8, le);
     }
     // 两个标签都在且非零才算「真的有一张缩略图」。
-    *hasThumb = hasOffset && hasLength;
+    *hasThumb = offset && length;
+    if (thumbnail && offset && length >= 4 && offset + length <= span)
+        *thumbnail = d.mid(base + int(offset), int(length));
 }
 
 // 走 JPEG 段链：APP1(Exif) 取方向 / 缩略图，SOF 取采样精度（= 每通道位深）。
 // 只走到 SOS 为止——SOF 之前全是元数据段，不碰像素数据。
-void scanJpeg(const QByteArray &d, int *orientation, bool *hasThumb, int *bitDepth)
+void scanJpeg(const QByteArray &d, int *orientation, bool *hasThumb, int *bitDepth,
+              QByteArray *thumbnail = nullptr)
 {
     int pos = 2;   // 跳过 SOI
     while (pos + 4 <= d.size()) {
@@ -147,7 +152,11 @@ void scanJpeg(const QByteArray &d, int *orientation, bool *hasThumb, int *bitDep
             return;
         }
         if (marker == 0xE1 && len >= 8 && d.mid(pos + 4, 6) == QByteArray("Exif\0\0", 6)) {
-            scanTiff(d, pos + 10, orientation, hasThumb);   // 段头(4) + "Exif\0\0"(6)
+            // IFD1 的地址只能指向本 APP1 的 TIFF 载荷，不能跨段读取正文。
+            const auto exif = QByteArray::fromRawData(d.constData() + pos + 10, len - 8);
+            scanTiff(exif, 0, orientation, hasThumb, thumbnail);
+            if (thumbnail && !thumbnail->isEmpty())
+                return;
         } else if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8
                    && marker != 0xCC) {
             // SOF：段长(2) 之后第一个字节就是采样精度（8 / 12 / 16）
@@ -223,6 +232,38 @@ QString formatFamily(const QString &format)
 }
 
 } // namespace
+
+QImage ImageProbe::jpegThumbnail(const QString &path, QSize encodedSize)
+{
+    QFile file(path);
+    if (encodedSize.isEmpty() || !file.open(QIODevice::ReadOnly))
+        return {};
+    const auto header = file.read(128 * 1024);
+    if (!header.startsWith("\xff\xd8"))
+        return {};
+    int orientation = 0, depth = 0;
+    bool found = false;
+    QByteArray jpeg;
+    scanJpeg(header, &orientation, &found, &depth, &jpeg);
+    if (!jpeg.startsWith("\xff\xd8") || !jpeg.endsWith("\xff\xd9"))
+        return {};
+    QBuffer data(&jpeg);
+    data.open(QIODevice::ReadOnly);
+    QImageReader reader(&data, "JPEG");
+    reader.setAutoDetectImageFormat(false);
+    reader.setAutoTransform(false);
+    const auto size = reader.size();
+    // 忽略损坏、异常大、裁剪后宽高比失配或过小的旧缩略图。
+    if (size.isEmpty() || qMax(size.width(), size.height()) > 512
+        || qMax(size.width(), size.height()) < 120
+        || size.width() > encodedSize.width() || size.height() > encodedSize.height())
+        return {};
+    const double ratio = double(size.width()) * encodedSize.height()
+                         / (double(size.height()) * encodedSize.width());
+    if (qAbs(ratio - 1.) > 0.025)
+        return {};
+    return reader.read();
+}
 
 // 工作线程里的全部工作：只读文件头，不碰 QObject，失败也给一个空结果。
 ImageProbeResult ImageProbe::probeFile(const QString &path)

@@ -21,6 +21,7 @@
 
 #include "AsyncTrash.h"
 #include "BrowseHistory.h"
+#include "RepeatNavigation.h"
 #include "LoadError.h"
 #include "PsdLoader.h"
 #include "DirectoryLoader.h"
@@ -327,7 +328,9 @@ private slots:
     // 背景重铺当前帧并走统一渲染管线，缩放/平移保持不动。
     void redrawGifBackdrop();
     // 异步加载
-    void loadPageStep(const QString &path);
+    void loadPageStep(const QString &path, int direction);
+    void dispatchPageStep(const QString &path, int repeatDirection);
+    void flushRepeatStep();
     void onFullReady(const QString &path, const QImage &image, bool preview, const HdrFrame &hdr = {});
     // 拖动滑杆跟手预览（只换画布与标题，索引/元数据等松手后由 jumpTo 走全图）
     void onDragPreviewReady(const QString &path, const QImage &image);
@@ -400,7 +403,7 @@ private:
     void applyShortcutConfig();
     // preempt=true：显式跳转的抢占式加载（允许不等旧任务解完就启动新目标）；
     // 顺序翻页保持默认 false —— FIFO 逐张上屏，连按体感不变。
-    void loadAsync(const QString &path, bool preempt = false);
+    void loadAsync(const QString &path, bool preempt = false, int repeatDirection = 0);
     // #53：UNC 打开的两个半段。startNetworkOpen 只投递后台探测（存在性 / 长名归一
     // / 父目录可达性），GUI 线程不碰网络；探测回来且代次仍是最新时才走
     // continueOpenFile（原来的同步打开主体）。本地路径直接走 continueOpenFile。
@@ -950,6 +953,8 @@ private:
     bool m_startupFastPreview = false;   // 当前目标支持 ScaledSize 快预览（冷开暂停重绘用）
     // S1.5 视口档：当前画布上是「预览档」而非全量的路径；空 = 已是全量。
     QString m_previewOnlyPath;
+    // 无边框翻页时，画布的临时预览倍率换算到上一张原图的倍率。随下一张全图清空。
+    qreal m_picturePreviewScale = 0.0;
     // 瓦片冷开：从开始建层到 installPngTile 装源之间，画布上的早帧/2048 总览
     // 都不是全分辨率；此路径非空时像素动作必须走 guardPreviewPixels()。
     QString m_tilePreviewPath;
@@ -966,6 +971,10 @@ private:
     bool m_zoomActualPending = false;   // 瓦片预览期间点了100%，装源后兑现一次
     QSize m_lastPreviewSize;   // 最近一次 loadAsync 的视口目标尺寸（升清时复用）
     QElapsedTimer m_seqNavClock;   // 关闭 S1.5 时的连续翻页节奏统计（高频连按转抢占）
+    QElapsedTimer m_arrowRepeatClock; // 包括系统首按延迟后发出的第一个重复事件
+    RepeatNavigation m_repeat;
+    bool m_repeatInput = false;
+    QTimer *m_repeatTimer = nullptr;
     QTimer *m_loadWaitTimer = nullptr;   // 200ms 未出画面 → 页码旁等待提示
 
     // Issue #67 性能页采样（只在 GUI 线程读写；RSS 定时器随一次加载启停）。

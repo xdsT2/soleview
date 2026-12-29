@@ -253,7 +253,7 @@ void ImageCache::bumpGeneration()
 }
 
 void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool preempt,
-                             bool deferFull, bool spreadFill)
+                             bool deferFull, bool spreadFill, PreviewHint hint)
 {
     // #79 探针：谁在派发全量解码（打开/preempt/升级）。与 decode-task 按时间对齐。
     {
@@ -326,7 +326,7 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
         // （否则同一页两个解码，先到的可能是后一页，画面会回跳）
         m_preloadPromote = true;
         m_preloadGeneration = m_generation.load();   // 认领为当前代次，结果可上屏
-        startPreviewDecode(path, previewSize, m_generation.load(), m_cancelToken);
+        startPreviewDecode(path, previewSize, m_generation.load(), m_cancelToken, hint);
         return;
     }
     if (path == m_dragInFlight) {
@@ -379,7 +379,7 @@ void ImageCache::requestFull(const QString &path, const QSize &previewSize, bool
         const bool previewSafe = preempt || (m_queue.isEmpty() && !hasCurrentGenWork());
         if (previewSafe) {
             previewStarted = startPreviewDecode(path, previewSize, m_generation.load(),
-                                               m_cancelToken);
+                                               m_cancelToken, hint);
         }
     }
     // S1.5 视口档：顺序翻页只要预览帧，不排全量（每张 17MP 全解是 P90 的主因）。
