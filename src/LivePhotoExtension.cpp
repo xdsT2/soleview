@@ -1,6 +1,5 @@
 #include "LivePhotoExtension.h"
 
-#include "Config.h"
 #include "ExtensionPackage.h"
 #include "ZipArchive.h"
 
@@ -8,13 +7,9 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QRandomGenerator>
-#include <QRegularExpression>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QTimer>
@@ -29,71 +24,14 @@
 
 namespace {
 
+constexpr ExtPackage::Source kSource{
+    "SOLEVIEW_LIVE_SOURCE", "QUIKVIEW_LIVE_SOURCE", "config/ext/live_source", "soleview-live"
+};
 const char *kExeName = "soleview-live.exe";
 const char *kVersionName = "live-version.txt";
 // 组件包上限：一个 exe 加版本文件，正常不超过 16MB；留 64MB 余量防呆。
 constexpr int kMaxPackageBytes = 64 * 1024 * 1024;
 constexpr int kTransferTimeoutMs = 15000;
-
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
-#endif
-
-QString appVersion()
-{
-    return QStringLiteral(SOLEVIEW_VERSION);
-}
-
-// "0.8.1" → {0,8,1}；预发布后缀与构建元数据一律忽略。
-QList<int> coreVersion(const QString &raw)
-{
-    QString v = raw.trimmed();
-    if (v.startsWith(QLatin1Char('v')) || v.startsWith(QLatin1Char('V')))
-        v.remove(0, 1);
-    const int cut = v.indexOf(QRegularExpression(QStringLiteral("[^0-9.]")));
-    if (cut >= 0)
-        v.truncate(cut);
-    QList<int> out;
-    for (const QString &p : v.split(QLatin1Char('.'), Qt::SkipEmptyParts)) {
-        bool ok = false;
-        out.append(p.toInt(&ok));
-        if (!ok)
-            out.append(0);
-    }
-    return out;
-}
-
-QString readVersionFile(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
-        return {};
-    const QString text = QString::fromUtf8(f.readAll());
-    return text.section(QLatin1Char('\n'), 0, 0).trimmed();
-}
-
-bool isLocalSource(const QString &source)
-{
-    if (source.startsWith(QLatin1String("file://"), Qt::CaseInsensitive))
-        return true;
-    const QUrl url(source);
-    if (url.isLocalFile())
-        return true;
-    return !source.contains(QLatin1String("://"));
-}
-
-QString localPathOf(const QString &source)
-{
-    if (source.startsWith(QLatin1String("file://"), Qt::CaseInsensitive)) {
-        const QUrl url(source);
-        return url.toLocalFile();
-    }
-    return QDir::fromNativeSeparators(source);
-}
 
 } // namespace
 
@@ -148,13 +86,7 @@ QString LivePhotoExt::Manager::versionFilePath()
 
 bool LivePhotoExt::Manager::versionCompatible(const QString &componentVersion)
 {
-    if (componentVersion.trimmed().isEmpty())
-        return false;
-    const QList<int> main = coreVersion(appVersion());
-    const QList<int> comp = coreVersion(componentVersion);
-    if (main.size() < 2 || comp.size() < 2)
-        return false;
-    return main.at(0) == comp.at(0) && main.at(1) == comp.at(1);
+    return ExtPackage::versionCompatible(componentVersion);
 }
 
 LivePhotoExt::Status LivePhotoExt::Manager::status() const
@@ -166,7 +98,7 @@ LivePhotoExt::Status LivePhotoExt::Manager::status() const
         s.state = State::Installing;
     } else if (QFile::exists(exePath())) {
         s.state = State::Installed;
-        s.version = readVersionFile(versionFilePath());
+        s.version = ExtPackage::readVersionFile(versionFilePath());
         if (s.version.isEmpty())
             s.version = QStringLiteral("未知");
         s.path = exePath();
@@ -181,34 +113,12 @@ LivePhotoExt::Status LivePhotoExt::Manager::status() const
 
 QString LivePhotoExt::Manager::sourceUrl() const
 {
-    QByteArray env = qgetenv("SOLEVIEW_LIVE_SOURCE");
-    if (env.isEmpty())
-        env = qgetenv("QUIKVIEW_LIVE_SOURCE");
-    if (!env.isEmpty())
-        return QString::fromUtf8(env).trimmed();
-    const QString configured = Config::instance()
-        .settings()
-        .value(QStringLiteral("config/ext/live_source"))
-        .toString()
-        .trimmed();
-    if (!configured.isEmpty())
-        return configured;
-    // 没配下载源：回退安装器随包放进 components\ 的本地包，离线也能装。
-    return ExtPackage::findLocalZip(QCoreApplication::applicationDirPath(),
-                                    QStringLiteral("soleview-live"),
-                                    QCoreApplication::applicationVersion());
+    return kSource.resolve();
 }
 
 bool LivePhotoExt::Manager::sourceConfigured() const
 {
     return !sourceUrl().isEmpty();
-}
-
-QString LivePhotoExt::Manager::downloadTempPath() const
-{
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    return QDir(dir).filePath(QStringLiteral("soleview-live-%1.zip")
-                                  .arg(QRandomGenerator::global()->generate()));
 }
 
 void LivePhotoExt::Manager::setFailure(const QString &message)
@@ -278,25 +188,15 @@ void LivePhotoExt::Manager::startInstall()
     m_state = State::Installing;
     emit changed();
 
-    if (isLocalSource(source)) {
-        // 本地测试源：直接读盘，不做网络进度（进度直接到 100%）。
-        const QString zipPath = localPathOf(source);
-        const QString shaPath = zipPath + QStringLiteral(".sha256");
+    if (const auto zipPath = ExtPackage::localPath(source)) {
         m_percent = 100;
         emit progressChanged(m_percent);
-        finishInstallFromFile(zipPath, shaPath);
+        finishInstallFromFile(*zipPath, *zipPath + QStringLiteral(".sha256"));
         return;
     }
 
     const QUrl srcUrl(source);
-    const bool fromEnv = !qgetenv("SOLEVIEW_LIVE_SOURCE").isEmpty()
-                         || !qgetenv("QUIKVIEW_LIVE_SOURCE").isEmpty();
-    const bool isHttps = srcUrl.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0;
-    const bool isLocalHttp = fromEnv
-                             && srcUrl.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) == 0
-                             && (srcUrl.host() == QLatin1String("127.0.0.1")
-                                 || srcUrl.host().compare(QLatin1String("localhost"), Qt::CaseInsensitive) == 0);
-    if (!srcUrl.isValid() || (!isHttps && !isLocalHttp)) {
+    if (!kSource.allowsDownload(srcUrl)) {
         setFailure(tr("组件下载源仅支持 HTTPS 地址"));
         return;
     }
@@ -386,10 +286,7 @@ void LivePhotoExt::Manager::startInstall()
                 setFailure(tr("组件包缺少校验摘要，已拒绝安装"));
                 return;
             }
-            const QString sha = QString::fromUtf8(sr->read(4096)).trimmed()
-                                    .section(QLatin1Char(' '), 0, 0)
-                                    .section(QLatin1Char('\t'), 0, 0);
-            verifyAndExtract(bytes, sha);
+            verifyAndExtract(bytes, ExtPackage::readSha256(*sr));
         });
     });
 }
@@ -410,8 +307,7 @@ void LivePhotoExt::Manager::finishInstallFromFile(const QString &zipPath, const 
     QFile s(shaPath);
     QString sha;
     if (s.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        sha = QString::fromUtf8(s.read(4096)).trimmed().section(QLatin1Char(' '), 0, 0)
-                  .section(QLatin1Char('\t'), 0, 0);
+        sha = ExtPackage::readSha256(s);
         s.close();
     }
     verifyAndExtract(bytes, sha);
@@ -499,7 +395,7 @@ void LivePhotoExt::Manager::verifyAndExtract(const QByteArray &zipBytes, const Q
     const QString version = QString::fromUtf8(verBytes).section(QLatin1Char('\n'), 0, 0).trimmed();
     if (!versionCompatible(version)) {
         setFailure(tr("组件版本 %1 与当前 SoleView %2 不兼容，已拒绝安装")
-                       .arg(version.isEmpty() ? QStringLiteral("未知") : version, appVersion()));
+                       .arg(version.isEmpty() ? QStringLiteral("未知") : version, ExtPackage::appVersion()));
         return;
     }
 

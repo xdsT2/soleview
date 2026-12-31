@@ -72,7 +72,6 @@ private:
     void setFailure(const QString &message);
     void finishInstallFromFile(const QString &zipPath, const QString &shaPath);
     void verifyAndExtract(const QByteArray &zipBytes, const QString &expectedSha);
-    QString downloadTempPath() const;
 
     QNetworkAccessManager *m_net = nullptr;
     QNetworkReply *m_reply = nullptr;
