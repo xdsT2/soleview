@@ -658,7 +658,6 @@ private:
     // 页面右侧一级预览列 widget（常驻，不随页头按钮开关）。
     QWidget *m_appMenuPreview = nullptr;         // 预览表面（右侧常驻列）
     AppMenuRunState m_appMenuRunState;           // MainWindow 推送的运行态快照
-    std::function<void()> m_refreshAppMenuPreviewFn; // 内部刷新（含二级浮层对位）
     QPushButton *m_btnReset = nullptr;
     QPushButton *m_btnOk = nullptr;
 

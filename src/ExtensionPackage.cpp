@@ -1,5 +1,6 @@
 #include "ExtensionPackage.h"
 
+#include "AppVersion.h"
 #include "Config.h"
 
 #include <QCoreApplication>
@@ -84,13 +85,7 @@ QString readSha256(QIODevice &input)
 
 QString appVersion()
 {
-#if defined(SOLEVIEW_VERSION)
     return QStringLiteral(SOLEVIEW_VERSION);
-#elif defined(QUIKVIEW_VERSION)
-    return QStringLiteral(QUIKVIEW_VERSION);
-#else
-    return QStringLiteral("0.0.0");
-#endif
 }
 
 // "0.8.1" → {0,8,1}；预发布后缀与构建元数据一律忽略。

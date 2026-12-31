@@ -186,7 +186,6 @@ public:
     bool installAtStartup(const QString &code, QString *error = nullptr)
     {
         QCoreApplication::installTranslator(&m_tr);
-        m_installed = true;
         return apply(code, error, /*retranslate=*/false);
     }
 
@@ -230,7 +229,6 @@ public:
 
 private:
     RecordingTranslator m_tr;
-    bool m_installed = false;
     QString m_code = QStringLiteral("system");
     QString m_effective = QStringLiteral("zh_CN");
 };

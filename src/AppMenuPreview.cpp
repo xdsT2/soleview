@@ -726,16 +726,6 @@ void AppMenuPreview::relocalize(const QString &id)
     closePopupKeepActive();
 }
 
-QRect AppMenuPreview::popupAnchorRect() const
-{
-    for (int i = 0; i < m_rows.size(); ++i) {
-        if (m_rows.at(i).id == m_expandedId) {
-            return m_geom.rowRects.at(i).toRect();
-        }
-    }
-    return {};
-}
-
 void AppMenuPreview::openPopupAt(int row)
 {
     if (row < 0 || row >= m_rows.size()) {
@@ -839,7 +829,6 @@ void AppMenuPreview::Popup::setRows(const QVector<Row> &rows)
 
 void AppMenuPreview::Popup::rebuildGeom()
 {
-    m_surface = rect();
     m_rowsRect.clear();
     const int width = qMax(0, rect().width() - kPad * 2);
     for (int i = 0; i < m_rows.size(); ++i) {

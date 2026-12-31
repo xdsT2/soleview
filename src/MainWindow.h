@@ -495,9 +495,7 @@ private:
     void applyCrop();
     void executePhotoFolderTransfer(const QString &cfgKey, bool moveFile);
     void openPhotoFolderIndex(int index1Based);
-    void refreshLibraryMenus();
     void applyEffect();
-    void resetEffect();
     void updateStatus(const QString &path);
     // 页码去重：胶囊（ControlBar）可见时只在胶囊内显示「n / total」，
     // 状态浮层右下角不重复画；胶囊隐藏时由状态浮层顶上。m_pendingCounter 存最新页码文本。
@@ -806,8 +804,6 @@ private:
     int m_animBehind = 0;
     // 画布拖动探针记录按住的按键（panpress/panmove/panrelease，仅 --smoke 用）。
     Qt::MouseButton m_panProbeButton = Qt::LeftButton;
-    QMenu *m_favMenu = nullptr;
-    QMenu *m_recentMenu = nullptr;
 
     // —— 铬件（Honeyview 贴图复刻）——
     // 三个常驻栏用 QPointer 持有（2026-10-25 悬空指针防御审计）：
@@ -841,8 +837,6 @@ private:
     QString m_livePath;
     quint64 m_liveGen = 0;
     bool m_liveExportBusy = false;  // 导出进行中：重复点击直接忽略
-    QWidget *m_sidePrev = nullptr;
-    QWidget *m_sideNext = nullptr;
 
     // 悬浮铬件显隐：上下两套状态完全独立，各自可锁定常显。
     // 21:15：显隐是独立视觉状态机（Hidden → Showing → Visible → Hiding 单一状态源），
@@ -854,8 +848,6 @@ private:
     ChromePhase m_topPhase = ChromePhase::Visible;
     bool m_probeCursorActive = false;   // --smoke hover:x:y 时用合成坐标代替真实光标
     QPoint m_probeCursor;
-    // 合成光标定时重放：等价于「鼠标一直停在那里」，否则热区只算一次、截图前已淡出。
-    QTimer *m_probeTimer = nullptr;
     ChromePhase m_dockPhase = ChromePhase::Visible;
     QGraphicsOpacityEffect *m_captionOpacity = nullptr;
     HudEffect *m_dockOpacity = nullptr;
@@ -882,11 +874,9 @@ private:
     };
     std::optional<PictureBorderlessState> m_pictureBorderless;
 
-    bool m_topVisible = true;
     bool m_dockVisible = true;
     QMargins m_canvasInsets{-1, -1, -1, -1};   // 当前画布可视区边距（-1 = 未应用）
 
-    bool m_fullscreen = false;
     // 浏览方式 = 两个正交维度：「缩放」与「双页」。别再加第三个复合枚举。
     int m_zoomMode = 1;      // 0=原始 1=适合窗口 2=适合宽度
     int m_spreadMode = 0;    // 0=关 3=双页左→右 4=双页左←右

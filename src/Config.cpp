@@ -18,8 +18,7 @@
 #include <QStandardPaths>
 
 Config::Config(const QString &path)
-    : m_configPath(path)
-    , m_settings(path.isEmpty() ? defaultConfigPath() : path, QSettings::IniFormat)
+    : m_settings(path.isEmpty() ? defaultConfigPath() : path, QSettings::IniFormat)
 {
     const QString danger = QStringLiteral("config/appmenu/group_danger");
     const QString legacyDelete = QStringLiteral("config/appmenu/delete_file");
@@ -1318,7 +1317,7 @@ int Config::maxBookmarks() const
 
 bool Config::autoBookmark() const
 {
-    // 设置页「自动保存当前图片路径为书签」：只在 MainWindow::openFile 路径消费，
+    // 设置页「自动保存当前图片路径为书签」只在显式打开时生效，
     // 翻页不触发，避免切图时刷满书签。
     return m_settings.value(QStringLiteral("config/bookmark/auto_bookmark"), false).toBool();
 }
@@ -1338,6 +1337,14 @@ void Config::toggleFavorite(const QString &path)
         }
     }
     m_settings.setValue(QStringLiteral("favorites"), favs);
+}
+
+void Config::recordOpenedFile(const QString &path)
+{
+    if (autoBookmark() && !path.isEmpty() && !favorites().contains(path))
+        toggleFavorite(path);
+    if (rememberBrowsedFolders())
+        addRecentFile(path);
 }
 
 void Config::addRecentFile(const QString &path)

@@ -1,4 +1,5 @@
 #include <QApplication>
+#include "AppVersion.h"
 #include "PerfProbe.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -43,14 +44,6 @@
 #endif
 #include <windows.h>
 #include <shlobj.h>
-#endif
-
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
 #endif
 
 namespace {

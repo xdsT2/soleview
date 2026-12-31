@@ -358,7 +358,6 @@ private:
     QSize m_logicalSourceSize;
     SvgLoader::SvgRasterGate m_vectorGate;
     quint64 m_vectorGeneration = 0;
-    qint64 m_vectorBaseKey = 0;
     int m_vectorRasterCount = 0;
     bool m_vectorRasterPending = false;
     QFutureWatcher<QImage> *m_vectorWatcher = nullptr;
@@ -407,7 +406,6 @@ private:
     bool m_fitAllowUpscale = false;
     bool m_fitWidth = false;
     bool m_cropMode = false;
-    bool m_smooth = true;
     bool m_stretchSmall = false;
     bool m_alignTopWhenLarge = true;   // 图片大于窗口时显示图片顶部（默认开）
     bool m_strongSharpen = false;      // 使用强锐化滤镜（Lanczos 缩小重采样时生效）

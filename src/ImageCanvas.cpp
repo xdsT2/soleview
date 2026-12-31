@@ -1594,7 +1594,6 @@ void ImageCanvas::setVectorSource(const QString &path, const QSize &intrinsicSiz
     m_logicalSourceSize = valid ? intrinsicSize : QSize();
     m_vectorGate.cancel();
     ++m_vectorGeneration;   // 让在飞的重栅格结果过期
-    m_vectorBaseKey = 0;
     m_vectorRasterPending = false;
     m_vectorRasterCount = 0;
     if (m_vectorWatcher) {
@@ -2207,7 +2206,6 @@ void ImageCanvas::setContentMargins(const QMargins &margins)
 
 void ImageCanvas::setSmooth(bool on)
 {
-    m_smooth = on;
     QPainter::RenderHints hints = QPainter::Antialiasing;
     if (on) {
         hints |= QPainter::SmoothPixmapTransform;

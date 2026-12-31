@@ -51,7 +51,6 @@ QMenu *MainWindow::buildHamburgerMenu()
     bookmark->addSeparator();
     bookmark->setActionIcon(ViewerMenu::addMenuItem(bookmark, tr("清空全部书签"), QString(), [this]() {
         Config::instance().settings().setValue(QStringLiteral("favorites"), QStringList());
-        refreshLibraryMenus();
         m_toast->showMessage(tr("已删除所有书签"));
     }), "trash", "bookmark_clear");
     bookmark->setActionIcon(ViewerMenu::addMenuItem(bookmark, tr("打开偏好设置…"), QString(),

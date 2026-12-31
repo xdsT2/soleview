@@ -1,5 +1,6 @@
 #include "UpdateChecker.h"
 
+#include "AppVersion.h"
 #include "Config.h"
 #include "UpdateSource.h"
 
@@ -55,13 +56,6 @@ namespace {
 constexpr int kTimeoutMs = 8000;
 // 响应体大小上限（1 MB，防止恶意或异常响应耗尽内存）
 constexpr qint64 kMaxUpdateBodyBytes = 1024 * 1024;
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
-#endif
 
 QString displayVersion(const QString &tag)
 {
