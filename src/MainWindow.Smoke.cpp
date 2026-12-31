@@ -101,6 +101,25 @@
 #endif
 
 namespace {
+void writeExtensionStatus(const ExtPackage::Installer &installer, const QString &path)
+{
+    const auto st = installer.status();
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        return;
+    QTextStream ts(&file);
+    ts << "state="
+       << (st.state == ExtPackage::State::Installed    ? "installed"
+           : st.state == ExtPackage::State::Installing ? "installing"
+           : st.state == ExtPackage::State::Failed     ? "failed"
+                                                       : "not-installed")
+       << " version=" << st.version << " compatible=" << (st.compatible ? 1 : 0)
+       << " percent=" << st.percent << "\n"
+       << "path=" << st.path << "\n"
+       << "source=" << installer.sourceUrl() << "\n"
+       << "error=" << st.error << "\n";
+}
+
 static QAction *findMenuAction(QMenu *menu, const QString &id)
 {
     for (QAction *action : menu->actions()) {
@@ -613,21 +632,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         QString out = QStringLiteral("Temp/ext-status.txt");
         if (c.startsWith(QLatin1String("extstatus:")))
             out = c.mid(10).trimmed();
-        const PanoExt::Status st = PanoExt::Manager::instance().status();
-        QFile f(out);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            QTextStream ts(&f);
-            ts << "state="
-               << (st.state == PanoExt::State::Installed    ? "installed"
-                   : st.state == PanoExt::State::Installing ? "installing"
-                   : st.state == PanoExt::State::Failed     ? "failed"
-                                                            : "not-installed")
-               << " version=" << st.version << " compatible=" << (st.compatible ? 1 : 0)
-               << " percent=" << st.percent << "\n"
-               << "path=" << st.path << "\n"
-               << "source=" << PanoExt::Manager::instance().sourceUrl() << "\n"
-               << "error=" << st.error << "\n";
-        }
+        writeExtensionStatus(PanoExt::Manager::instance(), out);
     }
     else if (c == QLatin1String("extinstall")) {
         PanoExt::Manager::instance().startInstall();
@@ -685,21 +690,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         QString out = QStringLiteral("Temp/live-ext-status.txt");
         if (c.startsWith(QLatin1String("liveextstatus:")))
             out = c.mid(15).trimmed();
-        const LivePhotoExt::Status st = LivePhotoExt::Manager::instance().status();
-        QFile f(out);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            QTextStream ts(&f);
-            ts << "state="
-               << (st.state == LivePhotoExt::State::Installed    ? "installed"
-                   : st.state == LivePhotoExt::State::Installing ? "installing"
-                   : st.state == LivePhotoExt::State::Failed     ? "failed"
-                                                                 : "not-installed")
-               << " version=" << st.version << " compatible=" << (st.compatible ? 1 : 0)
-               << " percent=" << st.percent << "\n"
-               << "path=" << st.path << "\n"
-               << "source=" << LivePhotoExt::Manager::instance().sourceUrl() << "\n"
-               << "error=" << st.error << "\n";
-        }
+        writeExtensionStatus(LivePhotoExt::Manager::instance(), out);
     }
     else if (c == QLatin1String("liveextinstall")) {
         LivePhotoExt::Manager::instance().startInstall();

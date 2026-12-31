@@ -294,6 +294,8 @@ add_executable(soleview WIN32
     src/HeifLoader.h
     src/ExtraImageLoader.cpp
     src/ExtraImageLoader.h
+    src/ExtensionInstaller.cpp
+    src/ExtensionInstaller.h
     src/ExtensionPackage.cpp
     src/ExtensionPackage.h
     # 实况照片（B1 / Issue #12）：字节级探测与抽取在主程序内（零多媒体依赖，
