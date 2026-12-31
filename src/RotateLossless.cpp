@@ -2,13 +2,13 @@
 
 #include "ArchiveStore.h"
 #include "ExtraImageLoader.h"
+#include "ImageBytes.h"
 #include "RawImageLoader.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QHash>
 #include <QRandomGenerator>
 #include <QSet>
 #include <QThread>
@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <array>
+#include <utility>
 
 namespace RotateLossless {
 
@@ -48,19 +49,8 @@ constexpr quint16 kTypeShort = 3;
 constexpr quint32 kCountOne = 1;
 
 // —— 小端 / 大端读写 ——
-quint16 rd16(const QByteArray &b, int off, bool le)
-{
-    const quint8 a = quint8(b[off]), c = quint8(b[off + 1]);
-    return le ? quint16(a | (c << 8)) : quint16((a << 8) | c);
-}
-
-quint32 rd32(const QByteArray &b, int off, bool le)
-{
-    const quint32 a = quint8(b[off]), c = quint8(b[off + 1]),
-                  d = quint8(b[off + 2]), e = quint8(b[off + 3]);
-    return le ? (a | (c << 8) | (d << 16) | (e << 24))
-              : ((a << 24) | (c << 16) | (d << 8) | e);
-}
+using ImageBytes::rd16;
+using ImageBytes::rd32;
 
 void wr16(QByteArray &b, int off, quint16 v, bool le)
 {
@@ -553,7 +543,6 @@ QByteArray patchTiff(const QByteArray &data, int newOrient, QString &err)
 struct Box {
     QByteArray type;
     int start = 0;
-    int hdr = 0;
     int size = 0;
     int body = 0;
 };
@@ -580,7 +569,6 @@ QList<Box> readBoxes(const QByteArray &data, int start, int end)
         Box b;
         b.type = type;
         b.start = p;
-        b.hdr = hdr;
         b.size = int(size);
         b.body = p + hdr;
         out.append(b);
@@ -590,9 +578,7 @@ QList<Box> readBoxes(const QByteArray &data, int start, int end)
 }
 
 struct HeifInfo {
-    bool parsed = false;
-    int primary = -1;
-    bool hasIrot = false;
+    QList<int> irotOffsets;
     int irotCode = 0;
     bool hasImir = false;
     bool hasExifItem = false;
@@ -622,21 +608,20 @@ bool parseHeif(const QByteArray &data, HeifInfo &info, QString &err)
     // meta 头：version(1) + flags(3)，子盒从 body+4 起。
     const QList<Box> children = readBoxes(data, meta.body + 4, meta.start + meta.size);
 
-    Box pitm, iloc, iinf, iprp;
+    Box pitm, iinf, iprp;
     for (const Box &b : children) {
         if (b.type == "pitm")
             pitm = b;
-        else if (b.type == "iloc")
-            iloc = b;
         else if (b.type == "iinf")
             iinf = b;
         else if (b.type == "iprp")
             iprp = b;
     }
+    int primary = -1;
     if (pitm.size) {
         const quint8 ver = quint8(data[pitm.body]);
-        info.primary = ver == 0 ? int(rd16(data, pitm.body + 4, false))
-                                 : int(rd32(data, pitm.body + 4, false));
+        primary = ver == 0 ? int(rd16(data, pitm.body + 4, false))
+                           : int(rd32(data, pitm.body + 4, false));
     }
 
     // iinf：列出 item 类型（找 Exif item）。
@@ -658,10 +643,8 @@ bool parseHeif(const QByteArray &data, HeifInfo &info, QString &err)
         }
     }
 
-    if (!iprp.size) {
-        info.parsed = true;
+    if (!iprp.size)
         return true;
-    }
     const QList<Box> iprpChildren = readBoxes(data, iprp.body, iprp.start + iprp.size);
     Box ipco, ipma;
     for (const Box &b : iprpChildren) {
@@ -670,61 +653,44 @@ bool parseHeif(const QByteArray &data, HeifInfo &info, QString &err)
         else if (b.type == "ipma")
             ipma = b;
     }
-    if (!ipco.size || !ipma.size) {
-        info.parsed = true;
+    if (!ipco.size || !ipma.size)
         return true;
-    }
     const QList<Box> props = readBoxes(data, ipco.body, ipco.start + ipco.size);
 
-    // ipma 绑定表。
-    const quint8 ver = quint8(data[ipma.body]);
-    const quint32 flags = (quint8(data[ipma.body + 1]) << 16)
-                          | (quint8(data[ipma.body + 2]) << 8)
-                          | quint8(data[ipma.body + 3]);
-    int p = ipma.body + 4;
-    const quint32 assoc = rd32(data, p, false) & 0x7FFFFFFF;
-    p += 4;
-    const bool idx16 = (flags & 1) != 0;
-    QHash<int, QList<int>> mapping;
+    // 只保留主图的属性索引。相同 item 多次出现时，沿用最后一条绑定。
+    const bool wideId = quint8(data[ipma.body]) != 0;
+    const bool wideIndex = (quint8(data[ipma.body + 3]) & 1) != 0;
+    const quint32 assoc = rd32(data, ipma.body + 4, false) & 0x7FFFFFFF;
+    int p = ipma.body + 8;
+    QList<int> primaryProperties;
     for (quint32 i = 0; i < assoc; ++i) {
-        int iid = 0;
-        if (ver < 1) {
-            iid = int(rd16(data, p, false));
-            p += 2;
-        } else {
-            iid = int(rd32(data, p, false));
-            p += 4;
+        const int iid = wideId ? int(rd32(data, p, false)) : int(rd16(data, p, false));
+        p += wideId ? 4 : 2;
+        const int count = quint8(data[p++]);
+        if (iid != primary) {
+            p += count * (wideIndex ? 2 : 1);
+            continue;
         }
-        const quint8 n = quint8(data[p]);
-        ++p;
-        QList<int> plist;
-        for (quint8 k = 0; k < n; ++k) {
-            int idx = 0;
-            if (idx16) {
-                idx = int(rd16(data, p, false) & 0x7FFF);
-                p += 2;
-            } else {
-                idx = int(quint8(data[p]) & 0x7F);
-                p += 1;
-            }
-            plist.append(idx);
+        primaryProperties.clear();
+        for (int k = 0; k < count; ++k) {
+            // 索引最高位为 essential 标志。
+            primaryProperties.append(wideIndex ? rd16(data, p, false) & 0x7FFF
+                                               : quint8(data[p]) & 0x7F);
+            p += wideIndex ? 2 : 1;
         }
-        mapping[iid] = plist;
     }
 
-    const QList<int> plist = mapping.value(info.primary);
-    for (int idx : plist) {
+    for (int idx : std::as_const(primaryProperties)) {
         if (idx < 1 || idx > props.size())
             continue;
         const Box &pb = props[idx - 1];
         if (pb.type == "irot") {
-            info.hasIrot = true;
+            info.irotOffsets.append(pb.body);
             info.irotCode = quint8(data[pb.body]) & 0x3F;
         } else if (pb.type == "imir") {
             info.hasImir = true;
         }
     }
-    info.parsed = true;
     return true;
 }
 
@@ -750,7 +716,7 @@ QByteArray patchHeif(const QByteArray &data, int newOrient, QString &err)
         err = QStringLiteral("HEIC 镜像方向不在原位改写范围，跳过");
         return {};
     }
-    if (!info.hasIrot) {
+    if (info.irotOffsets.isEmpty()) {
         err = QStringLiteral("主 item 无 irot（新增 irot 属结构重写，跳过）");
         return {};
     }
@@ -759,80 +725,10 @@ QByteArray patchHeif(const QByteArray &data, int newOrient, QString &err)
         return {};
     }
 
-    // 重新定位主 item 绑定的 irot 盒并原位改角度字节（盒定长，长度不变）。
-    const QList<Box> top = readBoxes(data, 0, data.size());
-    Box meta;
-    for (const Box &b : top) {
-        if (b.type == "meta") {
-            meta = b;
-            break;
-        }
-    }
-    const QList<Box> children = readBoxes(data, meta.body + 4, meta.start + meta.size);
-    Box iprp;
-    for (const Box &b : children) {
-        if (b.type == "iprp")
-            iprp = b;
-    }
-    const QList<Box> iprpChildren = readBoxes(data, iprp.body, iprp.start + iprp.size);
-    Box ipco, ipma;
-    for (const Box &b : iprpChildren) {
-        if (b.type == "ipco")
-            ipco = b;
-        else if (b.type == "ipma")
-            ipma = b;
-    }
-    const QList<Box> props = readBoxes(data, ipco.body, ipco.start + ipco.size);
-    const quint8 ver = quint8(data[ipma.body]);
-    const quint32 flags = (quint8(data[ipma.body + 1]) << 16)
-                           | (quint8(data[ipma.body + 2]) << 8)
-                           | quint8(data[ipma.body + 3]);
-    int p = ipma.body + 4;
-    const quint32 assoc = rd32(data, p, false) & 0x7FFFFFFF;
-    p += 4;
-    const bool idx16 = (flags & 1) != 0;
-    QHash<int, QList<int>> mapping;
-    for (quint32 i = 0; i < assoc; ++i) {
-        int iid = 0;
-        if (ver < 1) {
-            iid = int(rd16(data, p, false));
-            p += 2;
-        } else {
-            iid = int(rd32(data, p, false));
-            p += 4;
-        }
-        const quint8 n = quint8(data[p]);
-        ++p;
-        QList<int> plist;
-        for (quint8 k = 0; k < n; ++k) {
-            int idx = 0;
-            if (idx16) {
-                idx = int(rd16(data, p, false) & 0x7FFF);
-                p += 2;
-            } else {
-                idx = int(quint8(data[p]) & 0x7F);
-                p += 1;
-            }
-            plist.append(idx);
-        }
-        mapping[iid] = plist;
-    }
-
+    // 一张主图可能绑定多个 irot，按解析时记录的位置全部原位改写。
     QByteArray out = data;
-    bool patched = false;
-    for (int idx : mapping.value(info.primary)) {
-        if (idx < 1 || idx > props.size())
-            continue;
-        const Box &pb = props[idx - 1];
-        if (pb.type == "irot") {
-            out[pb.body] = char(code);
-            patched = true;
-        }
-    }
-    if (!patched) {
-        err = QStringLiteral("irot 绑定定位失败");
-        return {};
-    }
+    for (int offset : std::as_const(info.irotOffsets))
+        out[offset] = char(code);
     return out;
 }
 
@@ -987,7 +883,7 @@ Probe probe(const QString &path)
             out.reason = QLatin1String(kReasonHeifMirror);
             return out;
         }
-        if (!info.hasIrot) {
+        if (info.irotOffsets.isEmpty()) {
             out.reason = info.hasExifItem ? QLatin1String(kReasonHeifExifItem)
                                            : QLatin1String(kReasonHeifNoIrot);
             return out;
@@ -1144,7 +1040,7 @@ int readOrientation(const QString &path)
 
     if (suf == QLatin1String("heic") || suf == QLatin1String("heif")) {
         HeifInfo info;
-        if (!parseHeif(data, info, err) || !info.hasIrot)
+        if (!parseHeif(data, info, err) || info.irotOffsets.isEmpty())
             return 0;
         // irot 编码 → EXIF 方向：0→1, 2→3, 3→6, 1→8。
         switch (info.irotCode) {

@@ -1,5 +1,6 @@
 #include "LivePhotoMetadata.h"
 
+#include "JpegXmp.h"
 #include "ZipArchive.h"
 
 #include <QDir>
@@ -18,9 +19,6 @@ constexpr qint64 kFtypSearchRadius = 64LL * 1024;
 constexpr qint64 kLivpProbeValidateBytes = 8LL * 1024 * 1024;
 // 拷贝分块：嵌入式切片与侧车都按块搬运，不整文件读进内存。
 constexpr qint64 kCopyChunk = 1024 * 1024;
-
-const char *kXmpSig = "http://ns.adobe.com/xap/1.0/";
-const int kXmpSigLen = 29;   // 含结尾 0x00
 
 // Samsung 动图照片的嵌入段标记：其后紧接 MP4。
 const char *kSamsungMarker = "MotionPhoto_Data";
@@ -44,54 +42,6 @@ bool isValidFtypBytes(const QByteArray &bytes, qint64 pos)
     if (size < 8 || size > 256)
         return false;
     return bytes.mid(at + 4, 4) == QByteArrayLiteral("ftyp");
-}
-
-// 顺序扫 JPEG 段，取第一份标准 XMP 包（与 PanoMetadata 同一口径，只按段长 seek，
-// 不整文件读）。非 JPEG（没有 FFD8 头）直接返回空。
-QByteArray readJpegXmp(QFile &f)
-{
-    if (f.size() < 4)
-        return {};
-    f.seek(0);
-    const QByteArray head = f.read(2);
-    if (head.size() != 2 || head.at(0) != '\xFF' || head.at(1) != '\xD8')
-        return {};
-
-    qint64 pos = 2;
-    const qint64 size = f.size();
-    while (pos + 4 < size) {
-        f.seek(pos);
-        const QByteArray mk = f.read(2);
-        if (mk.size() != 2 || static_cast<quint8>(mk.at(0)) != 0xFF)
-            return {};
-        const quint8 marker = static_cast<quint8>(mk.at(1));
-        if (marker == 0xFF) {   // 填充字节
-            pos += 1;
-            continue;
-        }
-        if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
-            pos += 2;
-            continue;
-        }
-        if (marker == 0xDA || marker == 0xD9)   // 图像数据 / 文件尾：XMP 只会更早
-            return {};
-        const QByteArray lenBytes = f.read(2);
-        if (lenBytes.size() != 2)
-            return {};
-        const int segLen = (static_cast<int>(static_cast<quint8>(lenBytes.at(0))) << 8)
-                           | static_cast<int>(static_cast<quint8>(lenBytes.at(1)));
-        if (segLen < 2)
-            return {};
-        if (marker == 0xE1 && segLen >= 2 + kXmpSigLen + 4) {
-            const QByteArray payload = f.read(segLen - 2);
-            if (payload.size() == segLen - 2
-                && payload.startsWith(QByteArray(kXmpSig, kXmpSigLen))) {
-                return payload.mid(kXmpSigLen);
-            }
-        }
-        pos += 2 + segLen;
-    }
-    return {};
 }
 
 // XMP 属性取值：允许任意命名空间前缀（GPano:/GCamera:/Item:/Container: 或干脆裸名），
@@ -478,7 +428,7 @@ Info probeFile(const QString &path)
             out.detail = QStringLiteral("无法打开文件");
             return out;
         }
-        const QByteArray xmp = readJpegXmp(f);
+        const QByteArray xmp = JpegXmp::readPacket(f);
         if (!xmp.isEmpty()) {
             // ① Google 旧版：MicroVideo 标记 + MicroVideoOffset（自文件尾回溯）。
             const bool legacyFlag = flagEnabled(xmpAttr(xmp, "MicroVideo"));
