@@ -9957,9 +9957,20 @@ void MainWindow::closeEvent(QCloseEvent *event)
     QMainWindow::closeEvent(event);
 }
 
-bool MainWindow::hasLivePhotoForMenu() const
+AppMenu::Context MainWindow::appMenuContext() const
 {
-    return m_live.valid() && (m_livePath == m_displayedPath || m_livePath == m_currentPath);
+    AppMenu::Context context;
+    context.hasImage = !m_currentImage.isNull() || previewPixelsPending();
+    const bool current = !m_currentPath.isEmpty() && m_currentPath == m_displayedPath
+                         && m_previewOnlyPath.isEmpty();
+    context.livePhoto = current && m_live.valid() && m_livePath == m_currentPath;
+    context.animatedGif = current && m_frames && m_frames->isGif() && m_frames->animatable()
+                          && m_dragPreviewPath.isEmpty() && !isSpreadMode() && !m_cropMode;
+    context.panorama = current && m_panoPath == m_currentPath && m_pano.autoEntry
+                       && m_pano.kind == Pano::Kind::Complete;
+    context.pictureBorderless = m_pictureBorderless.has_value();
+    context.offerBorderless = context.pictureBorderless || canEnterPictureBorderless();
+    return context;
 }
 
 void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
@@ -9968,12 +9979,9 @@ void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
         return;
     }
     SettingsDialog::AppMenuRunState s;
-    s.hasImage = !m_currentImage.isNull() || previewPixelsPending();
-    s.hasLivePhoto = hasLivePhotoForMenu();
+    s.context = appMenuContext();
     s.enabled.insert(QStringLiteral("convert_image"), canConvertCurrentImage());
     s.enabled.insert(QStringLiteral("locate_file"), !m_currentPath.isEmpty());
-    s.offerBorderless = m_pictureBorderless || canEnterPictureBorderless();
-    s.pictureBorderless = m_pictureBorderless.has_value();
     s.shortcuts = appMenuShortcutOverrides();
     s.sortMode = Config::instance().sortMode();
     s.sortDescending = Config::instance().sortDescending();
@@ -10002,16 +10010,9 @@ void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
     s.checked.insert(QStringLiteral("sort_desc"), s.sortDescending);
     s.checked.insert(QStringLiteral("group_raw_jpg"), Config::instance().groupRawJpg());
     s.checked.insert(QStringLiteral("group_show_raw"), Config::instance().groupShowRaw());
-    // 依赖当前图片的命令在没有图片时禁用（与真实菜单的可用态同源）
-    for (const char *id : { "nav_next", "nav_prev", "nav_first", "nav_last", "nav_next10",
-                            "nav_prev10", "nav_rand_back", "nav_rand_fwd", "nav_folder_next",
-                            "nav_folder_prev", "zoom_in", "zoom_out", "zoom_in1", "zoom_out1",
-                            "zoom_100", "image_info", "copy_clipboard", "copy_folder",
-                            "copy_exif", "copy_path", "copy_visible", "copy_file",
-                            "rename_file", "open_editor", "delete_file", "wallpaper",
-                            "print", "print_preview" }) {
-        s.enabled.insert(QLatin1String(id), s.hasImage);
-    }
+    const auto fileActions = appMenuFileActions();
+    for (auto it = fileActions.cbegin(); it != fileActions.cend(); ++it)
+        s.enabled.insert(it.key(), it.value()->isEnabled());
     dlg->setAppMenuRunState(s);
 }
 

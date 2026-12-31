@@ -161,8 +161,8 @@ inline QColor linkText()   { return color(pick("#55c0f0", "#0b6f9f")); }
 // menuHover、控件内本地 pick() 色对）只做转发别名，不再各自维护取值。
 // 开启态只留中性底板，状态由 Filled 图标表达；强调色 / 禁用态 / 勾选标记色不在此套系。
 namespace feedback {
-inline const char *hoverHex()  { return pick("#35373b", "#e7e9eb"); }
-inline const char *pressHex()  { return pick("#292b2f", "#dcdfe2"); }
+inline const char *hoverHex()  { return pick("#363636", "#eaeaea"); }
+inline const char *pressHex()  { return pick("#414141", "#dedede"); }
 inline const char *plateHex()  { return pick("#3a3c3e", "#e2e4e6"); }
 inline QColor hover()  { return color(hoverHex()); }
 inline QColor press()  { return color(pressHex()); }

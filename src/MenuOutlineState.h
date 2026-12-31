@@ -73,7 +73,7 @@ public:
         m_filtering = filtering;
         m_icon->setPixmap(MenuIcons::pixmap(QStringLiteral("text-bullet-list"),
                                            UiStyle::fluent::textColor(), 16));
-        m_count->setText(SettingsDialog::tr("%1 个项目").arg(count));
+        m_count->setText(SettingsDialog::tr("正文直达 %1 项").arg(count));
         setAccessibleName(m_title->text() + u' ' + m_count->text());
         setAccessibleDescription(filtering
             ? SettingsDialog::tr("查找期间沿匹配路径展开")
@@ -364,12 +364,12 @@ struct OutlineState {
                     summary += u' ';
                 summary += SettingsDialog::tr("此项由顶部快捷栏管理。");
             } else if (promoted) {
-                summary = SettingsDialog::tr("已升至一级主菜单");
+                summary = SettingsDialog::tr("在一级菜单中直接显示");
             } else if (groupOff) {
                 summary = SettingsDialog::tr("总开关已关闭，可展开查看子项。");
             }
             item.desc->setText(inQuick ? SettingsDialog::tr("已在顶栏")
-                              : promoted ? SettingsDialog::tr("已升一级")
+                              : promoted ? SettingsDialog::tr("一级显示")
                               : groupOff ? SettingsDialog::tr("已关闭") : QString());
             item.desc->setVisible(!item.desc->text().isEmpty());
             if (item.mainEntry) {

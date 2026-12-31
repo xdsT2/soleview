@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MenuContext.h"
+
 #include <QDialog>
 #include <QHash>
 #include <QList>
@@ -215,10 +217,7 @@ public:
     // 运行态（勾选/互斥单选/禁用/有无图片）由 MainWindow 在打开设置后一次性
     // 推送快照，避免两处各自维护一份动作真源。
     struct AppMenuRunState {
-        bool hasImage = false;
-        bool hasLivePhoto = false;
-        bool offerBorderless = false;
-        bool pictureBorderless = false;
+        AppMenu::Context context;
         QHash<QString, QString> shortcuts;
         QHash<QString, bool> checked;   // stable id -> checked（互斥单选 / 布尔勾选）
         QHash<QString, bool> enabled;   // stable id -> enabled（未登记 = 视命令本身启用）
@@ -235,7 +234,7 @@ public:
         bool alwaysOnTop = false;
     };
     void setAppMenuRunState(const AppMenuRunState &state);
-    void refreshAppMenuPreview(bool relayout = true);
+    void refreshAppMenuPreview();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -641,6 +640,7 @@ private:
     // —— 查看器右键菜单 · 常驻一级预览（实装派单 2026-11-16）——
     // 页面右侧一级预览列 widget（常驻，不随页头按钮开关）。
     QWidget *m_appMenuPreview = nullptr;         // 预览表面（右侧常驻列）
+    QLabel *m_appMenuPreviewTitle = nullptr;
     AppMenuRunState m_appMenuRunState;           // MainWindow 推送的运行态快照
     QPushButton *m_btnReset = nullptr;
     QPushButton *m_btnOk = nullptr;

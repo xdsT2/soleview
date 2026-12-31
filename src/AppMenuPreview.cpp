@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QFontMetrics>
 #include <QGuiApplication>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -11,13 +12,14 @@
 #include <QScreen>
 #include <QShowEvent>
 #include <QTimer>
+#include <QToolTip>
 
 #include "MenuIcons.h"
 #include "MenuMark.h"
+#include "MenuRowColumns.h"
 #include "UiStyle.h"
 
-// 查看器右键菜单 · 设置页常驻一级预览 + 浮动二级（实装派单 2026-11-16）。
-// 排版常量与 CtxMenu 完全同源（行高 30 / 图标 16 / 标签 13 / 快捷键 11 / 圆角），
+// 设置页使用紧凑行高和真实菜单的配色、列宽规则，
 // 只做两层内的呈现与定位，不执行任何命令。
 
 namespace {
@@ -26,41 +28,36 @@ constexpr int kQuickH       = 48;
 constexpr int kIconSize     = 16;
 constexpr int kIconPadX     = 8;
 constexpr int kIconTextGap  = 8;
-constexpr int kMinShortcutW = 76;
-constexpr int kArrowW       = 12;
 constexpr int kMenuRadius   = 10;
 constexpr int kRowRadius    = 6;
 constexpr int kPad          = 5;    // 描边内边距（与 QMenu 的 4+1 对齐）
-constexpr int kMarkW        = 18;   // 勾 / 单选点列
 constexpr int kPopupGap     = 4;    // 两层之间
 constexpr int kSepH         = 9;    // 分段线占位高度
 constexpr int kMinPreviewW  = 160;  // 900 最低窗压缩下限
 constexpr int kPreviewW     = 256;  // 一级固定宽度（1440 / 1068 同值）
 constexpr int kPopupW       = 238;  // 二级起宽
 
-QColor shortcutColor()   { return UiStyle::color(UiStyle::pick("#a7a9ad", "#606369")); }
-QColor dangerIconColor() { return UiStyle::color(UiStyle::pick("#e15a50", "#c4382e")); }
-QColor dangerRowBg()     { return UiStyle::color(UiStyle::fluent::dangerBg()); }
-QColor colText()         { return QColor(UiStyle::menuText()); }
-QColor colDisabled()     { return QColor(UiStyle::menuDisabled()); }
-QColor colHover()        { return QColor(UiStyle::menuHover()); }
+namespace MenuStyle = UiStyle::apple::main;
 
-QColor menuSurface()
+QFont quickLabelFont(QFont font)
 {
-    return UiStyle::apple::menuBgColor();
+    font.setPixelSize(10);
+    return font;
 }
 
-void drawRadioOff(QPainter &p, const QPointF &center)
+int labelSpace(const QRectF &row, const MenuRowColumns &columns)
 {
-    QPen pen(shortcutColor(), 1.3);
-    p.setPen(pen);
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(center, 2.7, 2.7);
+    return columns.labelWidth(kIconPadX + kIconSize + kIconTextGap, row.width() - kIconPadX);
+}
+
+int quickLabelSpace(const QRectF &row)
+{
+    return qMax(0, int(row.width()) - 2);
 }
 
 void drawArrow(QPainter &p, const QPointF &rightCenter, bool enabled)
 {
-    const QPen pen(enabled ? shortcutColor() : colDisabled(), 1.5);
+    const QPen pen(enabled ? MenuStyle::menuShortcut() : MenuStyle::tertiary(), 1.5);
     QPen cap = pen;
     cap.setCapStyle(Qt::RoundCap);
     cap.setJoinStyle(Qt::RoundJoin);
@@ -78,136 +75,112 @@ void paintSurface(QPainter &p, const QRectF &surface)
 {
     QPainterPath bg;
     bg.addRoundedRect(surface.adjusted(0.5, 0.5, -0.5, -0.5), kMenuRadius, kMenuRadius);
-    p.fillPath(bg, menuSurface());
-    p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1.0));
+    p.fillPath(bg, MenuStyle::menuSolid());
+    p.setPen(QPen(MenuStyle::menuBorder(), 1.0));
     p.setBrush(Qt::NoBrush);
     p.drawPath(bg);
 }
 
 // 一行菜单的列布局（与 CtxMenu::paintEvent 的正文行同一套）：
 // 图标 16 → 8px → 标签 → 勾/点列 → 快捷键列(≥76) → 箭头 12。
-template <typename RowT>
-void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &rowRects,
-               const QString &activeId, const QString &hoverId, const QFont &fLabel,
+template <typename Rows>
+QString nextRow(const Rows &rows, const QString &active, int delta)
+{
+    int start = delta > 0 ? -1 : int(rows.size());
+    for (int i = 0; i < rows.size(); ++i) {
+        if (rows.at(i).id == active) {
+            start = i;
+            break;
+        }
+    }
+    for (int i = start + delta; i >= 0 && i < rows.size(); i += delta) {
+        const auto &row = rows.at(i);
+        if (!row.separator && row.enabled)
+            return row.id;
+    }
+    return active;
+}
+
+template <typename RowT, typename RectT>
+void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<RectT> &rowRects,
+               const QString &hotId, const QString &pressedId, const QFont &fLabel,
                const QFont &fShort, bool drawFocusRing)
 {
+    const QColor feedback = !pressedId.isEmpty() && hotId == pressedId
+        ? UiStyle::feedback::press() : UiStyle::feedback::hover();
     const QFontMetrics fmL(fLabel);
     const QFontMetrics fmS(fShort);
-    QFont quickFont = fShort;
-    quickFont.setPixelSize(10);
+    const QFont quickFont = quickLabelFont(fShort);
     const QFontMetrics fmQuick(quickFont);
-
-    bool shortcutCol = false;
-    bool arrowCol = false;
-    bool markCol = false;
-    for (const RowT &r : rows) {
-        shortcutCol = shortcutCol || (!r.quick && !r.shortcut.isEmpty());
-        arrowCol = arrowCol || r.isGroup;
-        markCol = markCol || r.checked || r.radioOn || r.radioOff;
-    }
 
     for (int i = 0; i < rows.size() && i < rowRects.size(); ++i) {
         const RowT &r = rows.at(i);
         const QRectF row = rowRects.at(i);
+        const bool hot = !hotId.isEmpty() && r.id == hotId && !r.separator;
         if (r.quick) {
-            const bool active = r.id == activeId || r.id == hoverId;
-            const QColor ink = !r.enabled ? colDisabled()
-                : active ? QColor(Qt::white)
-                : r.danger ? UiStyle::apple::dangerColor() : UiStyle::apple::textColor();
-            if (active) {
+            const QColor ink = !r.enabled ? MenuStyle::tertiary()
+                             : r.danger ? MenuStyle::danger() : MenuStyle::text();
+            if (hot && r.enabled) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(UiStyle::apple::accentColor());
+                p.setBrush(feedback);
                 p.drawRoundedRect(row.adjusted(1, 1, -1, -1), 7, 7);
             }
             MenuIcons::paint(p, r.icon, QRectF(row.center().x() - 8, row.top() + 6, 16, 16), ink);
             p.setFont(quickFont);
             p.setPen(ink);
             p.drawText(row.adjusted(1, 22, -1, -3), Qt::AlignCenter,
-                       fmQuick.elidedText(r.label, Qt::ElideRight, qMax(0, int(row.width()) - 2)));
+                       fmQuick.elidedText(r.label, Qt::ElideRight, quickLabelSpace(row)));
             continue;
         }
         if (r.separator) {
             // 分段线：左右内缩 7px，与 CtxMenu 的分隔线同规格
-            p.setPen(QPen(QColor(UiStyle::menuLine()), 1.0));
-            const qreal y = row.top() + 0.5;
+            p.setPen(QPen(MenuStyle::hairline(), 1.0));
+            const qreal y = int(row.center().y()) + 0.5;
             p.drawLine(QPointF(row.left() + 7, y), QPointF(row.right() - 7, y));
             continue;
         }
         const bool enabled = r.enabled;
-        const bool isActive = !activeId.isEmpty() && r.id == activeId;
-        const bool isHover = !hoverId.isEmpty() && r.id == hoverId;
-        const bool dangerHover = r.danger && (isHover || isActive);
-
-        // —— 行底：悬停/定位同一档中性底；危险行只在悬停时给低饱和危险底 ——
-        QColor bg;
-        if (dangerHover) {
-            bg = dangerRowBg();
-        } else if (isHover || isActive) {
-            bg = colHover();
-        }
-        if (bg.isValid()) {
+        if (hot && enabled) {
             QPainterPath path;
             path.addRoundedRect(row.adjusted(1, 1, -1, -1), kRowRadius, kRowRadius);
-            p.fillPath(path, bg);
+            p.fillPath(path, feedback);
         }
 
         const qreal iconX = row.left() + kIconPadX;
         const qreal iconY = row.center().y() - kIconSize / 2.0;
         qreal x = iconX + kIconSize + kIconTextGap;
 
-        qreal arrowRight = 0;
-        if (arrowCol && r.isGroup) {
-            arrowRight = row.right() - kIconPadX;
-        }
-        qreal shortcutRight = arrowRight > 0 ? arrowRight - kArrowW - 6 : row.right() - kIconPadX;
-        qreal shortcutLeft = 0;
-        const bool hasShortcut = shortcutCol && !r.shortcut.isEmpty();
-        if (hasShortcut) {
-            const int sw = qMax(kMinShortcutW, fmS.horizontalAdvance(r.shortcut) + 10);
-            shortcutLeft = shortcutRight - sw;
-        }
-
-        if (!r.icon.isEmpty()) {
-            const QColor ic = !enabled ? colDisabled()
-                            : r.danger ? dangerIconColor()
-                                       : colText();
-            MenuIcons::paint(p, r.icon, QRectF(iconX, iconY, kIconSize, kIconSize), ic);
-        }
-
+        const qreal right = row.right() - kIconPadX;
+        const MenuRowColumns columns(fmS, r.shortcut, r.isGroup, r.checked || r.radio);
+        const QColor ink = !enabled ? MenuStyle::tertiary()
+                         : r.danger ? MenuStyle::danger() : MenuStyle::text();
+        if (!r.icon.isEmpty())
+            MenuIcons::paint(p, r.icon, QRectF(iconX, iconY, kIconSize, kIconSize), ink);
         p.setFont(fLabel);
-        p.setPen(enabled ? colText() : colDisabled());
-        qreal labelRight = hasShortcut ? shortcutLeft - 6 : shortcutRight - 6;
-        if (markCol) {
-            labelRight -= kMarkW;
-        }
-        const int labelAvail = qMax(0, int(labelRight - x));
+        p.setPen(ink);
+        const int labelAvail = labelSpace(row, columns);
         const QString label = fmL.elidedText(r.label, Qt::ElideRight, labelAvail);
         p.drawText(QRectF(x, row.top(), labelAvail, row.height()),
                    Qt::AlignVCenter | Qt::AlignLeft, label);
 
-        const QPointF markCenter(hasShortcut ? shortcutLeft - 8 : shortcutRight - 10,
-                                 row.center().y());
         if (r.checked) {
-            MenuMark::drawCheck(p, markCenter, enabled ? colText() : colDisabled(), false);
-        } else if (r.radioOn) {
-            MenuMark::drawCheck(p, markCenter, enabled ? colText() : colDisabled(), true);
-        } else if (r.radioOff) {
-            drawRadioOff(p, markCenter);
+            const QPointF center(columns.markCenter(right), row.center().y());
+            MenuMark::drawCheck(p, center, enabled ? MenuStyle::accentHi() : MenuStyle::tertiary(), r.radio);
         }
 
-        if (shortcutCol && !r.shortcut.isEmpty()) {
+        if (!r.shortcut.isEmpty()) {
             p.setFont(fShort);
-            p.setPen(enabled ? shortcutColor() : colDisabled());
-            p.drawText(QRectF(shortcutLeft, row.top(), shortcutRight - shortcutLeft, row.height()),
+            p.setPen(enabled ? MenuStyle::menuShortcut() : MenuStyle::tertiary());
+            p.drawText(QRectF(columns.shortcutLeft(right), row.top(), columns.shortcutWidth, row.height()),
                        Qt::AlignVCenter | Qt::AlignRight, r.shortcut);
         }
 
-        if (arrowRight > 0) {
-            drawArrow(p, QPointF(arrowRight - kArrowW + 3.0, row.center().y()), enabled);
+        if (r.isGroup) {
+            drawArrow(p, QPointF(right - MenuRowColumns::arrowWidth + 3.0, row.center().y()), enabled);
         }
 
-        if (drawFocusRing && isActive) {
-            p.setPen(QPen(QColor(QStringLiteral("#1688f8")), 2));
+        if (drawFocusRing && hot) {
+            p.setPen(QPen(MenuStyle::accentRing(), 2));
             p.setBrush(Qt::NoBrush);
             p.drawRoundedRect(row.adjusted(1, 1, -1, -1), kRowRadius, kRowRadius);
         }
@@ -219,27 +192,13 @@ int menuContentWidth(const QVector<RowT> &rows, const QFont &fLabel, const QFont
 {
     const QFontMetrics fmL(fLabel);
     const QFontMetrics fmS(fShort);
-    bool shortcutCol = false;
-    bool arrowCol = false;
-    bool markCol = false;
-    for (const RowT &r : rows) {
-        shortcutCol = shortcutCol || !r.shortcut.isEmpty();
-        arrowCol = arrowCol || r.isGroup;
-        markCol = markCol || r.checked || r.radioOn || r.radioOff;
-    }
     int content = 0;
     for (const RowT &r : rows) {
-        int w = kIconPadX + kIconSize + kIconTextGap + fmL.horizontalAdvance(r.label);
-        if (markCol) {
-            w += kMarkW;
-        }
-        if (shortcutCol) {
-            w += qMax(kMinShortcutW, fmS.horizontalAdvance(r.shortcut) + 10);
-        }
-        if (arrowCol && r.isGroup) {
-            w += kArrowW + 6;
-        }
-        w += kIconPadX;
+        if (r.separator)
+            continue;
+        const MenuRowColumns columns(fmS, r.shortcut, r.isGroup, r.checked || r.radio);
+        const int w = 2 * kIconPadX + kIconSize + kIconTextGap
+                      + fmL.horizontalAdvance(r.label) + columns.trailingWidth;
         content = qMax(content, w);
     }
     return content + kPad * 2 + 2;
@@ -294,6 +253,8 @@ void AppMenuPreview::setModel(const QVector<Row> &level1,
 {
     m_rows = level1;
     m_children = children;
+    m_hoverId.clear();
+    m_pressedId.clear();
 
     const QString want = expandedId.isEmpty() ? m_expandedId : expandedId;
     bool exists = false;
@@ -346,6 +307,20 @@ void AppMenuPreview::highlightFromOutline(const QString &id, bool expand)
             break;
         }
     }
+    // 优先查实际二级菜单，兼容已移动的命令及临时升到一级的全景入口。
+    bool childHit = false;
+    for (int i = 0; hit < 0 && i < m_rows.size(); ++i) {
+        const auto it = m_children.constFind(m_rows.at(i).id);
+        if (it == m_children.cend())
+            continue;
+        for (const auto &child : *it) {
+            if (child.id == id) {
+                hit = i;
+                childHit = true;
+                break;
+            }
+        }
+    }
     // 叶子 / 分组下的节点：向上找最近的一级入口
     for (QString p = AppMenu::parentOf(id); hit < 0 && !p.isEmpty(); p = AppMenu::parentOf(p)) {
         for (int i = 0; i < m_rows.size(); ++i) {
@@ -382,6 +357,8 @@ void AppMenuPreview::highlightFromOutline(const QString &id, bool expand)
     update();
     if (expand && m_rows.at(hit).isGroup) {
         openPopupAt(hit);
+        if (childHit)
+            m_popup->setActiveId(id);
     }
 }
 
@@ -460,7 +437,7 @@ void AppMenuPreview::rebuildGeometry()
 int AppMenuPreview::rowAt(const QPoint &pos) const
 {
     for (int i = 0; i < m_geom.rowRects.size(); ++i) {
-        if (m_geom.rowRects.at(i).contains(pos)) {
+        if (!m_rows.at(i).separator && m_geom.rowRects.at(i).toRect().contains(pos)) {
             return i;
         }
     }
@@ -480,13 +457,14 @@ void AppMenuPreview::paintEvent(QPaintEvent *)
 
     if (m_rows.isEmpty()) {
         p.setFont(m_labelFont);
-        p.setPen(colDisabled());
+        p.setPen(MenuStyle::tertiary());
         p.drawText(rect().adjusted(kPad, kPad, -kPad, -kPad),
                    Qt::AlignCenter | Qt::TextWordWrap, tr("当前没有可显示的菜单项"));
         return;
     }
-    paintRows(p, m_rows, m_geom.rowRects, m_activeId, m_hoverId, m_labelFont, m_shortcutFont,
-              hasFocus());
+    const bool pointer = !m_hoverId.isEmpty();
+    paintRows(p, m_rows, m_geom.rowRects, pointer ? m_hoverId : m_activeId, m_pressedId,
+              m_labelFont, m_shortcutFont, hasFocus() && !pointer);
 }
 
 void AppMenuPreview::mousePressEvent(QMouseEvent *event)
@@ -500,10 +478,7 @@ void AppMenuPreview::mousePressEvent(QMouseEvent *event)
     if (row < 0) {
         return;
     }
-    if (m_rows.at(row).separator) {
-        return;
-    }
-    m_activeId = m_rows.at(row).id;
+    m_pressedId = m_hoverId = m_activeId = m_rows.at(row).id;
     update();
     if (m_rows.at(row).isGroup) {
         if (m_expandedId == m_activeId) {
@@ -515,6 +490,15 @@ void AppMenuPreview::mousePressEvent(QMouseEvent *event)
     }
     relocalize(m_activeId);
     event->accept();
+}
+
+void AppMenuPreview::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        m_pressedId.clear();
+        update();
+    }
+    QFrame::mouseReleaseEvent(event);
 }
 
 void AppMenuPreview::mouseMoveEvent(QMouseEvent *event)
@@ -530,7 +514,8 @@ void AppMenuPreview::mouseMoveEvent(QMouseEvent *event)
 
 void AppMenuPreview::leaveEvent(QEvent *event)
 {
-    if (!m_hoverId.isEmpty()) {
+    if (!m_hoverId.isEmpty() || !m_pressedId.isEmpty()) {
+        m_pressedId.clear();
         m_hoverId.clear();
         update();
     }
@@ -539,6 +524,25 @@ void AppMenuPreview::leaveEvent(QEvent *event)
 
 bool AppMenuPreview::event(QEvent *event)
 {
+    if (event->type() == QEvent::ToolTip) {
+        const auto *help = static_cast<QHelpEvent *>(event);
+        const int i = rowAt(help->pos());
+        if (i >= 0) {
+            const auto &item = m_rows.at(i);
+            const auto &row = m_geom.rowRects.at(i);
+            const QFontMetrics fm(item.quick ? quickLabelFont(m_shortcutFont) : m_labelFont);
+            const MenuRowColumns columns(QFontMetrics(m_shortcutFont), item.shortcut, item.isGroup,
+                                         item.checked || item.radio);
+            const int space = item.quick ? quickLabelSpace(row) : labelSpace(row, columns);
+            if (fm.elidedText(item.label, Qt::ElideRight, space) != item.label) {
+                QToolTip::showText(help->globalPos(), item.label, this, row.toRect());
+                return true;
+            }
+        }
+        QToolTip::hideText();
+        event->ignore();
+        return true;
+    }
     if (event->type() == QEvent::Hide && m_popup && m_popup->isVisible()) {
         closePopup();
     }
@@ -565,6 +569,7 @@ void AppMenuPreview::focusOutEvent(QFocusEvent *event)
 {
     // 焦点去二级浮层时保持一级高亮；真正离开预览区才清悬停
     m_hoverId.clear();
+    m_pressedId.clear();
     update();
     QFrame::focusOutEvent(event);
 }
@@ -594,6 +599,8 @@ void AppMenuPreview::keyPressEvent(QKeyEvent *event)
 
 bool AppMenuPreview::handleKey(int key, Qt::KeyboardModifiers)
 {
+    m_hoverId.clear();
+    m_pressedId.clear();
     const bool popupOpen = m_popup && m_popup->isVisible();
 
     switch (key) {
@@ -643,45 +650,7 @@ bool AppMenuPreview::handleKey(int key, Qt::KeyboardModifiers)
 
 void AppMenuPreview::moveActiveUpDown(int delta)
 {
-    if (m_rows.isEmpty()) {
-        return;
-    }
-    int index = -1;
-    for (int i = 0; i < m_rows.size(); ++i) {
-        if (m_rows.at(i).id == m_activeId) {
-            index = i;
-            break;
-        }
-    }
-    if (index < 0) {
-        index = 0;
-        while (index < m_rows.size() && m_rows.at(index).separator) {
-            ++index;
-        }
-        if (index >= m_rows.size()) {
-            return;
-        }
-    } else {
-        for (int step = 0; step < m_rows.size(); ++step) {
-            int next = index + delta;
-            if (next < 0 || next >= m_rows.size()) {
-                break;
-            }
-            index = next;
-            if (m_rows.at(index).enabled && !m_rows.at(index).separator) {
-                break;
-            }
-        }
-    }
-    m_activeId = m_rows.at(index).id;
-    if (!m_expandedId.isEmpty()) {
-        for (int i = 0; i < m_rows.size(); ++i) {
-            if (m_rows.at(i).id == m_expandedId) {
-                openPopupAt(i);
-                break;
-            }
-        }
-    }
+    m_activeId = nextRow(m_rows, m_activeId, delta);
     update();
 }
 
@@ -794,7 +763,7 @@ void AppMenuPreview::closePopup()
 // ===========================================================================
 
 AppMenuPreview::Popup::Popup(AppMenuPreview *owner)
-    : QWidget(nullptr, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+    : QWidget(owner, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
       m_owner(owner)
 {
     setAttribute(Qt::WA_TranslucentBackground, true);
@@ -821,19 +790,16 @@ void AppMenuPreview::Popup::setRows(const QVector<Row> &rows)
                                                : QPoint(0, 0));
     int width = qMax(kPopupW, menuContentWidth(m_rows, m_labelFont, m_shortcutFont));
     width = qMin(width, qMax(kPopupW, screen.width() - 16));
-    rebuildGeom();
-    setFixedSize(width, int(m_rows.size()) * kRowH + kPad * 2);
-    rebuildGeom();
-    update();
-}
-
-void AppMenuPreview::Popup::rebuildGeom()
-{
+    m_pressedId.clear();
     m_rowsRect.clear();
-    const int width = qMax(0, rect().width() - kPad * 2);
-    for (int i = 0; i < m_rows.size(); ++i) {
-        m_rowsRect.append(QRect(kPad, kPad + i * kRowH, width, kRowH));
+    int y = kPad;
+    for (const auto &row : std::as_const(m_rows)) {
+        const int h = row.separator ? kSepH : kRowH;
+        m_rowsRect.append(QRect(kPad, y, width - 2 * kPad, h));
+        y += h;
     }
+    setFixedSize(width, y + kPad);
+    update();
 }
 
 int AppMenuPreview::Popup::rowAt(const QPoint &pos) const
@@ -857,42 +823,13 @@ void AppMenuPreview::Popup::setActiveId(const QString &id)
     update();
 }
 
-void AppMenuPreview::Popup::repaintRow(int)
-{
-    update();
-}
-
 bool AppMenuPreview::Popup::handleKey(int key, Qt::KeyboardModifiers)
 {
     switch (key) {
     case Qt::Key_Up:
     case Qt::Key_Down: {
-        if (m_rows.isEmpty()) {
-            return true;
-        }
-        int index = -1;
-        for (int i = 0; i < m_rows.size(); ++i) {
-            if (m_rows.at(i).id == m_activeId) {
-                index = i;
-                break;
-            }
-        }
-        const int delta = (key == Qt::Key_Down) ? 1 : -1;
-        if (index < 0) {
-            index = delta > 0 ? 0 : m_rows.size() - 1;
-        } else {
-            for (int step = 0; step < m_rows.size(); ++step) {
-                const int next = index + delta;
-                if (next < 0 || next >= m_rows.size()) {
-                    break;
-                }
-                index = next;
-                if (m_rows.at(index).enabled) {
-                    break;
-                }
-            }
-        }
-        m_activeId = m_rows.at(index).id;
+        m_pressedId.clear();
+        m_activeId = nextRow(m_rows, m_activeId, key == Qt::Key_Down ? 1 : -1);
         update();
         return true;
     }
@@ -922,12 +859,7 @@ void AppMenuPreview::Popup::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing, true);
     paintSurface(p, QRectF(rect()));
 
-    QVector<QRectF> rects;
-    rects.reserve(m_rowsRect.size());
-    for (const QRect &r : std::as_const(m_rowsRect)) {
-        rects.append(QRectF(r));
-    }
-    paintRows(p, m_rows, rects, m_activeId, QString(), m_labelFont, m_shortcutFont, false);
+    paintRows(p, m_rows, m_rowsRect, m_activeId, m_pressedId, m_labelFont, m_shortcutFont, false);
 }
 
 void AppMenuPreview::Popup::mousePressEvent(QMouseEvent *event)
@@ -943,7 +875,9 @@ void AppMenuPreview::Popup::mousePressEvent(QMouseEvent *event)
         }
         return;
     }
-    m_activeId = m_rows.at(row).id;
+    if (m_rows.at(row).separator)
+        return;
+    m_pressedId = m_activeId = m_rows.at(row).id;
     update();
     if (m_owner) {
         m_owner->relocalize(m_activeId);
@@ -952,18 +886,28 @@ void AppMenuPreview::Popup::mousePressEvent(QMouseEvent *event)
     event->accept();
 }
 
+void AppMenuPreview::Popup::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        m_pressedId.clear();
+        update();
+    }
+    QWidget::mouseReleaseEvent(event);
+}
+
 void AppMenuPreview::Popup::mouseMoveEvent(QMouseEvent *event)
 {
     const int row = rowAt(event->position().toPoint());
-    if (row >= 0 && m_rows.at(row).id != m_activeId) {
-        m_activeId = m_rows.at(row).id;
-        update();
-    }
+    const QString id = row >= 0 && !m_rows.at(row).separator ? m_rows.at(row).id : QString();
+    if (id != m_activeId)
+        setActiveId(id);
     QWidget::mouseMoveEvent(event);
 }
 
 void AppMenuPreview::Popup::leaveEvent(QEvent *event)
 {
+    m_pressedId.clear();
+    setActiveId({});
     QWidget::leaveEvent(event);
 }
 

@@ -24,7 +24,8 @@ QMenu *MainWindow::buildContextMenu()
     // 可见性唯一来源 config/appmenu/*；空分组自动隐藏、无相邻/末尾分隔线；
     // 顶部快捷图标栏下方 1px 分割线由 CtxMenu 自绘保留。
     const Config &cfg = Config::instance();
-    const bool hasImage = !m_currentImage.isNull() || previewPixelsPending();
+    const auto context = appMenuContext();
+    const bool hasImage = context.hasImage;
     const AppMenu::Layout layout = cfg.appMenuLayout();
     const auto shortcuts = appMenuShortcutOverrides();
 
@@ -56,33 +57,14 @@ QMenu *MainWindow::buildContextMenu()
         decorate(a, iconId, label, shortcut, false, danger);
         return a;
     };
-    auto cmdStr = [&cmd](QMenu *m, const QString &id, const QString &shortcut,
-                         const std::function<void()> &fn, bool danger = false) -> QAction * {
-        const AppMenu::Node *n = AppMenu::find(id);
-        QAction *a = cmd(m, n ? n->icon : "info", AppMenu::label(id), shortcut, fn, danger);
-        a->setProperty(CtxMenu::kIdProp, id);
-        return a;
-    };
     // 子菜单：先填充，非空才挂进父级（空组整个入口省略）
-    auto newSub = [this, menu]() -> StyledMenu * {
+    auto newSub = [menu]() -> StyledMenu * {
         auto *m = new StyledMenu(menu);
         m->setMinWidth(220);   // #105：右键子菜单 238 → 220
         return m;
     };
-    // 复用既有动作（勾选/禁用/键位真实）；radio = 单选点标记；id = 探针按 id 寻址
-    auto reuse = [decorate](QMenu *m, QAction *a, const char *iconId, const QString &label,
-                            const QString &shortcut, bool radio,
-                            const char *id) -> QAction * {
-        m->addAction(a);
-        decorate(a, iconId, label, shortcut, radio, false);
-        if (id) {
-            a->setProperty(CtxMenu::kIdProp, QLatin1String(id));
-        }
-        return a;
-    };
-
     // —— 顶部快捷区（5/6 格，顺序与内容来自 config/appmenu/quick_actions）——
-    QStringList quickIds;
+    const auto quickIds = AppMenu::visibleQuickIds(cfg, layout);
     QList<QAction *> quick;
     auto addQuick = [&](const QString &id) -> QAction * {
         const AppMenu::Node *node = AppMenu::find(id);
@@ -92,7 +74,7 @@ QMenu *MainWindow::buildContextMenu()
         const QString label = AppMenu::label(id);
         QAction *a = new QAction(menu);
         a->setText(label);
-        decorate(a, node->icon, label, shortcuts.value(id, AppMenu::shortcut(id)), false,
+        decorate(a, node->icon, label, AppMenu::shortcut(id, shortcuts), false,
                  id == QLatin1String("delete_file"));
         a->setProperty(CtxMenu::kQuickLabelProp, AppMenu::quickLabel(id));
         a->setProperty(CtxMenu::kIdProp, id);
@@ -101,13 +83,10 @@ QMenu *MainWindow::buildContextMenu()
         } else if (id == QLatin1String("copy_clipboard")) {
             QObject::connect(a, &QAction::triggered, a,
                              [this]() { onCopyToClipboard(); });
-            a->setEnabled(hasImage);
         } else if (id == QLatin1String("rename_file")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onRename(); });
-            a->setEnabled(hasImage);
         } else if (id == QLatin1String("delete_file")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onDeleteFile(); });
-            a->setEnabled(hasImage);
         } else if (id == QLatin1String("settings")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onSettings(); });
         } else if (id == QLatin1String("always_on_top")) {
@@ -118,32 +97,28 @@ QMenu *MainWindow::buildContextMenu()
         } else if (id == QLatin1String("image_info")) {
             a->setCheckable(true);
             a->setChecked(m_metadata->isVisible());
-            a->setEnabled(hasImage);
             QObject::connect(a, &QAction::triggered, this, [this]() {
                 actToggleMeta->setChecked(!m_metadata->isVisible());
             });
         } else if (id == QLatin1String("locate_file")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onLocateFile(); });
+            a->setEnabled(!m_currentPath.isEmpty());
         } else if (id == QLatin1String("copy_path")) {
             QObject::connect(a, &QAction::triggered, a,
                              [this]() { onCopyImagePath(); });
-            a->setEnabled(hasImage);
         } else if (id == QLatin1String("copy_file")) {
             QObject::connect(a, &QAction::triggered, a,
                              [this]() { onCopyImageFile(); });
-            a->setEnabled(hasImage);
         } else if (id == QLatin1String("rot_left")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onRotateLeft(); });
         } else if (id == QLatin1String("rot_right")) {
             QObject::connect(a, &QAction::triggered, a, [this]() { onRotateRight(); });
         } else if (id == QLatin1String("view_actual")) {
-            syncViewModeActions();
             a->setCheckable(true);
             a->setChecked(actActualSize->isChecked());
             QObject::connect(a, &QAction::triggered, a,
                              [this]() { actActualSize->trigger(); });
         } else if (id == QLatin1String("view_fit")) {
-            syncViewModeActions();
             a->setCheckable(true);
             a->setChecked(actFit->isChecked());
             QObject::connect(a, &QAction::triggered, a,
@@ -158,42 +133,48 @@ QMenu *MainWindow::buildContextMenu()
             delete a;
             return nullptr;
         }
-        quickIds << id;
+        if (!hasImage && AppMenu::needsImage(id))
+            a->setEnabled(false);
         quick.append(a);
         return a;
     };
 
-    const int quickMax = cfg.appMenuQuickMax();
-    for (const QString &id : cfg.appMenuQuickActions()) {
-        if (quick.size() >= quickMax) {
-            break;
-        }
-        if (!cfg.appMenuQuickVisible(id, layout)) {
-            continue;
-        }
-        if (id == QLatin1String("copy_clipboard") && !cfg.contextCopy()) {
-            continue;
-        }
-        addQuick(id);
-    }
-
-    const bool liveNow = hasLivePhotoForMenu();
-
-    // —— 单个目录节点 → QAction（挂进给定菜单；id 全路径共用同一份行为实现）——
     syncViewModeActions();
+    for (const auto &id : quickIds)
+        addQuick(id);
+
+    const auto fileActions = appMenuFileActions();
     auto createAction = [&](QMenu *m, const QString &id) -> QAction * {
         const AppMenu::Node *n = AppMenu::find(id);
-        if (!n) {
+        if (!n)
             return nullptr;
+        const auto key = AppMenu::shortcut(id, shortcuts);
+        // 菜单专用动作和已有的 QAction 共用同一份图标、标识及键位。
+        const auto addCommand = [&](const std::function<void()> &fn) {
+            auto *action = cmd(m, n->icon, AppMenu::label(id), key, fn, false);
+            action->setProperty(CtxMenu::kIdProp, id);
+            return action;
+        };
+        const auto reuse = [&](QAction *action, const QString &label, bool radio = false) {
+            m->addAction(action);
+            decorate(action, n->icon, label, key, radio, id == QLatin1String("delete_file"));
+            action->setProperty(CtxMenu::kIdProp, id);
+            return action;
+        };
+        // 空窗口显示禁用副本，避免改写同一动作在快捷键和其他菜单里的可用性。
+        if (!hasImage && AppMenu::needsImage(id)) {
+            auto *a = addCommand([] {});
+            a->setEnabled(false);
+            return a;
         }
         if (id == QLatin1String("open_image")) {
-            return cmdStr(m, id, shortcuts.value(id), [this]() { onOpen(); });
+            return addCommand([this]() { onOpen(); });
         }
         if (id == QLatin1String("select_image")) {
-            return cmdStr(m, id, QStringLiteral("Enter"), [this]() { onPageSelect(); });
+            return addCommand([this]() { onPageSelect(); });
         }
         if (id == QLatin1String("locate_file")) {
-            auto *a = cmdStr(m, id, QStringLiteral("Ctrl+Enter"), [this]() { onLocateFile(); });
+            auto *a = addCommand([this]() { onLocateFile(); });
             a->setEnabled(!m_currentPath.isEmpty());
             return a;
         }
@@ -201,96 +182,64 @@ QMenu *MainWindow::buildContextMenu()
             QAction *a = m->addAction(QString());
             a->setCheckable(true);
             a->setChecked(m_metadata->isVisible());
-            a->setEnabled(hasImage);
             QObject::connect(a, &QAction::triggered, this, [this]() {
                 actToggleMeta->setChecked(!m_metadata->isVisible());
             });
-            decorate(a, "info", AppMenu::label(id), QStringLiteral("Tab"), false, false);
+            decorate(a, n->icon, AppMenu::label(id), key, false, false);
             a->setProperty(CtxMenu::kIdProp, id);
             return a;
         }
         if (id == QLatin1String("copy_clipboard")) {
-            m->addAction(actCopyToClipboard);
-            decorate(actCopyToClipboard, "copy", QString(), QStringLiteral("Ctrl+C"), false, false);
-            actCopyToClipboard->setEnabled(hasImage);
-            actCopyToClipboard->setProperty(CtxMenu::kIdProp, id);
-            return actCopyToClipboard;
+            return reuse(actCopyToClipboard, QString());
         }
         if (id == QLatin1String("copy_exif")) {
-            QAction *a = cmdStr(m, id, QStringLiteral("Ctrl+Shift+C"),
-                                [this]() { onCopyExif(); });
-            a->setEnabled(hasImage);
-            return a;
+            return addCommand([this]() { onCopyExif(); });
         }
         if (id == QLatin1String("copy_path")) {
-            QAction *a = cmdStr(m, id, QStringLiteral("Ctrl+Alt+Shift+C"),
-                                [this]() { onCopyImagePath(); });
-            a->setEnabled(hasImage);
-            return a;
+            return addCommand([this]() { onCopyImagePath(); });
         }
         if (id == QLatin1String("copy_visible")) {
-            QAction *a = cmdStr(m, id, QStringLiteral("Ctrl+Alt+C"),
-                                [this]() { onCopyVisibleImage(); });
-            a->setEnabled(hasImage);
-            return a;
+            return addCommand([this]() { onCopyVisibleImage(); });
         }
         if (id == QLatin1String("copy_file")) {
-            QAction *a = cmdStr(m, id, QStringLiteral("Alt+C"),
-                                [this]() { onCopyImageFile(); });
-            a->setEnabled(hasImage);
-            return a;
+            return addCommand([this]() { onCopyImageFile(); });
         }
         if (id == QLatin1String("rename_file")) {
-            QAction *a = cmdStr(m, id, AppMenu::shortcut(id), [this]() { onRename(); });
-            a->setEnabled(hasImage);
-            return a;
+            return addCommand([this]() { onRename(); });
         }
         if (id == QLatin1String("always_on_top")) {
             actAlwaysOnTop->setChecked(actualTopmost());
-            m->addAction(actAlwaysOnTop);
-            decorate(actAlwaysOnTop, "pin", QString(), QStringLiteral("Ctrl+A"), false, false);
-            actAlwaysOnTop->setProperty(CtxMenu::kIdProp, id);
-            return actAlwaysOnTop;
+            return reuse(actAlwaysOnTop, QString());
         }
         if (id == QLatin1String("nav_next")) {
-            return reuse(m, actNext, "chev-right", AppMenu::label(id),
-                         shortcuts.value(id), false, "nav_next");
+            return reuse(actNext, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_prev")) {
-            return reuse(m, actPrev, "chev-left", AppMenu::label(id),
-                         shortcuts.value(id), false, "nav_prev");
+            return reuse(actPrev, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_first")) {
-            return reuse(m, actFirst, "chev-left", AppMenu::label(id),
-                         QStringLiteral("Home"), false, "nav_first");
+            return reuse(actFirst, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_last")) {
-            return reuse(m, actLast, "chev-right", AppMenu::label(id),
-                         QStringLiteral("End"), false, "nav_last");
+            return reuse(actLast, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_next10")) {
-            return reuse(m, actNext10, "chev-right", AppMenu::label(id),
-                         QStringLiteral("Ctrl+PageDown"), false, "nav_next10");
+            return reuse(actNext10, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_prev10")) {
-            return reuse(m, actPrev10, "chev-left", AppMenu::label(id),
-                         QStringLiteral("Ctrl+PageUp"), false, "nav_prev10");
+            return reuse(actPrev10, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_rand_back")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl+Alt+PageDown"),
-                          [this]() { onJumpRandom(true); });
+            return addCommand([this]() { onJumpRandom(true); });
         }
         if (id == QLatin1String("nav_rand_fwd")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl+Alt+PageUp"),
-                          [this]() { onJumpRandom(false); });
+            return addCommand([this]() { onJumpRandom(false); });
         }
         if (id == QLatin1String("nav_folder_next")) {
-            return reuse(m, actNextFolder, "folder-next", AppMenu::label(id),
-                         QStringLiteral("]"), false, "nav_folder_next");
+            return reuse(actNextFolder, AppMenu::label(id));
         }
         if (id == QLatin1String("nav_folder_prev")) {
-            return reuse(m, actPrevFolder, "folder-prev", AppMenu::label(id),
-                         QStringLiteral("["), false, "nav_folder_prev");
+            return reuse(actPrevFolder, AppMenu::label(id));
         }
         if (id == QLatin1String("sort_name") || id == QLatin1String("sort_time")
             || id == QLatin1String("sort_size") || id == QLatin1String("sort_type")) {
@@ -302,85 +251,63 @@ QMenu *MainWindow::buildContextMenu()
                                : id == QLatin1String("sort_time") ? 1
                                : id == QLatin1String("sort_size") ? 2 : 3;
             a->setChecked(sortMode == wantMode);
-            const char *icon = id == QLatin1String("sort_name") ? "text"
-                             : id == QLatin1String("sort_time") ? "clock"
-                             : id == QLatin1String("sort_size") ? "size" : "tag";
-            const char *sid = id == QLatin1String("sort_name") ? "sort_name"
-                            : id == QLatin1String("sort_time") ? "sort_time"
-                            : id == QLatin1String("sort_size") ? "sort_size" : "sort_type";
-            return reuse(m, a, icon, AppMenu::label(id), QString(), true, sid);
+            return reuse(a, AppMenu::label(id), true);
         }
         if (id == QLatin1String("sort_desc")) {
             actSortDesc->setChecked(cfg.sortDescending());
-            return reuse(m, actSortDesc, "sort-desc", AppMenu::label(id),
-                         QString(), false, "sort_desc");
+            return reuse(actSortDesc, AppMenu::label(id));
         }
         if (id == QLatin1String("view_actual")) {
-            return reuse(m, actActualSize, "frame", AppMenu::label(id),
-                         QString(), true, "view_actual");
+            return reuse(actActualSize, AppMenu::label(id), true);
         }
         if (id == QLatin1String("view_fit")) {
-            return reuse(m, actFit, "fit-window", AppMenu::label(id),
-                         QString(), true, "view_fit");
+            return reuse(actFit, AppMenu::label(id), true);
         }
         if (id == QLatin1String("view_fitwidth")) {
-            return reuse(m, actFitWidth, "fit-width", AppMenu::label(id),
-                         QString(), true, "view_fitwidth");
+            return reuse(actFitWidth, AppMenu::label(id), true);
         }
         if (id == QLatin1String("view_two_l2r")) {
-            return reuse(m, actTwoL2R, "book", AppMenu::label(id),
-                         QString(), false, "view_two_l2r");
+            return reuse(actTwoL2R, AppMenu::label(id));
         }
         if (id == QLatin1String("view_two_r2l")) {
-            return reuse(m, actTwoR2L, "book", AppMenu::label(id),
-                         QString(), false, "view_two_r2l");
+            return reuse(actTwoR2L, AppMenu::label(id));
         }
         if (id == QLatin1String("view_pano")) {
-            return cmdStr(m, id, QString(), [this]() { onOpenPano(); });
+            return addCommand([this]() { onOpenPano(); });
+        }
+        if (id == QLatin1String("view_gif_play")) {
+            return addCommand([this]() { onPlayPause(); });
         }
         if (id == QLatin1String("view_live_play")) {
-            return cmdStr(m, id, QString(), [this]() { onOpenLive(); });
+            return addCommand([this]() { onOpenLive(); });
         }
         if (id == QLatin1String("view_live_export")) {
-            return cmdStr(m, id, QString(), [this]() { onExportLiveVideo(); });
+            return addCommand([this]() { onExportLiveVideo(); });
         }
         if (id == QLatin1String("zoom_in")) {
-            return cmdStr(m, id, shortcuts.value(id), [this]() { onZoomIn(); });
+            return addCommand([this]() { onZoomIn(); });
         }
         if (id == QLatin1String("zoom_out")) {
-            return cmdStr(m, id, shortcuts.value(id), [this]() { onZoomOut(); });
+            return addCommand([this]() { onZoomOut(); });
         }
         if (id == QLatin1String("zoom_lock")) {
             actZoomLock->setChecked(m_zoomLocked);
-            return reuse(m, actZoomLock, "lock", AppMenu::label(id),
-                         QStringLiteral("Ctrl+K"), false, "zoom_lock");
+            return reuse(actZoomLock, AppMenu::label(id));
         }
         if (id == QLatin1String("zoom_100")) {
-            return cmdStr(m, id, QString(), [this]() { setZoomMode(0); });
+            return addCommand([this]() { setZoomMode(0); });
         }
-        if (id == QLatin1String("zoom_in1")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl++"), [this]() {
-                if (m_overview && m_overview->isVisible()) return;
-                if (!m_currentImage.isNull()) {
-                    m_canvas->setZoom(m_canvas->zoom() + 0.01);
-                }
-            });
-        }
-        if (id == QLatin1String("zoom_out1")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl+−"), [this]() {
-                if (m_overview && m_overview->isVisible()) return;
-                if (!m_currentImage.isNull()) {
-                    m_canvas->setZoom(m_canvas->zoom() - 0.01);
-                }
-            });
-        }
+        if (id == QLatin1String("zoom_in1"))
+            return addCommand([this]() { actZoomStepIn->trigger(); });
+        if (id == QLatin1String("zoom_out1"))
+            return addCommand([this]() { actZoomStepOut->trigger(); });
         if (id == QLatin1String("group_raw_jpg")) {
             QAction *a = m->addAction(QString());
             a->setCheckable(true);
             a->setChecked(cfg.groupRawJpg());
             QObject::connect(a, &QAction::toggled, this,
                              [this](bool on) { onToggleGroupRawJpg(on); });
-            decorate(a, n->icon, AppMenu::label(id), QString(), false, false);
+            decorate(a, n->icon, AppMenu::label(id), key, false, false);
             a->setProperty(CtxMenu::kIdProp, id);
             return a;
         }
@@ -391,127 +318,90 @@ QMenu *MainWindow::buildContextMenu()
             a->setEnabled(cfg.groupRawJpg());
             QObject::connect(a, &QAction::triggered, this,
                              [this](bool on) { onToggleGroupShowRaw(on); });
-            decorate(a, n->icon, AppMenu::label(id), QString(), false, false);
+            decorate(a, n->icon, AppMenu::label(id), key, false, false);
             a->setProperty(CtxMenu::kIdProp, id);
             return a;
         }
         if (id == QLatin1String("interp_bilinear")) {
             actInterpFast->setChecked(m_interpMode == 0);
-            return reuse(m, actInterpFast, "interp", QString(), QString(), true,
-                         "interp_bilinear");
+            return reuse(actInterpFast, QString(), true);
         }
         if (id == QLatin1String("interp_bicubic")) {
             actInterpSmooth->setChecked(m_interpMode == 1);
-            return reuse(m, actInterpSmooth, "interp", QString(), QString(), true,
-                         "interp_bicubic");
+            return reuse(actInterpSmooth, QString(), true);
         }
         if (id == QLatin1String("interp_lanczos")) {
             actInterpLanczos->setChecked(m_interpMode == 2);
-            return reuse(m, actInterpLanczos, "interp", QString(), QString(), true,
-                         "interp_lanczos");
+            return reuse(actInterpLanczos, QString(), true);
         }
         if (id == QLatin1String("fx_negative")) {
             actNegative->setChecked(m_negative);
-            return reuse(m, actNegative, "invert", QString(), QStringLiteral("Ctrl+I"),
-                         false, "fx_negative");
+            return reuse(actNegative, QString());
         }
         if (id == QLatin1String("fx_gamma")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl+G"), [this]() { onGamma(); });
+            return addCommand([this]() { onGamma(); });
         }
         if (id == QLatin1String("fx_flipv")) {
-            return reuse(m, actFlipV, "flip-v", QString(), QStringLiteral("Ctrl+F"),
-                         false, "fx_flipv");
+            return reuse(actFlipV, QString());
         }
         if (id == QLatin1String("fx_fliph")) {
-            return reuse(m, actFlipH, "flip-h", QString(), QStringLiteral("Ctrl+M"),
-                         false, "fx_fliph");
+            return reuse(actFlipH, QString());
         }
         if (id == QLatin1String("rot_none")) {
             QAction *a = m->addAction(QString());
             a->setCheckable(true);
             a->setChecked(m_netRotation == 0 && !m_flipH && !m_flipV);
             QObject::connect(a, &QAction::triggered, this, [this]() { resetGeometry(); });
-            decorate(a, "image", AppMenu::label(id), QStringLiteral("Alt+Up"), false, false);
+            decorate(a, n->icon, AppMenu::label(id), key, false, false);
             a->setProperty(CtxMenu::kIdProp, id);
             return a;
         }
         if (id == QLatin1String("rot_left")) {
-            return cmdStr(m, id, QStringLiteral("Alt+Left"), [this]() { onRotateLeft(); });
+            return addCommand([this]() { onRotateLeft(); });
         }
         if (id == QLatin1String("rot_right")) {
-            return cmdStr(m, id, QStringLiteral("Alt+Right"), [this]() { onRotateRight(); });
+            return addCommand([this]() { onRotateRight(); });
         }
         if (id == QLatin1String("rot_180")) {
-            return cmdStr(m, id, QStringLiteral("Alt+Down"), [this]() { rotateImage(180); });
+            return addCommand([this]() { rotateImage(180); });
         }
         if (id == QLatin1String("fx_none")) {
-            return reuse(m, actEffectNone, "minus", QString(), QStringLiteral("U"), true, "fx_none");
+            return reuse(actEffectNone, QString(), true);
         }
         if (id == QLatin1String("fx_soften")) {
-            return reuse(m, actEffectSoften, "transition", QString(), QStringLiteral("I"), true,
-                         "fx_soften");
+            return reuse(actEffectSoften, QString(), true);
         }
         if (id == QLatin1String("fx_sharpen")) {
-            return reuse(m, actEffectSharpen, "sparkle", QString(), QStringLiteral("S"), true,
-                         "fx_sharpen");
+            return reuse(actEffectSharpen, QString(), true);
         }
-        if (id == QLatin1String("wallpaper")) {
-            m->addAction(actWallpaper);
-            decorate(actWallpaper, "monitor", QString(), QString(), false, false);
-            actWallpaper->setProperty(CtxMenu::kIdProp, id);
-            return actWallpaper;
-        }
-        if (id == QLatin1String("copy_folder")) {
-            return reuse(m, actCopyToFolder, "folder-copy", AppMenu::label(id),
-                         QString(), false, "copy_folder");
-        }
-        if (id == QLatin1String("open_editor")) {
-            return reuse(m, actOpenWithEditor, "image-edit", QString(),
-                         QStringLiteral("Ctrl+E"), false, "open_editor");
+        if (auto *action = fileActions.value(id)) {
+            auto *a = addCommand([action]() { action->trigger(); });
+            a->setEnabled(action->isEnabled());
+            return a;
         }
         if (id == QLatin1String("convert_image")) {
             // 只选中右击的当前图片。Ctrl+T 与汉堡菜单保留整目录的批量入口。
-            auto *a = cmdStr(m, id, {}, [this, path = m_currentPath]() {
+            auto *a = addCommand([this, path = m_currentPath]() {
                 if (path == m_currentPath && canConvertCurrentImage())
                     openImageConverter({path});
             });
             a->setEnabled(canConvertCurrentImage());
             return a;
         }
-        if (id == QLatin1String("print") || id == QLatin1String("print_preview")) {
-            auto *action = id == QLatin1String("print") ? actPrint : actPrintPreview;
-            auto *a = cmdStr(m, id, shortcuts.value(id), [action]() { action->trigger(); });
-            a->setEnabled(hasImage && action->isEnabled());
-            return a;
-        }
         if (id == QLatin1String("delete_file")) {
-            m->addAction(actDelete);
-            decorate(actDelete, "trash", AppMenu::label(id), shortcuts.value(id), false, true);
-            actDelete->setEnabled(hasImage);
-            actDelete->setProperty(CtxMenu::kIdProp, id);
-            return actDelete;
+            return reuse(actDelete, AppMenu::label(id));
         }
         if (id == QLatin1String("settings")) {
-            QAction *a = cmdStr(m, id, QStringLiteral("F5"), [this]() { onSettings(); });
+            QAction *a = addCommand([this]() { onSettings(); });
             a->setProperty(CtxMenu::kLockProp, true);
             return a;
         }
         if (id == QLatin1String("about")) {
-            m->addAction(actAbout);
-            decorate(actAbout, "info", QString(), QStringLiteral("F1"), false, false);
-            actAbout->setProperty(CtxMenu::kIdProp, id);
-            return actAbout;
+            return reuse(actAbout, QString());
         }
-        if (id == QLatin1String("close_window")) {
-            return cmdStr(m, id, QStringLiteral("F4"), [this]() {
-                // #85：推迟到事件循环下一拍，避免菜单执行栈里销毁抢顺序。
-                QTimer::singleShot(0, this, &QWidget::close);
-            });
-        }
-        if (id == QLatin1String("quit")) {
-            return cmdStr(m, id, QStringLiteral("X"), [this]() {
-                QTimer::singleShot(0, this, &QWidget::close);
-            });
+        if (id == QLatin1String("close_window") || id == QLatin1String("quit")) {
+            // #85：等菜单执行栈返回后再关窗，保留未保存设置的询问。
+            return addCommand([this]() { QTimer::singleShot(0, this, &QWidget::close); });
         }
         return nullptr;
     };
@@ -527,8 +417,7 @@ QMenu *MainWindow::buildContextMenu()
         UiStyle::polishSubmenu(sub, /*rounded=*/true);
     };
 
-    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, liveNow,
-                                               m_pictureBorderless || canEnterPictureBorderless());
+    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, context);
     bool haveBodyItem = false;
     QString lastSection;
     auto ensureSectionSeparator = [&](const QString &sec) {
@@ -547,11 +436,15 @@ QMenu *MainWindow::buildContextMenu()
             ensureSectionSeparator(sec);
             auto *action = cmd(menu, "square", m_pictureBorderless ? tr("退出无边框") : tr("无边框模式"),
                                QString(), [this]() { togglePictureBorderless(); }, false);
+            action->setProperty(CtxMenu::kIdProp, QString(AppMenu::kBorderlessId));
             menu->setHintId(action, "borderless");
         } else if (!entry.children.isEmpty()) {
             auto *sub = newSub();
-            for (const auto *child : entry.children)
-                createAction(sub, QLatin1String(child->id));
+            for (const auto &child : entry.children) {
+                if (child.separatorBefore)
+                    sub->addSeparator();
+                createAction(sub, QLatin1String(child.node->id));
+            }
             if (sub->actions().isEmpty()) {
                 sub->deleteLater();
                 continue;

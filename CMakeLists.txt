@@ -425,6 +425,7 @@ add_executable(soleview WIN32
     src/AppIcon.cpp
     src/AppIcon.h
     src/MenuCatalog.h
+    src/MenuContext.h
     src/SettingsDrag.h
     src/MenuDragController.h
     src/MenuHints.h
@@ -433,6 +434,7 @@ add_executable(soleview WIN32
     src/MenuOutlineState.h
     src/MenuOutlineWidgets.h
     src/MenuPresentation.h
+    src/MenuRowColumns.h
     src/MenuQuickStrip.h
     src/AppMenuPreview.cpp
     src/AppMenuPreview.h
@@ -1359,6 +1361,8 @@ if(BUILD_TESTING)
     # #110 窗内手势与滚动反馈，向自建控件发送 Qt 事件，不控制桌面鼠标。
     add_executable(soleview-menu-drag-test
         tests/unit/menu_drag_test.cpp
+        src/AppMenuPreview.cpp
+        src/AppMenuPreview.h
         src/MenuIcons.cpp
         src/AppIcon.cpp)
     target_include_directories(soleview-menu-drag-test PRIVATE src)
@@ -1408,6 +1412,9 @@ if(BUILD_TESTING)
     target_include_directories(soleview-ctxmenu-width-test PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-ctxmenu-width-test PRIVATE Qt6::Widgets Qt6::Svg Qt6::Gui dwmapi)
     add_test(NAME ctxmenu-width.pure COMMAND soleview-ctxmenu-width-test)
+    add_test(NAME ctxmenu-width.hidpi COMMAND soleview-ctxmenu-width-test)
+    set_tests_properties(ctxmenu-width.hidpi PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2" TIMEOUT 20)
     soleview_reset_integrity_label(soleview-ctxmenu-width-test)
 
     # 机身有效画幅（LibRaw raw_inset_crops[0]）→ params.cropbox 换算与守卫。

@@ -3,6 +3,98 @@
         <context>
         <name>AppMenu</name>
         <message>
+            <source>打开</source>
+            <translation>Ouvrir</translation>
+        </message>
+        <message>
+            <source>复制</source>
+            <translation>Copier</translation>
+        </message>
+        <message>
+            <source>重命名</source>
+            <translation>Renommer</translation>
+        </message>
+        <message>
+            <source>设置</source>
+            <translation>Réglages</translation>
+        </message>
+        <message>
+            <source>置顶</source>
+            <translation>Épingler</translation>
+        </message>
+        <message>
+            <source>信息</source>
+            <translation>Infos</translation>
+        </message>
+        <message>
+            <source>定位</source>
+            <translation>Dossier</translation>
+        </message>
+        <message>
+            <source>路径</source>
+            <translation>Chemin</translation>
+        </message>
+        <message>
+            <source>复制文件</source>
+            <translation>Copier fichier</translation>
+        </message>
+        <message>
+            <source>左转</source>
+            <translation>Gauche</translation>
+        </message>
+        <message>
+            <source>右转</source>
+            <translation>Droite</translation>
+        </message>
+        <message>
+            <source>原大</source>
+            <translation>Taille réelle</translation>
+        </message>
+        <message>
+            <source>适合</source>
+            <translation>Ajuster</translation>
+        </message>
+        <message>
+            <source>打印</source>
+            <translation>Imprimer</translation>
+        </message>
+        <message>
+            <source>壁纸</source>
+            <translation>Fond</translation>
+        </message>
+        <message>
+            <source>重命名…</source>
+            <translation>Renommer…</translation>
+        </message>
+        <message>
+            <source>播放实况 / 逐帧选存</source>
+            <translation>Lire la photo animée / Enregistrer une image</translation>
+        </message>
+        <message>
+            <source>导出动态视频…</source>
+            <translation>Exporter la vidéo…</translation>
+        </message>
+        <message>
+            <source>浏览与排序</source>
+            <translation>Navigation et tri</translation>
+        </message>
+        <message>
+            <source>打印与预览</source>
+            <translation>Impression et aperçu</translation>
+        </message>
+        <message>
+            <source>图片操作</source>
+            <translation>Actions sur l’image</translation>
+        </message>
+        <message>
+            <source>另存为…</source>
+            <translation>Enregistrer sous…</translation>
+        </message>
+        <message>
+            <source>播放 GIF / 逐帧选存</source>
+            <translation>Lire le GIF / Enregistrer une image</translation>
+        </message>
+        <message>
             <source>下一张</source>
             <translation>Image suivante</translation>
         </message>
@@ -248,7 +340,7 @@
         </message>
         <message>
             <source>复制更多</source>
-            <translation>Autres destinations de copie</translation>
+            <translation>Autres options de copie</translation>
         </message>
         <message>
             <source>打开方式</source>
@@ -4610,8 +4702,8 @@ Valeur d'origine restaurée ; rien n'a été écrit dans la configuration.</tran
             <translation>%1 groupes</translation>
         </message>
         <message>
-            <source>%1 个项目</source>
-            <translation>%1 éléments</translation>
+            <source>正文直达 %1 项</source>
+            <translation>%1 actions directes</translation>
         </message>
         <message>
             <source>%1 项匹配</source>
@@ -5345,6 +5437,134 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
             <source>仅影响打印输出，预览保持彩色</source>
             <translation>L’aperçu reste en couleur.</translation>
         </message>
+        <message>
+            <source>支持拖拽排序与跨级升降</source>
+            <translation>Glisser pour réorganiser</translation>
+        </message>
+        <message>
+            <source>顶栏 5 格</source>
+            <translation>5 cases</translation>
+        </message>
+        <message>
+            <source>6 格</source>
+            <translation>6 cases</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏上限</source>
+            <translation>Capacité de la barre rapide</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏</source>
+            <translation>Barre rapide</translation>
+        </message>
+        <message>
+            <source>%1 / %2 格</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>点选或拖入替换</source>
+            <translation>Cliquer ou déposer</translation>
+        </message>
+        <message>
+            <source>点击添加</source>
+            <translation>Ajouter</translation>
+        </message>
+        <message>
+            <source>点击命令定位设置，点击分组展开子菜单</source>
+            <translation>Cliquez sur une action pour la localiser ou sur un groupe pour ouvrir le sous-menu.</translation>
+        </message>
+        <message>
+            <source>已在顶栏</source>
+            <translation>Épinglé</translation>
+        </message>
+        <message>
+            <source>一级显示</source>
+            <translation>Direct</translation>
+        </message>
+        <message>
+            <source>固定</source>
+            <translation>Fixe</translation>
+        </message>
+        <message>
+            <source>升一级</source>
+            <translation>Monter</translation>
+        </message>
+        <message>
+            <source>放顶栏</source>
+            <translation>Épingler</translation>
+        </message>
+        <message>
+            <source>还原</source>
+            <translation>Rétablir</translation>
+        </message>
+        <message>
+            <source>已关闭</source>
+            <translation>Inactif</translation>
+        </message>
+        <message>
+            <source>替换</source>
+            <translation>Remplacer</translation>
+        </message>
+        <message>
+            <source>移出快捷栏</source>
+            <translation>Retirer de la barre rapide</translation>
+        </message>
+        <message>
+            <source>+ 余 %1</source>
+            <translation>+ %1 libres</translation>
+        </message>
+        <message>
+            <source>未选择快捷项时将隐藏整行</source>
+            <translation>La barre rapide est masquée si elle est vide.</translation>
+        </message>
+        <message>
+            <source>替换 %1</source>
+            <translation>Remplacer %1</translation>
+        </message>
+        <message>
+            <source>将 %1 放入顶栏</source>
+            <translation>Épingler %1 à la barre rapide</translation>
+        </message>
+        <message>
+            <source>调整 %1 的菜单层级</source>
+            <translation>Changer le niveau de %1 dans le menu</translation>
+        </message>
+        <message>
+            <source>在一级菜单中直接显示</source>
+            <translation>Affiché directement dans le menu principal</translation>
+        </message>
+        <message>
+            <source>此项由顶部快捷栏管理。</source>
+            <translation>Gérez cet élément dans la barre rapide.</translation>
+        </message>
+        <message>
+            <source>「设置…」是恢复入口，不可隐藏</source>
+            <translation>Les réglages restent visibles pour réinitialiser le menu.</translation>
+        </message>
+        <message>
+            <source>选择顶栏容量。5 格更紧凑，6 格可多放一个常用命令</source>
+            <translation>Choisissez cinq cases pour gagner de la place ou six pour ajouter une action.</translation>
+        </message>
+        <message>
+            <source>拖入或点「+」添加 · 点击格子可替换</source>
+            <translation>Déposez une action ou cliquez sur + pour l’ajouter. Cliquez sur une case pour la remplacer.</translation>
+        </message>
+        <message>
+            <source>拖到任意格可覆盖替换 · 点击格子可快选</source>
+            <translation>Déposez sur une case pour remplacer son contenu ou cliquez pour choisir.</translation>
+        </message>
+        <message>
+            <source>点击按钮替换，左右拖动排序，点右上角 × 移出</source>
+            <translation>Cliquez pour remplacer, faites glisser pour réorganiser ou cliquez sur × pour retirer.</translation>
+        </message>
+        <message>
+            <source>点击添加，也可以将该行拖到顶部快捷格</source>
+            <translation>Cliquez pour ajouter ou glissez la ligne sur la barre rapide.</translation>
+        </message>
+        <message>
+            <source>查找菜单项，如旋转、复制…</source>
+            <translation>Chercher une action, par ex. pivoter ou copier…</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -6069,6 +6289,22 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
     <context>
         <name>MenuHints</name>
         <message>
+            <source>跳转到指定图片、切换浏览方式或调整排序</source>
+            <translation>Accéder à une image, changer de mode d’affichage ou modifier le tri.</translation>
+        </message>
+        <message>
+            <source>旋转图片、打开编辑器或设为桌面壁纸</source>
+            <translation>Faire pivoter l’image, l’ouvrir dans un éditeur ou la définir comme fond d’écran.</translation>
+        </message>
+        <message>
+            <source>查看打印效果或选择打印机和纸张</source>
+            <translation>Afficher l’aperçu ou choisir l’imprimante et le format du papier.</translation>
+        </message>
+        <message>
+            <source>播放或暂停 GIF，逐帧查看并保存选中的画面</source>
+            <translation>Lire ou suspendre le GIF, le parcourir image par image et enregistrer une image.</translation>
+        </message>
+        <message>
             <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
             <translation>Rouvrir des images récentes ou revenir à la position avant un déplacement</translation>
         </message>
@@ -6353,8 +6589,8 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
             <translation>Définir l’image actuelle comme arrière-plan du Bureau.</translation>
         </message>
         <message>
-            <source>选择文件的复制位置</source>
-            <translation>Choisir l’emplacement de la copie du fichier.</translation>
+            <source>复制路径、可见画面或拍摄信息，也可将文件复制到文件夹</source>
+            <translation>Copier le chemin, la zone visible ou les données EXIF, ou copier le fichier dans un dossier.</translation>
         </message>
         <message>
             <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>

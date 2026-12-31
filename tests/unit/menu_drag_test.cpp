@@ -1,9 +1,13 @@
 // Qt 窗内事件回归。仅操作本进程创建的控件，不控制系统鼠标，不读写配置。
+#include "AppMenuPreview.h"
 #include "MenuOutlineWidgets.h"
 #include "MenuQuickStrip.h"
 
 #include "WidgetTestEvents.h"
 
+#include <QHelpEvent>
+#include <QPointer>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -20,11 +24,37 @@ void check(bool ok, const char *message)
         ++failures;
     }
 }
+
+void checkPreview()
+{
+    QPointer<QWidget> popup;
+    {
+        AppMenuPreview preview;
+        preview.setAttribute(Qt::WA_DontShowOnScreen);
+        preview.resize(180, 240);
+        AppMenuPreview::Row row;
+        row.id = QStringLiteral("copy_path");
+        row.label = QStringLiteral("Copy the full image path");
+        row.shortcut = QStringLiteral("Ctrl+Alt+Shift+C");
+        preview.setModel({row}, {});
+        preview.show();
+        QApplication::processEvents();
+        popup = preview.findChild<QWidget *>(QStringLiteral("appMenuPreviewPopup"));
+        check(popup && popup->isWindow(), "preview owns its floating submenu window");
+        const QPoint pt = preview.probeRowRect(row.id).center();
+        QHelpEvent help(QEvent::ToolTip, pt, preview.mapToGlobal(pt));
+        QApplication::sendEvent(&preview, &help);
+        check(QToolTip::text() == row.label, "a clipped preview command has a full label");
+        QToolTip::hideText();
+    }
+    check(!popup, "closing preview releases the secondary window");
+}
 } // namespace
 
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    checkPreview();
     QWidget page;
     page.setAttribute(Qt::WA_DontShowOnScreen);
     MenuEditor::DragController drag(&page);

@@ -85,23 +85,20 @@ void checkMenuHints()
 }
 
 // 走查看器与设置预览共同使用的过滤器，检查实际显示的命令和子菜单。
-QStringList visibleCommands(const Config &cfg, const QString &parent = {}, bool live = false)
+QStringList visibleCommands(const Config &cfg, const QString &parent = {}, AppMenu::Context context = {})
 {
     const auto layout = cfg.appMenuLayout();
-    QStringList quick;
-    for (const auto &id : cfg.appMenuQuickActions()) {
-        if (cfg.appMenuQuickVisible(id, layout))
-            quick.append(id);
-    }
+    context.offerBorderless = true;
+    const auto quick = AppMenu::visibleQuickIds(cfg, layout);
     QStringList result;
-    const auto rows = AppMenu::bodyEntries(cfg, layout, quick, live, true);
+    const auto rows = AppMenu::bodyEntries(cfg, layout, quick, context);
     for (const auto &row : rows) {
         const QString id = QLatin1String(row.node ? row.node->id : "__borderless__");
         if (parent.isEmpty())
             result.append(id);
         else if (id == parent) {
-            for (const auto *child : row.children)
-                result.append(QLatin1String(child->id));
+            for (const auto &child : row.children)
+                result.append(QLatin1String(child.node->id));
         }
     }
     return result;
@@ -114,34 +111,106 @@ void checkDefaultBody()
         check(false, "菜单配置隔离目录");
         return;
     }
-    const auto modern = list({"locate_file", "select_image", "image_info", "copy_file", "copy_path",
+    const auto modern = list({"locate_file", "image_info", "copy_file", "parent_copymore",
+                              "save_as", "convert_image", "parent_image_actions", "parent_print",
+                              "parent_browse_sort", "parent_zoom", "__borderless__", "always_on_top", "quit"});
+    const auto previous = list({"locate_file", "select_image", "image_info", "copy_file", "copy_path",
                               "convert_image", "print", "group_file", "parent_view", "parent_zoom",
                               "parent_sort", "__borderless__", "always_on_top", "quit"});
     const auto original = list({"select_image", "locate_file", "image_info", "copy_exif", "copy_path",
                                 "copy_visible", "copy_file", "__borderless__", "always_on_top",
                                 "parent_sort", "parent_view", "parent_zoom", "parent_group",
                                 "view_pano", "group_file", "about", "close_window", "quit"});
+    const QHash<QString, QString> bindings{{"quit", "Ctrl+Q"}, {"copy_path", {}}};
+    check(AppMenu::shortcut("quit", bindings) == "Ctrl+Q"
+              && AppMenu::shortcut("copy_path", bindings).isEmpty()
+              && AppMenu::shortcut("quit", {}) == "X",
+          "预览与实际菜单共用键位，改绑和停用优先于出厂提示");
     const QString freshPath = tmp.filePath("fresh.ini");
     {
         Config fresh(freshPath);
         check(visibleCommands(fresh) == modern, "新配置正文顺序与可见性");
-        check(visibleCommands(fresh, "group_file") ==
-                  list({"copy_visible", "copy_exif", "copy_folder", "open_editor", "wallpaper", "print_preview"}),
-              "文件操作二级保留复制、编辑、壁纸、打印预览且打印不重复");
-        check(visibleCommands(fresh, "parent_view").contains("view_pano"), "浏览方式包含全景入口");
-        check(visibleCommands(fresh, {}, true).size() == modern.size() + 2
-              && visibleCommands(fresh, {}, true).contains("view_live_play")
-              && visibleCommands(fresh, {}, true).contains("view_live_export"),
+        check(visibleCommands(fresh, "parent_copymore")
+                  == list({"copy_path", "copy_visible", "copy_exif", "copy_folder"}),
+              "复制更多保留四个入口");
+        check(visibleCommands(fresh, "parent_image_actions")
+                  == list({"rot_left", "rot_right", "open_editor", "wallpaper"}),
+              "图片操作含旋转、编辑器和桌面壁纸");
+        check(visibleCommands(fresh, "parent_print") == list({"print", "print_preview"}),
+              "打印与预览只出现在二级");
+        check(visibleCommands(fresh, "parent_browse_sort")
+                  == list({"select_image", "view_two_l2r", "view_two_r2l", "view_pano", "sort_name",
+                           "sort_time", "sort_size", "sort_type", "sort_desc"}),
+              "浏览与排序保留按序号跳转、双页、全景及排序");
+        check(visibleCommands(fresh, "parent_zoom")
+                  == list({"view_fit", "view_fitwidth", "view_actual", "zoom_in", "zoom_out", "zoom_100",
+                           "zoom_in1", "zoom_out1", "zoom_lock"}),
+              "缩放工具保留原大、适合、步进和缩放锁定");
+        AppMenu::Context live, gif, pano;
+        live.livePhoto = gif.animatedGif = pano.panorama = true;
+        check(visibleCommands(fresh, {}, live).mid(2, 2) == list({"view_live_play", "view_live_export"})
+              && visibleCommands(fresh, {}, live).size() == modern.size() + 2,
               "实况图片额外显示播放及导出");
+        check(visibleCommands(fresh, {}, gif).at(2) == "view_gif_play"
+              && visibleCommands(fresh, {}, gif).size() == modern.size() + 1,
+              "动图只额外显示 GIF 播放");
+        check(visibleCommands(fresh, {}, pano).indexOf("view_pano") == 2
+              && !visibleCommands(fresh, "parent_browse_sort", pano).contains("view_pano"),
+              "全景入口按需提升且不重复");
+        auto reordered = fresh.appMenuLayout();
+        reordered.order.move(reordered.order.indexOf("view_live_play"), reordered.order.size() - 1);
+        fresh.setAppMenuLayout(reordered);
+        check(visibleCommands(fresh, {}, pano).indexOf("view_pano") == 2,
+              "移动实况入口不会把全景命令拖出信息区");
+        fresh.setAppMenuLayout(AppMenu::defaultBodyLayout());
+        fresh.settings().setValue("config/appmenu/parent_browse_sort", false);
+        check(!visibleCommands(fresh, {}, pano).contains("view_pano"),
+              "全景入口尊重用户关闭的父分组");
+        fresh.settings().setValue("config/appmenu/parent_browse_sort", true);
+        const auto layout = fresh.appMenuLayout();
+        const auto entries = AppMenu::bodyEntries(fresh, layout, fresh.appMenuQuickActions(), {});
+        QStringList dividers;
+        for (const auto &row : entries) {
+            for (const auto &child : row.children) {
+                if (child.separatorBefore)
+                    dividers << QLatin1String(child.node->id);
+            }
+        }
+        check(dividers == list({"copy_folder", "open_editor", "view_two_l2r", "sort_name",
+                               "sort_desc", "zoom_in", "zoom_lock"}), "二级按操作分段");
         check(!AppMenu::isQuickCandidate("convert_image"), "转换不扩充顶栏候选");
     }
     Config restart(freshPath);
     check(visibleCommands(restart) == modern && restart.appMenuQuickActions() == AppMenu::defaultQuickActions(),
           "新配置重开仍保留新版正文和原五格");
     restart.setAppMenuQuickActions({"print", "settings"});
-    check(!visibleCommands(restart).contains("print") && visibleCommands(restart).contains("open_image"),
+    check(visibleCommands(restart, "parent_print") == list({"print_preview"})
+          && visibleCommands(restart).contains("open_image"),
           "替换顶栏后正文排除打印并回填打开");
 
+    // 前一版已经写出 order 和 parent。它与从未配置菜单的老版本是两条升级路径。
+    const QString priorPath = tmp.filePath("previous.ini");
+    {
+        QSettings s(priorPath, QSettings::IniFormat);
+        s.beginGroup("config/appmenu");
+        s.setValue("layout_order", "open_image|locate_file|select_image|image_info|copy_clipboard|"
+                   "copy_file|copy_path|rename_file|convert_image|print|group_browse|group_image|"
+                   "group_file|copy_visible|copy_exif|parent_copymore|parent_openwith|wallpaper|"
+                   "print_preview|parent_nav|parent_view|parent_zoom|parent_sort|parent_group|"
+                   "view_live_play|view_live_export|always_on_top");
+        s.setValue("layout_parent", "convert_image=main|print=main|copy_visible=group_file|"
+                   "copy_exif=group_file|view_pano=parent_view");
+        s.setValue("convert_image", true);
+        for (const auto *id : {"parent_group", "about", "close_window"})
+            s.setValue(QLatin1String(id), false);
+    }
+    Config prior(priorPath);
+    check(!prior.appMenuGrouped() && visibleCommands(prior) == previous
+          && visibleCommands(prior, "group_file") == list({"copy_visible", "copy_exif", "copy_folder",
+                                                          "open_editor", "wallpaper", "print_preview"})
+          && visibleCommands(prior, "parent_view").contains("view_pano")
+          && !prior.settings().contains("config/appmenu/grouped_submenus"),
+          "已保存的上一版 5+14 保留正文、二级与配置，不按命令猜测升级");
     const QString oldPath = tmp.filePath("existing.ini");
     {
         QSettings old(oldPath, QSettings::IniFormat);
@@ -221,11 +290,13 @@ void checkOutlineDrops()
     const auto unpin = outlineDrop(initial, "open_image", "open_image", true, true);
     check(unpin && unpin->order == initial.order && unpin->parents == initial.parents,
           "快捷项回到原位只摘掉快捷格，不重排正文");
-    check(!availableInBody("view_live_play", true, false)
-              && !availableInBody("view_live_export", true, false)
-              && availableInBody("view_live_play", true, true)
-              && !availableInBody("copy_clipboard", false, true)
-              && availableInBody("copy_path", false, false),
+    Context live;
+    live.livePhoto = true;
+    check(!availableInBody("view_live_play", true, {})
+              && !availableInBody("view_live_export", true, {})
+              && availableInBody("view_live_play", true, live)
+              && !availableInBody("copy_clipboard", false, live)
+              && availableInBody("copy_path", false, {}),
           "预览与查看器按实况状态、复制开关过滤命令");
     check(insertBorderlessBefore("always_on_top", true)
               && !insertBorderlessBefore("always_on_top", false)

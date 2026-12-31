@@ -1205,8 +1205,15 @@ bool Config::appMenuVisible(const QString &id, const AppMenu::Layout &layout) co
     return true;
 }
 
+bool Config::appMenuGrouped() const
+{
+    // 旧配置即便完全没动过菜单，也不能根据布局内容猜测或自动升级。
+    return m_settings.value(QStringLiteral("config/appmenu/grouped_submenus"), false).toBool();
+}
+
 void Config::seedDefaultMenu()
 {
+    m_settings.setValue(QStringLiteral("config/appmenu/grouped_submenus"), true);
     storeAppMenuLayout(AppMenu::defaultBodyLayout());
     for (const auto &entry : AppMenu::kBodyDefaults)
         m_settings.setValue(QStringLiteral("config/appmenu/") + QLatin1String(entry.id), entry.visible);

@@ -22,6 +22,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QHelpEvent>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QScreen>
 #include <QToolTip>
 #include <QWidget>
@@ -78,6 +80,143 @@ bool allRowsWithinWindow(StyledMenu *menu, const char *what)
 }
 
 // 汉堡菜单 + 二级子菜单同构（StyledMenu，OriginalActions 之外的 ContextMenu 口径）。
+
+void runShortcutSpacingCase(QWidget *host)
+{
+    StyledMenu menu(host);
+    menu.setMinWidth(120);
+    auto *path = addRow(&menu, "copy_path", QStringLiteral("复制完整路径"), "Ctrl+Alt+Shift+C");
+    menu.popup(host->mapToGlobal(QPoint(24, 24)));
+    QApplication::processEvents();
+    check(!menu.itemHint(path).isEmpty() && path->toolTip() == menu.itemHint(path),
+          "long shortcut reserves its label gap and does not truncate Copy full path");
+    menu.close();
+}
+
+class PaintCounter final : public QObject {
+public:
+    int paints = 0;
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::Paint)
+            ++paints;
+        return false;
+    }
+};
+
+void runKeyboardSubmenuCase(QWidget *host)
+{
+    StyledMenu menu(host);
+    StyledMenu child(&menu);
+    auto *parent = menu.addMenu(&child);
+    parent->setProperty(StyledMenu::kLabelProp, QStringLiteral("More"));
+    auto *first = addRow(&child, "image_info", "Info");
+    addRow(&child, "locate_file", "Locate");
+    menu.popup(host->mapToGlobal(QPoint(20, 20)));
+    QApplication::processEvents();
+    for (int key : {Qt::Key_Down, Qt::Key_Right}) {
+        QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+        QApplication::sendEvent(&menu, &press);
+        QApplication::processEvents();
+    }
+    check(child.isVisible() && child.activeAction() == first, "keyboard opens submenu on first row");
+    if (child.isVisible()) {
+        const auto pixmap = child.grab();
+        const QPoint sample(34, child.actionGeometry(first).center().y());
+        check(pixmap.toImage().pixelColor(sample * pixmap.devicePixelRatio()) == UiStyle::feedback::hover(),
+              "first keyboard selection in the child is visible before another keypress");
+    }
+    child.close();
+    menu.close();
+}
+
+void runFeedbackCase(QWidget *host, UiStyle::Scheme scheme)
+{
+    UiStyle::setScheme(scheme);
+    qApp->setStyleSheet(UiStyle::appQss());
+    CtxMenu menu(host);
+    auto *quick = new QAction(QStringLiteral("Open"), &menu);
+    menu.setQuickActions({quick});
+    auto *first = addRow(&menu, "image_info", "Info");
+    auto *second = addRow(&menu, "locate_file", "Locate");
+    auto *disabled = addRow(&menu, "copy_file", "Copy");
+    disabled->setEnabled(false);
+    const auto send = [&](QEvent::Type type, QPoint pos, Qt::MouseButtons buttons = {}) {
+        const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+        QMouseEvent event(type, pos, menu.mapToGlobal(pos), button, buttons, Qt::NoModifier);
+        QApplication::sendEvent(&menu, &event);
+    };
+    const auto sample = [&](QPoint point) {
+        const auto pixmap = menu.grab();
+        return pixmap.toImage().pixelColor(point * pixmap.devicePixelRatio());
+    };
+    const auto rowPoint = [&](QAction *row) {
+        return QPoint(34, menu.actionGeometry(row).center().y());
+    };
+    const auto hover = UiStyle::feedback::hover();
+    const auto press = UiStyle::feedback::press();
+    check(hover.red() == hover.blue() && hover.red() == hover.green()
+          && press.red() == press.blue() && press.red() == press.green()
+          && hover != press && (UiStyle::isLight() ? press.lightness() < hover.lightness()
+                                                   : press.lightness() > hover.lightness()),
+          "neutral hover and distinct restrained press in either scheme");
+
+    menu.popup(host->mapToGlobal(QPoint(20, 20)));
+    QApplication::processEvents();
+    const auto a = rowPoint(first), b = rowPoint(second);
+    const auto base = sample(a);
+    const QPoint boundary(75, menu.actionGeometry(second).top());
+    send(QEvent::MouseMove, boundary - QPoint(0, 1));
+    check(sample(a) == hover && sample(b) == base, "only upper row before shared edge");
+    send(QEvent::MouseMove, boundary);
+    check(menu.actionAt(boundary) == second && sample(a) == base && sample(b) == hover,
+          "shared edge highlights only the row Qt would trigger");
+    // 连续移动经过同一命令时不应逐次重绘，移入其他行仍须刷新。
+    send(QEvent::MouseMove, b);
+    QApplication::processEvents();
+    PaintCounter counter;
+    menu.installEventFilter(&counter);
+    for (int i = 1; i <= 12; ++i) {
+        send(QEvent::MouseMove, b + QPoint(i, 0));
+        QApplication::processEvents();
+    }
+    check(counter.paints < 12, "repeated moves in one row do not each cause a repaint");
+    counter.paints = 0;
+    send(QEvent::MouseMove, rowPoint(disabled));
+    QApplication::processEvents();
+    menu.removeEventFilter(&counter);
+    check(counter.paints > 0, "moving off the active row repaints the previous highlight");
+    check(sample(b) == base && sample(rowPoint(disabled)) == base, "disabled row is not hot");
+    menu.setActiveAction(first);
+    QKeyEvent down(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier);
+    QApplication::sendEvent(&menu, &down);
+    check(sample(a) == base && sample(b) == hover, "keyboard focus replaces pointer selection");
+    send(QEvent::MouseMove, a);
+    check(sample(a) == hover && sample(b) == base, "pointer takes back a single highlight");
+    const auto button = menu.quickButtonRect(0);
+    const auto quickSample = QPoint(button.left() + 10, button.center().y());
+    send(QEvent::MouseMove, button.center());
+    check(sample(a) == base && sample(quickSample) == hover, "quick hover clears body");
+    send(QEvent::MouseButtonPress, button.center(), Qt::LeftButton);
+    check(sample(quickSample) == press, "quick press");
+    int triggers = 0;
+    QObject::connect(first, &QAction::triggered, &menu, [&] { ++triggers; });
+    QObject::connect(quick, &QAction::triggered, &menu, [&] { ++triggers; });
+    send(QEvent::MouseMove, a, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, a);
+    check(triggers == 0 && sample(quickSample) == base && sample(a) == hover,
+          "dragging out of quick cell cancels without leaving a second highlight");
+    send(QEvent::MouseButtonPress, a, Qt::LeftButton);
+    check(sample(a) == press && triggers == 0, "press has feedback without triggering");
+    send(QEvent::MouseButtonRelease, a);
+    check(triggers == 1, "release triggers once, without an animation delay");
+    menu.hide();
+    menu.popup(host->mapToGlobal(QPoint(20, 20)));
+    QApplication::processEvents();
+    check(sample(a) != press && sample(quickSample) != press, "reopen clears press");
+    menu.close();
+}
+
 void runStyledMenuCase(QWidget *host)
 {
     std::printf("\n=== StyledMenu (pure menu + submenu) ===\n");
@@ -304,7 +443,10 @@ void runSharedHintCase(QWidget *host)
     const auto p = fileMenu.actionGeometry(&shared).center();
     QHelpEvent event(QEvent::ToolTip, p, fileMenu.mapToGlobal(p));
     QApplication::sendEvent(&fileMenu, &event);
-    check(QToolTip::text().contains(fileMenu.itemHint(&shared)), "悬停实际命中菜单专属提示");
+    const auto lines = QToolTip::text().split(u'\n');
+    check(lines.join(QString()) == fileMenu.itemHint(&shared), "悬停提示换行后仍完整匹配菜单专属文字");
+    check(lines.size() == 1 || lines.constLast().size() > 1, "窄屏的另存为提示不把末字单独挤到下一行");
+    check(QToolTip::text().contains(QStringLiteral("指定位置")), "另存为提示优先保留完整短语");
     check(shared.toolTip() == QStringLiteral("工具栏自己的提示"),
           "弹出或重排菜单不覆盖共用动作的原提示");
     fileMenu.close();
@@ -329,6 +471,10 @@ int main(int argc, char **argv)
     runCtxMenuCase(&host, 4);
     runCtxMenuCase(&host, 5);
     runCtxMenuCase(&host, 6);
+    runShortcutSpacingCase(&host);
+    runKeyboardSubmenuCase(&host);
+    runFeedbackCase(&host, UiStyle::Scheme::Light);
+    runFeedbackCase(&host, UiStyle::Scheme::Dark);
 
     if (g_failures == 0) {
         std::printf("\nctxmenu-width.pure: PASS\n");

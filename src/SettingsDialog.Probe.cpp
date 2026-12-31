@@ -136,7 +136,9 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                               .arg(rowVisible(QStringLiteral("parent_sort"))).arg(rowVisible(QStringLiteral("sort_name")));
                 if (auto *pv = qobject_cast<AppMenuPreview *>(m_appMenuPreview)) {
                     for (const QString &container : {QStringLiteral("quick"), QStringLiteral("main"),
-                                                     QStringLiteral("group_file")}) {
+                                                     QStringLiteral("group_file"), QStringLiteral("parent_copymore"),
+                                                     QStringLiteral("parent_image_actions"), QStringLiteral("parent_print"),
+                                                     QStringLiteral("parent_browse_sort"), QStringLiteral("parent_zoom")}) {
                         states << QStringLiteral("  %1.preview.%2=%3").arg(
                             label, container, pv->probeItems(container).join(u','));
                     }
