@@ -294,6 +294,8 @@ add_executable(soleview WIN32
     src/HeifLoader.h
     src/ExtraImageLoader.cpp
     src/ExtraImageLoader.h
+    src/ExtensionPackage.cpp
+    src/ExtensionPackage.h
     # 实况照片（B1 / Issue #12）：字节级探测与抽取在主程序内（零多媒体依赖，
     # .livp 静图直接走上面的静图解码链路）；视频播放与逐帧选存在独立进程
     # soleview-live（见下方 target），主包不引入任何视频解码器 DLL。
@@ -1682,6 +1684,11 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME livephoto-decoder.pure COMMAND soleview-livephoto-decoder-test)
     soleview_reset_integrity_label(soleview-livephoto-decoder-test)
+
+    add_test(NAME extension-sources.smoke
+        COMMAND ${CMAKE_COMMAND}
+            -DVIEWER=$<TARGET_FILE:soleview> -DWORK_ROOT=${CMAKE_BINARY_DIR} -DVERSION=${PROJECT_VERSION}
+            -P ${CMAKE_SOURCE_DIR}/tests/extension_sources.cmake)
 
     add_test(NAME livephoto-inline.smoke
         COMMAND ${CMAKE_COMMAND}
