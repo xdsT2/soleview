@@ -77,6 +77,12 @@ public:
     void setQuickAvailable(bool available)
     {
         m_quickAvailable = available;
+        // 仅为可用的悬停按钮保留空间，避免悬停时文字、行高和鼠标落点跳动。
+        if (m_quickButton && m_quickButton->sizePolicy().retainSizeWhenHidden() != available) {
+            QSizePolicy policy = m_quickButton->sizePolicy();
+            policy.setRetainSizeWhenHidden(available);
+            m_quickButton->setSizePolicy(policy);
+        }
         refreshQuickButton();
     }
     void setChildFocused(bool focused)

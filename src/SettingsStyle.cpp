@@ -39,7 +39,6 @@ QString withColorTokens(QString qss)
         { "@GenTitleBg@",      []{ return UiStyle::apple::sidebarBg(); } },
         { "@GenNavBg@",        []{ return UiStyle::apple::sidebarBg(); } },
         { "@OutlineBg@",       []{ return UiStyle::apple::panelBg(); } },
-        { "@OutlineHeader@",   []{ return UiStyle::apple::panelSub(); } },
         { "@OutlineDisabled@", []{ return UiStyle::apple::dim(); } },
         { "@GenContentBg@",    []{ return UiStyle::apple::windowBg(); } },
         { "@GenCardBg@",       []{ return UiStyle::apple::panelBg(); } },
@@ -289,11 +288,6 @@ QLabel#appMenuQuickTitle { color: @GenText@; font-size: 12px; font-weight: 600; 
 QLabel#appMenuDescription[quickBadge="true"] { color: @GenAccent@; background: @GenHover@;
     border-radius: 7px; padding: 0 5px; }
 QWidget#appMenuPreviewColumn { background: @GenNavBg@; border-left: 1px solid @GenCardLine@; }
-QWidget#appMenuColumnHeader {
-    background: @OutlineHeader@; border-bottom: 1px solid @GenCardLine@;
-    min-height: 30px; max-height: 30px; border-top-left-radius: 8px; border-top-right-radius: 8px;
-}
-QWidget#appMenuColumnHeader QLabel { color: @GenDesc@; font-size: 12px; font-weight: 600; }
 QScrollArea#appMenuScroll, QScrollArea#appMenuScroll QWidget#qt_scrollarea_viewport {
     background: transparent; border: 0;
 }
@@ -302,8 +296,7 @@ QScrollArea#appMenuScroll QScrollBar::handle:vertical {
     background: @OutlineDisabled@; border-radius: 2px; margin: 0 3px;
 }
 QScrollArea#appMenuScroll QScrollBar::handle:vertical:disabled { background: transparent; }
-/* 稳定滚动条占位：#110 起每页滚动条常驻（见 addPage），内容不满一屏时把
-   handle 画成全透明，只保留占位宽度，不出现一条灰条压着右边缘。 */
+/* 页面滚动条保留固定宽度。无可滚动内容时由 PageScrollBar 跳过绘制。 */
 QScrollArea QScrollBar:vertical { background: transparent; width: 6px; margin: 2px 0; }
 QScrollArea QScrollBar::handle:vertical { background: @GenCardLine@; border-radius: 3px;
     min-height: 28px; }

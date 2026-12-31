@@ -335,6 +335,10 @@
             <translation>열기…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>이미지 변환…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>인쇄 미리보기…</translation>
         </message>
@@ -3436,6 +3440,10 @@
             <translation>탐색기 통합의 등록 상태와 오른쪽 클릭 메뉴 스위치.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>상단에 고정할 수 없음</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>뷰어 오른쪽 클릭 메뉴</translation>
         </message>
@@ -6363,6 +6371,10 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>인쇄 대화 상자를 열어 프린터와 인쇄 옵션을 선택합니다</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>현재 이미지의 형식, 크기 또는 방향을 변경합니다. 다른 이미지도 추가할 수 있습니다.</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

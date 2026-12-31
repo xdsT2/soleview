@@ -21,8 +21,7 @@ namespace MenuEditor {
 constexpr int kOutlineIndent = 18;
 constexpr int kOutlineChevronSize = 24;
 constexpr int kOutlineLeft = 4;
-constexpr int kOutlineRight = 2;
-constexpr int kOutlineScrollWidth = 10;
+constexpr int kOutlineRight = 6;
 constexpr int kOutlineGap = 6;
 
 inline void drawDisclosure(QPainter &p, const QPointF &center, bool expanded)
@@ -178,7 +177,6 @@ struct OutlineRow {
     bool movable = false;
     int depth = 0;
     OutlineRowWidget *row = nullptr;
-    QWidget *nameCell = nullptr;
     OutlineChevron *chev = nullptr;
     QLabel *icon = nullptr;
     QLabel *name = nullptr;
@@ -232,12 +230,10 @@ struct OutlineState {
     QString priorFocusId;
     QPointer<QWidget> priorFocus;
     OutlineAnchor priorAnchor;
-    QFrame *table = nullptr;
     OutlineScroll *scroll = nullptr;
     QLineEdit *find = nullptr;
     QLabel *count = nullptr;
     QLabel *empty = nullptr;
-    QLabel *nameHead = nullptr;
     QAction *searchIcon = nullptr;
     QAction *clearSearch = nullptr;
     OutlineMainButton *mainHeader = nullptr;
@@ -307,17 +303,8 @@ struct OutlineState {
             }
         }
         count->setText(query.isEmpty() ? QString() : SettingsDialog::tr("%1 项匹配").arg(hits));
+        count->setVisible(!query.isEmpty());
         empty->setVisible(!query.isEmpty() && hits == 0);
-    }
-
-    void updateColumns(int tableWidth) const
-    {
-        const int nameWidth = (tableWidth - 2) * 48 / 100;
-        nameHead->setFixedWidth(nameWidth - 9);
-        for (const OutlineRow &item : rows) {
-            if (!item.mainEntry)
-                item.nameCell->setFixedWidth(nameWidth - item.depth * kOutlineIndent);
-        }
     }
 
     void refresh() const
@@ -384,8 +371,8 @@ struct OutlineState {
             item.desc->setText(inQuick ? SettingsDialog::tr("已在顶栏")
                               : promoted ? SettingsDialog::tr("已升一级")
                               : groupOff ? SettingsDialog::tr("已关闭") : QString());
+            item.desc->setVisible(!item.desc->text().isEmpty());
             if (item.mainEntry) {
-                item.desc->setVisible(!item.desc->text().isEmpty());
                 if (item.desc->property("quickBadge").toBool() != inQuick) {
                     item.desc->setProperty("quickBadge", inQuick);
                     item.desc->style()->unpolish(item.desc);

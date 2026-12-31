@@ -335,6 +335,10 @@
             <translation>Ouvrir…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>Convertir l’image…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>Aperçu avant impression…</translation>
         </message>
@@ -3436,6 +3440,10 @@
             <translation>État d'inscription et interrupteurs du menu contextuel de l'intégration à l'Explorateur.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Épinglage impossible</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Menu clic droit du lecteur</translation>
         </message>
@@ -6363,6 +6371,10 @@ Toutes les pages seront réinitialisées immédiatement, sans possibilité d’a
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>Ouvrir la boîte de dialogue d’impression pour choisir l’imprimante et les options d’impression.</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>Modifiez le format, la taille ou l’orientation de cette image. Vous pouvez aussi ajouter d’autres images.</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

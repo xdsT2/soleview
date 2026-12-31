@@ -26,9 +26,12 @@ public:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     QToolButton *createButton(const QString &key);
+    void arrangeButtons(bool orderChanged);
+    int m_columns = 0;
     QGridLayout *m_grid = nullptr;
     QLabel *m_hint = nullptr;
     QToolButton *m_separator = nullptr;

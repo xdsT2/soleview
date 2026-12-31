@@ -31,9 +31,9 @@
 | Windows 集成、扩展、关于 | [WindowsPage](src/SettingsDialog.WindowsPage.cpp)、[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp)、[AboutPage](src/SettingsDialog.AboutPage.cpp) | `settings-navigation.widgets` |
 | 全景与实况组件的来源、安装、卸载 | [ExtensionPackage](src/ExtensionPackage.cpp) 选源，[ExtensionInstaller](src/ExtensionInstaller.cpp) 校验和安装。[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp) 为每个组件绑定独立按钮和进度 | `extension-sources.smoke`、`settings-navigation.widgets` |
 | 恢复本页默认、全部重置、导入导出 | [Reset](src/SettingsDialog.Reset.cpp)、[Transfer](src/SettingsDialog.Transfer.cpp)。普通绑定自动归集键，专用控件在所属页调用 `registerPageKey`。本页重置只更新本页的取消回滚值，保留其他页的热键草稿 | `settings-reset.pages` |
-| 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h)、[DockLabels.h](src/DockLabels.h)。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
+| 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h) 的 `heightForWidth` 按实际文案计算卡片高度，[DockLabels.h](src/DockLabels.h) 提供按钮文案。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
 | 可以放在哪里、固定项、重复与移除 | [DockEdit](src/DockEdit.cpp) 计算结果，[DockLayout](src/DockLayout.cpp) 处理已存顺序及兼容 | `dock-edit.pure`、`docklayout.pure` |
-| 拖动反馈、边缘滚动、候选按钮 | [DockDragController](src/DockDragController.cpp)、[DockPreviewBar](src/DockPreviewBar.cpp)、[DockPalette](src/DockPalette.cpp)。底栏和右键菜单共用 [SettingsDrag.h](src/SettingsDrag.h) 的起拖与取消逻辑 | `dock-editor.widgets`、`ctxmenu-drag.widgets` |
+| 拖动反馈、边缘滚动、候选按钮 | [DockDragController](src/DockDragController.cpp)、[DockPreviewBar](src/DockPreviewBar.cpp)、[DockPalette](src/DockPalette.cpp) 的 `arrangeButtons` 按可用宽度和最长标签排布候选。底栏和右键菜单共用 [SettingsDrag.h](src/SettingsDrag.h) 的起拖与取消逻辑 | `dock-editor.widgets`、`ctxmenu-drag.widgets` |
 | 查看器底栏排布、绘制、点击 | [布局](src/ControlBar.Layout.cpp)、[度量](src/ControlBarMetrics.h)、[绘制](src/ControlBar.Paint.cpp)、[交互](src/ControlBar.cpp)。绘制和命中使用同一份几何结果 | `docklayout.pure`、`dock-savepending.pure` |
 | 变窄后收入「更多」的项目和弹窗焦点 | [MainWindow.DockMenu.cpp](src/MainWindow.DockMenu.cpp) 按当前溢出列表生成 | `dock-more.popup` |
 
@@ -49,14 +49,17 @@
 | 同组排序、跨组、一级菜单、禁止落点 | [MenuOutlineDrop.h](src/MenuOutlineDrop.h) 的 `outlineDrop`，目录约束见 [MenuCatalog.h](src/MenuCatalog.h) | `ctxmenu-quick.pure` |
 | 插入线、分组高亮、边缘滚动 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 的 `OutlineScroll` | `ctxmenu-drag.widgets` |
 | 快捷格命中、插入或替换 | [MenuQuickStrip.h](src/MenuQuickStrip.h) 的 `release` 根据松手位置恢复悬停，移除按钮与绘制共用同一格的命中结果 | `ctxmenu-drag.widgets`、`ctxmenu-drag.settings` |
-| 设置窗口拖边和拖角 | [SettingsWindowGeometry.h](src/SettingsWindowGeometry.h) 的 `resizeEdges` 区分直边与圆角，[SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `nativeEvent` 处理 Windows 命中结果 | `chromelayout.pure` |
+| 设置窗口缩放、拖角及双击上下边缘 | [SettingsWindowGeometry.h](src/SettingsWindowGeometry.h) 计算命中区和纵向伸展目标，[SettingsDialog.Window.cpp](src/SettingsDialog.Window.cpp) 对接 Windows 原生边框、工作区及还原 | `chromelayout.pure` |
+| 窄窗口、滚动条和长菜单文字 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 给按钮保留固有宽度，名称用完剩余空间后换行 | `settings-navigation.widgets` |
 | 查找、滚动恢复、开关状态 | [MenuOutlineState.h](src/MenuOutlineState.h) | `ctxmenu-drag.settings` |
 | 一级菜单和分组折叠 | [MenuOutlineState.h](src/MenuOutlineState.h) 的 `OutlineMainButton`、`OutlineChevron` 和 `refresh`。查找时临时展开匹配路径 | `ctxmenu-drag.settings` |
 | 全部收起后查找框与快捷栏的位置 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 中 `leftLay` 将剩余高度交给列表视口，`bodyLay` 把空白留在行下方 | `ctxmenu-drag.settings` 的 `foldall` 场景 |
 | 四个折叠标题的高度和间距 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 中 `kOutlineHeaderHeight`、`kOutlineCardGap` 和 `drawOutlineCard`。首个间距还要考虑一级标题是否可见 | `ctxmenu-drag.settings` 中的 `headers` 坐标检查 |
-| 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`，以及 [SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
+| 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`。[SettingsDialog.cpp](src/SettingsDialog.cpp) 让正文跟随滚动视口布局，[SettingsDialog.Window.cpp](src/SettingsDialog.Window.cpp) 在调整大小结束后切换紧凑模式 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
+| 新配置与恢复默认菜单 | [MenuCatalog.h](src/MenuCatalog.h) 的 `defaultBodyLayout` 和 `kBodyDefaults` 给出正文差异。[Config.cpp](src/Config.cpp) 只在空配置、恢复默认菜单或全部重置时写入。已有配置缺少菜单键时仍沿用旧布局，顶栏独立维护 | `ctxmenu-quick.pure`、`ctxmenu-drag.settings` |
+| 右键图片转换与批量转换 | [MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) 只传当前已显示的磁盘文件，Ctrl+T 和汉堡菜单仍传目录队列。两者经 [MainWindow.cpp](src/MainWindow.cpp) 的 `openImageConverter` 打开 [BatchConvertDialog](src/BatchConvertDialog.cpp) | `chrome_popup.ctxmenu_default_grouping`、`batch-convert.widgets` |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
-| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、[MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
+| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h) 的 `bodyEntries` 同时供 [设置预览](src/SettingsDialog.MenuPreview.cpp) 和 [查看器](src/MainWindow.ContextMenu.cpp) 使用 | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
 | 菜单的勾选和单选标记 | [MenuMark.h](src/MenuMark.h) 提供绘制函数。[StyledMenu.cpp](src/StyledMenu.cpp) 和 [AppMenuPreview.cpp](src/AppMenuPreview.cpp) 各自决定位置和选中状态 | `ctxmenu-drag.settings`、`ctxmenu-hints.settings` |
 | 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)。[StyledMenu.cpp](src/StyledMenu.cpp) 保持父子菜单的鼠标命中区域相接 | `hamburger-submenu.pure` |
 | 浏览记录和进度条回跳 | [MainWindow.History.cpp](src/MainWindow.History.cpp) 和 [BrowseHistory.h](src/BrowseHistory.h)。最近打开的文件沿用原有配置，翻页记录只在内存中保留。滑条松手时记下出发路径，同一目录或压缩包保留六处，回跳按当前排序找页码 | `zoom-assert.smoke` |

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QPointF>
+#include <QRect>
 #include <QSize>
 #include <Qt>
 
@@ -30,6 +31,22 @@ inline Qt::Edges resizeEdges(QSize size, QPointF pos)
     if (pos.y() >= size.height() - edge)
         return Qt::BottomEdge;
     return {};
+}
+
+// 三个矩形使用同一种坐标（Windows 下均为屏幕物理像素）。
+// 保留当前横向位置和宽度。已被手动拉满、没有还原记录时使用默认高度。
+inline QRect verticalTarget(QRect current, QRect work, QRect saved, int defaultHeight)
+{
+    const bool full = current.top() == work.top() && current.height() == work.height();
+    if (!full)
+        return {current.x(), work.y(), current.width(), work.height()};
+
+    const bool canRestore = saved.isValid() && saved.height() < work.height()
+                            && saved.bottom() >= work.top() && saved.top() <= work.bottom();
+    const int height = canRestore ? saved.height() : qMin(defaultHeight, work.height());
+    const int top = canRestore ? qBound(work.top(), saved.top(), work.bottom() - height + 1)
+                               : work.top() + (work.height() - height) / 2;
+    return {current.x(), top, current.width(), height};
 }
 
 } // namespace SettingsWindowGeometry

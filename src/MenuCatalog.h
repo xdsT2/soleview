@@ -22,11 +22,11 @@
 //   - Group   三个外层收纳分组（浏览与显示 / 图像处理 / 文件操作），有总开关；
 //   - Parent  组内具体子菜单，仅父项有总开关，末级子命令随父项整体显隐；
 //   - Single  可独立配置的单命令；
-//   - Fixed   固定命令（设置… / 设为桌面壁纸… / 打印…），无开关，随所在组显隐；
+//   - Fixed   固定命令（设置… / 设为桌面壁纸… / 打印预览…），无开关，随所在组显隐；
 //   - Leaf    只展示随父入口显示的子菜单命令或执行参数。
 // 单个可配置子项由父开关代表（如「危险操作 → 删除」）。
-// 缺键（首次安装 / 旧配置 / 恢复默认）一律按 defOn 出值。
-// 顺序即本表顺序，第一版无拖拽排序。
+// 缺键沿用原顺序与 defOn。仅空配置和用户主动重置写入 defaultBodyLayout 与
+// kBodyDefaults 的差异，避免升级时改变从未编辑过菜单的旧配置。
 //
 // 除可见性目录外，本文件还持有「顶部快捷区」目录（kQuickCandidates /
 // defaultQuickActions / normalizeQuickActions）：快捷区最多 5 格，进了快捷区的
@@ -142,7 +142,8 @@ inline const Node kNodes[] = {
     {"copy_folder",    "folder-copy",  Leaf,   true,  "parent_copymore"},
     {"parent_openwith","open-with",    Parent, true,  "group_file"},
     {"open_editor",    "pencil",       Leaf,   true,  "parent_openwith"},
-    {"print",          "printer",      Fixed,  true,  "group_file"},
+    {"convert_image",  "imageproc",    Single, false, "group_file"},
+    {"print",          "printer",      Single, true,  "group_file"},
     {"print_preview",  "printer",      Fixed,  true,  "group_file"},
     // —— 危险操作（唯一可配置入口继承父开关）——
     {"group_danger",   "trash",        Section,true,  ""},
@@ -170,7 +171,12 @@ inline const Node *find(const QString &id)
 inline bool canPromote(const QString &id)
 {
     const Node *node = find(id);
-    if (!node || (node->kind != Leaf && node->kind != Fixed))
+    if (!node)
+        return false;
+    // 保留旧版 promoted_actions 中的打印入口；文件操作里的独立命令也可升一级。
+    if (node->kind == Single)
+        return QLatin1String(node->parent) == QLatin1String("group_file");
+    if (node->kind != Leaf && node->kind != Fixed)
         return false;
     const Node *parent = find(QLatin1String(node->parent));
     return parent && (parent->kind == Parent || parent->kind == Group);
@@ -323,6 +329,7 @@ inline const char *labelSource(const QString &id)
     if (id == QLatin1String("wallpaper"))         return QT_TRANSLATE_NOOP("AppMenu", "设为桌面壁纸…");
     if (id == QLatin1String("parent_copymore"))   return QT_TRANSLATE_NOOP("AppMenu", "复制更多");
     if (id == QLatin1String("parent_openwith"))   return QT_TRANSLATE_NOOP("AppMenu", "打开方式");
+    if (id == QLatin1String("convert_image"))     return QT_TRANSLATE_NOOP("AppMenu", "图片转换…");
     if (id == QLatin1String("print"))             return QT_TRANSLATE_NOOP("AppMenu", "打印…");
     if (id == QLatin1String("print_preview"))     return QT_TRANSLATE_NOOP("AppMenu", "打印预览…");
     if (id == QLatin1String("delete_file"))       return QT_TRANSLATE_NOOP("AppMenu", "删除文件");
@@ -762,6 +769,30 @@ inline Layout parseLayout(const QString &orderText, const QString &parentText,
     }
     return normalizeLayout(rawOrder, parents);
 }
+
+// 与用户拖排使用同一份布局。未列出的子命令按目录顺序补齐，快捷栏单独维护。
+inline Layout defaultBodyLayout()
+{
+    return parseLayout(
+        QStringLiteral("open_image|locate_file|select_image|"
+                       "image_info|copy_clipboard|copy_file|copy_path|rename_file|"
+                       "convert_image|print|"
+                       "group_browse|group_image|group_file|"
+                       "copy_visible|copy_exif|parent_copymore|parent_openwith|wallpaper|print_preview|"
+                       "parent_nav|parent_view|parent_zoom|parent_sort|parent_group|"
+                       "view_live_play|view_live_export|always_on_top"),
+        QStringLiteral("convert_image=main|print=main|copy_visible=group_file|"
+                       "copy_exif=group_file|view_pano=parent_view"));
+}
+
+struct BodyDefault {
+    const char *id;
+    bool visible;
+};
+
+inline constexpr BodyDefault kBodyDefaults[] = {
+    {"convert_image", true}, {"parent_group", false}, {"about", false}, {"close_window", false}
+};
 
 inline QString serializeLayoutOrder(const Layout &layout)
 {

@@ -27,7 +27,7 @@ int dockEntryWidth(const QString &key)
     if (key == QLatin1String(DockLayout::Key::Pager))
         return kDockBtn * 2 + 8 + 40;   // 预览里滑条画 40px 示意
     if (key == QLatin1String(DockLayout::Key::ZoomValue))
-        return 74;
+        return qMax(74, QFontMetrics(UiStyle::font(10)).horizontalAdvance(dockKeyLabel(key)) + 12);
     return kDockBtn;
 }
 

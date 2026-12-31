@@ -23,6 +23,21 @@ static int g_failures = 0;
 int main()
 {
     // #110 设置窗口：圆角可斜拖，直边不侵入导航、页头与页脚按钮。
+    {
+        using SettingsWindowGeometry::verticalTarget;
+        const QRect work(-2560, 52, 2560, 1388);
+        const QRect normal(-1920, 156, 1335, 980);
+        const QRect full(-1920, 52, 1335, 1388);
+        CHECK(verticalTarget(normal, work, {}, 980) == full);
+        CHECK(verticalTarget(full, work, normal, 980) == normal);
+        // 纵向铺满后水平调宽，恢复不应把横向调整也撤回。
+        CHECK(verticalTarget(full.adjusted(15, 0, 140, 0), work, normal, 980)
+              == normal.adjusted(15, 0, 140, 0));
+        CHECK(verticalTarget(full, work, {}, 980) == QRect(-1920, 256, 1335, 980));
+        CHECK(verticalTarget(full, work, normal.translated(0, -150), 980).top() == work.top());
+        CHECK(verticalTarget(full, work, normal.translated(0, 950), 980).bottom() == work.bottom());
+    }
+
     for (const QSize size : {QSize(900, 660), QSize(1068, 784)}) {
         const auto edges = [size](qreal x, qreal y) {
             return SettingsWindowGeometry::resizeEdges(size, {x, y});

@@ -71,22 +71,7 @@ void SettingsDialog::onReset()
     if (m_folderDebounce)
         m_folderDebounce->stop();
     m_pendingWrites.clear();
-    QSettings &s = Config::instance().settings();
-    s.beginGroup(QStringLiteral("config"));
-    // 保留运行期窗口几何、会话及一次性迁移标记，只重置用户设置项。
-    QList<QPair<QString, QVariant>> preserved;
-    for (const QString &k : s.allKeys()) {
-        if (k.startsWith(QLatin1String("win_"))
-            || k.startsWith(QLatin1String("session_"))
-            || k == QLatin1String("last_open_dir")
-            || k.endsWith(QLatin1String("_migrated"))) {
-            preserved.append({ k, s.value(k) });
-        }
-    }
-    s.remove(QStringLiteral(""));
-    for (const auto &kv : preserved)
-        s.setValue(kv.first, kv.second);
-    s.endGroup();
+    Config::instance().resetUserPreferences();
     m_forceSync = true;   // 直接改内存的批量变更，由关闭/后续写盘统一 sync
     reloadResetSettings(nullptr, {});
     writeBridgeKeys();

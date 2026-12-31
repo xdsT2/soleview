@@ -15,6 +15,22 @@
 
 #include <utility>
 
+namespace {
+// 短页保留与长页相同的正文宽度，系统主题即使绘制禁用滑块也不会留下一条灰边。
+class PageScrollBar final : public QScrollBar
+{
+public:
+    using QScrollBar::QScrollBar;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        if (maximum() > minimum())
+            QScrollBar::paintEvent(event);
+    }
+};
+} // namespace
+
 // 按显示顺序登记。名称用于 --smoke 和测试，不随翻译变化。
 // 只有通用页立即建内容，其余页在首次进入或搜索时调用登记的构建函数。
 void SettingsDialog::registerPages()
@@ -63,24 +79,17 @@ QWidget *SettingsDialog::addPage(const char *id, const QString &title, NavGlyph 
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    // 稳定滚动条占位：竖向滚动条常驻（不需要时 handle 透明），长页与短页切换
-    // 时内容列可用宽度一致，等效 CSS scrollbar-gutter: stable，不产生横向跳动。
-    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    auto *verticalBar = scroll->verticalScrollBar();
-    const auto updateScrollBar = [verticalBar](int minimum, int maximum) {
-        const bool hasRange = maximum > minimum;
-        verticalBar->setEnabled(hasRange);
-        verticalBar->setStyleSheet(hasRange ? QString() : QStringLiteral(
-            "QScrollBar, QScrollBar::handle { background: transparent; border: none; }"));
-    };
-    connect(verticalBar, &QScrollBar::rangeChanged, scroll, updateScrollBar);
-    updateScrollBar(verticalBar->minimum(), verticalBar->maximum());
+    const bool outline = index == m_appMenuPageIndex;
+    if (!outline)
+        scroll->setVerticalScrollBar(new PageScrollBar(Qt::Vertical, scroll));
+    scroll->setVerticalScrollBarPolicy(outline ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAlwaysOn);
 
     // #110 原型：滚动区铺满正文（滚动条贴正文右缘，等效 scrollbar-gutter: stable），
     // 内容列是滚动区里的一个居中限宽 widget——构建器拿到的是内容列，不是宿主。
     auto *host = new QWidget;
     auto *hostLay = new QHBoxLayout(host);
-    hostLay->setContentsMargins(0, 0, 0, 0);
+    const int pad = outline ? 0 : SettingsMetrics::kGenColumnPadX;
+    hostLay->setContentsMargins(pad, 0, pad, 0);
     hostLay->setSpacing(0);
     scroll->setWidget(host);
 
@@ -91,13 +100,12 @@ QWidget *SettingsDialog::addPage(const char *id, const QString &title, NavGlyph 
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(0, 0, 0, SettingsMetrics::kGenPaneBottom);
     v->setSpacing(0);
-    // 宽度由 updateContentColumnWidth() 按窗口逐页固定到 colW（标准 660），
-    // 多出来的空间均分到两侧；窗口继续拉宽时卡片不变宽，只有两侧留白变大。
-    // 让布局按列的实际宽度计算换行高度。AlignHCenter 会把两侧留白也计入可用
-    // 宽度，窄窗或长翻译下滚动区因此少算一行，更新说明和后面的设置会重叠。
-    hostLay->addStretch(1);
-    hostLay->addWidget(page);
-    hostLay->addStretch(1);
+    // 直接使用视口扣除滚动条和边距后的宽度。单个限宽项居中，
+    // QBoxLayout 会按它最终的宽度测量换行高度，缩放时无需逐页回写像素值。
+    page->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    if (!outline)
+        page->setMaximumWidth(SettingsMetrics::kGenContentMaxW);
+    hostLay->addWidget(page, 1);
     m_stack->addWidget(scroll);
 
     m_pages.append(page);

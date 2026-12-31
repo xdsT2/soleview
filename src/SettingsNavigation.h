@@ -116,12 +116,14 @@ protected:
             p.setPen(labelColor);
         }
         const int available = qMax(0, right - textX);
-        p.drawText(QRect(textX, 0, available, height()), Qt::AlignVCenter | Qt::AlignLeft,
-                   QFontMetrics(f).elidedText(label, Qt::ElideRight, available));
+        const auto shown = QFontMetrics(f).elidedText(label, Qt::ElideRight, available);
+        m_elided = shown != label;
+        p.drawText(QRect(textX, 0, available, height()), Qt::AlignVCenter | Qt::AlignLeft, shown);
     }
 
     void enterEvent(QEnterEvent *e) override
     {
+        setToolTip(m_elided ? text() : QString());
         QPushButton::enterEvent(e);
         update();
     }
@@ -133,4 +135,5 @@ protected:
 
 private:
     NavGlyph m_glyph;
+    bool m_elided = false;
 };

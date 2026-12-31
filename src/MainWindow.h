@@ -380,6 +380,8 @@ private:
     QString commandReport() const;       // 命令 ID 全表 + 当前键位（取证）
     QString commandCheckReport() const;  // 命令表 ↔ mk() 注册表对账（漏项/孤儿）
     QMenu *buildContextMenu();
+    bool canConvertCurrentImage() const;
+    void openImageConverter(const QStringList &files);
     QMenu *buildBrowseMenu();
     QMenu *buildSlideshowMenu(StyledMenu *parentMenu = nullptr);
     QMenu *buildBookmarkMenu();

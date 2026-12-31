@@ -335,6 +335,10 @@
             <translation>Открыть…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>Преобразовать изображение…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>Предпросмотр печати…</translation>
         </message>
@@ -3436,6 +3440,10 @@
             <translation>Состояние регистрации и переключатели контекстного меню интеграции с Проводником.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Нельзя закрепить</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Меню правого клика просмотрщика</translation>
         </message>
@@ -6363,6 +6371,10 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>Открыть окно печати для выбора принтера и параметров печати.</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>Измените формат, размер или ориентацию текущего изображения. Можно добавить и другие изображения.</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

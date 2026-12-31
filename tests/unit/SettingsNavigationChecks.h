@@ -9,6 +9,7 @@
 #include <QAbstractButton>
 #include <QDir>
 #include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QScreen>
 #include <QScrollArea>
@@ -49,12 +50,16 @@ inline void run(SettingsDialog *dialog, DockEditor *editor, const QDir &dir)
     };
     const QStringList names = { "general", "browse", "appearance", "dock", "picture",
         "render", "cache", "keyboard", "mouse", "rightclick", "windows", "extensions", "about" };
+    const QSize original = dialog->size();
+    dialog->resize(dialog->minimumSize());
     for (int i = 0; i < tabs.size(); ++i) {
         check(dialog->probePageIndex(names.at(i)) == i, "named page index");
         check(dialog->probePageIndex(QString::number(i)) == i, "numeric page index");
         tabs.at(i)->click();
         QApplication::processEvents();
         check(stack->currentIndex() == i && tabs.at(i)->isChecked(), "page activation");
+        auto *page = qobject_cast<QScrollArea *>(stack->currentWidget());
+        check(page && page->horizontalScrollBar()->maximum() == 0, "horizontal page overflow");
         verifyRail();
     }
     check(dialog->probePageIndex("image") == 5 && dialog->probePageIndex("assoc") == 10
@@ -86,6 +91,68 @@ inline void run(SettingsDialog *dialog, DockEditor *editor, const QDir &dir)
     check(main && !arrows.isEmpty(), "missing outline");
     if (main)
         arrows.append(main);
+
+    // 900 像素宽，依次展开「浏览与显示」「文件操作」。原问题会把整列开关推出视口。
+    auto *outline = dialog->findChild<QScrollArea *>("appMenuScroll");
+    auto *strip = dialog->findChild<QWidget *>("appMenuQuickStrip");
+    const auto rowById = [dialog](const char *id) -> QWidget * {
+        for (auto *r : dialog->findChildren<QWidget *>("appMenuRow")) {
+            if (r->property("appMenuId") == QLatin1String(id))
+                return r;
+        }
+        return nullptr;
+    };
+    if (!outline || !strip || !main) {
+        check(false, "missing menu controls");
+        return;
+    }
+    if (!main->isChecked())
+        main->click();
+    for (const char *id : {"group_browse", "group_file"}) {
+        auto *row = rowById(id);
+        auto *arrow = row ? row->findChild<QAbstractButton *>("outlineChevron") : nullptr;
+        check(arrow != nullptr, "missing group chevron");
+        if (arrow && !arrow->isChecked())
+            arrow->click();
+        waitForEvents(35);
+        check(outline->widget()->width() == outline->viewport()->width(), "outline overflow");
+        check(outline->horizontalScrollBar()->maximum() == 0, "clipped outline controls");
+    }
+    auto *live = rowById("view_live_play");
+    auto *name = live ? live->findChild<QLabel *>("appMenuName") : nullptr;
+    check(name && name->isVisible()
+          && name->contentsRect().width() >= name->fontMetrics().horizontalAdvance(name->text())
+          && name->heightForWidth(name->width()) < 2 * name->fontMetrics().lineSpacing(),
+          "unnecessary line break on live photo");
+    for (auto *button : outline->widget()->findChildren<QAbstractButton *>()) {
+        if (!button->isVisible())
+            continue;
+        const int x = button->mapTo(outline->viewport(), QPoint()).x();
+        check(x >= 0 && x + button->width() <= outline->viewport()->width(), "clipped outline button");
+    }
+    shot("expanded-narrow");
+
+    // 可排序但不在顶栏候选池内的命令，拖入时须提示，取消后立即恢复。
+    auto *exif = rowById("copy_exif");
+    check(exif && exif->isVisible(), "missing EXIF command");
+    if (exif && exif->isVisible()) {
+        const auto denied = [strip]() {
+            for (auto *label : strip->window()->findChildren<QLabel *>("appMenuQuickMeta")) {
+                if (label->isVisible() && label->text() == SettingsDialog::tr("此项不能放入顶栏"))
+                    return true;
+            }
+            return false;
+        };
+        outline->ensureWidgetVisible(exif);
+        const auto target = strip->mapToGlobal(strip->rect().center());
+        mouse(exif, QEvent::MouseButtonPress, exif->mapToGlobal(exif->rect().center()));
+        mouse(exif, QEvent::MouseMove, target);
+        check(denied(), "unavailable quick slot needs feedback");
+        key(exif, Qt::Key_Escape);
+        mouse(exif, QEvent::MouseButtonRelease, target);
+        check(!denied(), "stale quick slot feedback");
+    }
+
     for (auto *arrow : arrows) {
         if (arrow->isChecked())
             arrow->click();
@@ -100,7 +167,6 @@ inline void run(SettingsDialog *dialog, DockEditor *editor, const QDir &dir)
     check(visibleHeaders() == 4, "expected exactly four collapsed top-level rows");
     out << "pages=" << tabs.size() << " collapsed=" << visibleHeaders() << '\n';
     const auto screens = QGuiApplication::screens();
-    const QSize original = dialog->size();
     for (int i = 0; i < screens.size(); ++i) {
         auto *screen = screens.at(i);
         const auto bounds = screen->availableGeometry();

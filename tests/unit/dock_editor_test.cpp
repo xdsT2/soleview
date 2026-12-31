@@ -1,4 +1,6 @@
 #include "DockEditor.h"
+#include "DockLabels.h"
+#include "DockStyleCard.h"
 #include "DockLayout.h"
 #include "DockPalette.h"
 #include "DockPreviewBar.h"
@@ -11,6 +13,7 @@
 #include <QScrollBar>
 #include <QTemporaryDir>
 #include <QToolButton>
+#include <QTranslator>
 
 #include <cstdio>
 
@@ -20,6 +23,59 @@ namespace {
 int failures = 0;
 #define CHECK(cond) \
     do { if (!(cond)) { std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond); ++failures; } } while (0)
+
+void checkLongLabels()
+{
+    DockStyleCard card;
+    card.desc = QStringLiteral("A horizontal control strip along the bottom edge of the viewer with a longer track.");
+    CHECK(card.hasHeightForWidth());
+    CHECK(card.heightForWidth(160) > card.heightForWidth(400));
+
+    class LongZoomLabel final : public QTranslator {
+    public:
+        bool isEmpty() const override { return false; }
+        QString translate(const char *context, const char *source, const char *, int) const override
+        {
+            if (qstrcmp(context, "SettingsDialog") == 0 && qstrcmp(source, "适合 / 100%") == 0)
+                return QStringLiteral("Fit to window / Original size (100%)");
+            return {};
+        }
+    } translator;
+    QApplication::installTranslator(&translator);
+    DockEditor editor(nullptr);
+    editor.setAttribute(Qt::WA_DontShowOnScreen);
+    editor.resize(570, 900);
+    editor.show();
+    waitForEvents(35);
+    const auto *preview = editor.preview();
+    const QString key = QLatin1String(DockLayout::Key::ZoomValue);
+    const int index = preview->state().order.indexOf(key);
+    CHECK(index >= 0 && preview->cellRect(index).width()
+          > QFontMetrics(UiStyle::font(10)).horizontalAdvance(dockKeyLabel(key)));
+
+    auto *palette = editor.palette();
+    QToolButton *tile = nullptr;
+    for (auto *b : palette->findChildren<QToolButton *>()) {
+        if (b->isVisible() && b->property("dockKey").toString() != DockLayout::Key::Separator) {
+            tile = b;
+            break;
+        }
+    }
+    CHECK(tile);
+    if (tile) {
+        const auto order = editor.state().order;
+        tile->setText("Show in File Explorer");
+        for (int width : {560, 840, 560}) {
+            editor.resize(width, 900);
+            waitForEvents(35);
+            CHECK(tile->width() >= tile->fontMetrics().horizontalAdvance(tile->text())
+                                  + tile->iconSize().width() + 30);
+            CHECK(palette->rect().contains(tile->geometry()));
+            CHECK(editor.state().order == order);
+        }
+    }
+    QApplication::removeTranslator(&translator);
+}
 
 void click(QWidget *widget, QPoint global)
 {
@@ -43,6 +99,7 @@ int main(int argc, char **argv)
     if (!tmp.isValid())
         return 1;
     qputenv("SOLEVIEW_CONFIG_PATH", tmp.filePath("local.ini").toLocal8Bit());
+    checkLongLabels();
     DockEditor editor(nullptr);
     editor.setAttribute(Qt::WA_DontShowOnScreen);
     editor.resize(735, editor.sizeHint().height());

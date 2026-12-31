@@ -84,6 +84,107 @@ void checkMenuHints()
     check(copies.size() == 5, "整图、文件、画面、路径、EXIF 分别说明复制结果");
 }
 
+// 走查看器与设置预览共同使用的过滤器，检查实际显示的命令和子菜单。
+QStringList visibleCommands(const Config &cfg, const QString &parent = {}, bool live = false)
+{
+    const auto layout = cfg.appMenuLayout();
+    QStringList quick;
+    for (const auto &id : cfg.appMenuQuickActions()) {
+        if (cfg.appMenuQuickVisible(id, layout))
+            quick.append(id);
+    }
+    QStringList result;
+    const auto rows = AppMenu::bodyEntries(cfg, layout, quick, live, true);
+    for (const auto &row : rows) {
+        const QString id = QLatin1String(row.node ? row.node->id : "__borderless__");
+        if (parent.isEmpty())
+            result.append(id);
+        else if (id == parent) {
+            for (const auto *child : row.children)
+                result.append(QLatin1String(child->id));
+        }
+    }
+    return result;
+}
+
+void checkDefaultBody()
+{
+    QTemporaryDir tmp;
+    if (!tmp.isValid()) {
+        check(false, "菜单配置隔离目录");
+        return;
+    }
+    const auto modern = list({"locate_file", "select_image", "image_info", "copy_file", "copy_path",
+                              "convert_image", "print", "group_file", "parent_view", "parent_zoom",
+                              "parent_sort", "__borderless__", "always_on_top", "quit"});
+    const auto original = list({"select_image", "locate_file", "image_info", "copy_exif", "copy_path",
+                                "copy_visible", "copy_file", "__borderless__", "always_on_top",
+                                "parent_sort", "parent_view", "parent_zoom", "parent_group",
+                                "view_pano", "group_file", "about", "close_window", "quit"});
+    const QString freshPath = tmp.filePath("fresh.ini");
+    {
+        Config fresh(freshPath);
+        check(visibleCommands(fresh) == modern, "新配置正文顺序与可见性");
+        check(visibleCommands(fresh, "group_file") ==
+                  list({"copy_visible", "copy_exif", "copy_folder", "open_editor", "wallpaper", "print_preview"}),
+              "文件操作二级保留复制、编辑、壁纸、打印预览且打印不重复");
+        check(visibleCommands(fresh, "parent_view").contains("view_pano"), "浏览方式包含全景入口");
+        check(visibleCommands(fresh, {}, true).size() == modern.size() + 2
+              && visibleCommands(fresh, {}, true).contains("view_live_play")
+              && visibleCommands(fresh, {}, true).contains("view_live_export"),
+              "实况图片额外显示播放及导出");
+        check(!AppMenu::isQuickCandidate("convert_image"), "转换不扩充顶栏候选");
+    }
+    Config restart(freshPath);
+    check(visibleCommands(restart) == modern && restart.appMenuQuickActions() == AppMenu::defaultQuickActions(),
+          "新配置重开仍保留新版正文和原五格");
+    restart.setAppMenuQuickActions({"print", "settings"});
+    check(!visibleCommands(restart).contains("print") && visibleCommands(restart).contains("open_image"),
+          "替换顶栏后正文排除打印并回填打开");
+
+    const QString oldPath = tmp.filePath("existing.ini");
+    {
+        QSettings old(oldPath, QSettings::IniFormat);
+        old.setValue("config/theme", "light");  // 用过软件，但从来没改过菜单
+    }
+    {
+        Config old(oldPath);
+        check(visibleCommands(old) == original && old.appMenuLayout().parents.isEmpty()
+              && !old.settings().contains("config/appmenu/layout_order"),
+              "原有无菜单键配置仍显示原正文且不写布局");
+        check(visibleCommands(old, "group_file") ==
+                  list({"wallpaper", "copy_folder", "open_editor", "print", "print_preview"}),
+              "原有文件操作不增加转换也不移动打印");
+        auto &s = old.settings();
+        s.setValue("config/appmenu/quick_max", 6);
+        s.setValue("config/appmenu/quick_actions", "settings,print,locate_file,open_image,copy_file,copy_path");
+        s.setValue("config/appmenu/layout_order", "quit|copy_visible|image_info");
+        s.setValue("config/appmenu/layout_parent", "image_info=group_file");
+        s.setValue("config/appmenu/copy_exif", false);
+    }
+    Config custom(oldPath);
+    check(custom.appMenuQuickMax() == 6 && custom.appMenuQuickActions() ==
+              list({"settings", "print", "locate_file", "open_image", "copy_file", "copy_path"}),
+          "旧配置六格及自定义顺序保留");
+    check(visibleCommands(custom).first() == "quit" && !visibleCommands(custom).contains("copy_exif")
+          && visibleCommands(custom, "group_file").first() == "image_info"
+          && !visibleCommands(custom, "group_file").contains("convert_image")
+          && custom.settings().value("config/appmenu/layout_order").toString() == "quit|copy_visible|image_info",
+          "旧配置自定义父级、排序、开关保留且不偷偷追加可见项");
+    check(custom.resetAppMenuVisibility() && visibleCommands(custom) == modern
+          && custom.appMenuQuickActions() == AppMenu::defaultQuickActions()
+          && custom.appMenuQuickMax() == 5 && custom.settings().value("config/theme") == "light",
+          "菜单重置只恢复默认菜单");
+    custom.settings().setValue("config/appmenu/convert_image", false);
+    custom.settings().setValue("config/win_width", 1037);
+    custom.resetUserPreferences();
+    custom.settings().sync();
+    Config reset(oldPath);
+    check(visibleCommands(reset) == modern && !reset.settings().contains("config/theme")
+          && reset.settings().value("config/win_width").toInt() == 1037,
+          "全部恢复默认包含菜单，保留窗口几何");
+}
+
 void checkOutlineDrops()
 {
     using namespace AppMenu;
@@ -149,6 +250,7 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     checkOutlineDrops();
+    checkDefaultBody();
     checkMenuHints();
 
     // ------------------------------------------------------------------
@@ -168,7 +270,7 @@ int main(int argc, char **argv)
     // 2. 候选池：只收单命令，每项都有正文节点（可从正文回退 / 从正文隐藏）
     // ------------------------------------------------------------------
     QVector<AppMenu::QuickItem> pool = AppMenu::quickCandidates();
-    check(pool.size() >= 8, "候选池不少于 8 项");
+    check(pool.size() == 16, "原有 16 个顶栏候选保持不变");
     for (const AppMenu::QuickItem &item : pool) {
         const QString id = QLatin1String(item.id);
         const AppMenu::Node *node = AppMenu::find(id);
@@ -479,19 +581,9 @@ int main(int argc, char **argv)
         Config cfg(ini);
         cfg.resetAppMenuVisibility();
         const AppMenu::Layout def = cfg.appMenuLayout();
-        const auto defMain = AppMenu::sortedChildren(QStringLiteral("main"), def);
-        check(!defMain.isEmpty()
-                  && QLatin1String(defMain.first()->id) == QLatin1String("open_image"),
-              "旧配置无 layout 键：默认回落出厂结构（一级主菜单首项为打开）");
-        check(def.parents.isEmpty(), "旧配置无 layout 键：无父级覆盖");
-
-        // 全新 ini（从未写过 layout 键）同样无损回落出厂结构
-        QTemporaryDir tmpFresh;
-        Config fresh(tmpFresh.filePath(QStringLiteral("fresh.ini")));
-        const AppMenu::Layout freshLayout = fresh.appMenuLayout();
-        check(freshLayout.order.size() == AppMenu::parseLayout(QString(), QString()).order.size(),
-              "全新配置回落完整出厂顺序");
-        check(fresh.appMenuLayoutParent().isEmpty(), "全新配置 layout_parent 回落空串");
+        check(def.order == AppMenu::defaultBodyLayout().order
+              && def.parents == AppMenu::defaultBodyLayout().parents,
+              "恢复默认后采用新版正文顺序和父级");
 
         const AppMenu::Layout wanted = AppMenu::parseLayout(
             QStringLiteral("locate_file|select_image|open_image"),
@@ -530,7 +622,7 @@ int main(int argc, char **argv)
               "自由布局 / 任意配置下 settings 仍强制可见");
         cfg.resetAppMenuVisibility();
         const AppMenu::Layout reset = cfg.appMenuLayout();
-        check(reset.parents.isEmpty(), "恢复默认菜单同时清掉 layout_parent 覆盖");
+        check(reset.parents == def.parents, "恢复默认菜单清掉自定义父级覆盖并还原新版布局");
         check(QLatin1String(AppMenu::sortedChildren(QStringLiteral("main"), reset).first()->id)
                   == QLatin1String("open_image"),
               "恢复默认菜单回到出厂一级顺序");

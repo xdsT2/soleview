@@ -84,6 +84,7 @@ inline constexpr Entry kEntries[] = {
     { "copy_folder", QT_TRANSLATE_NOOP("MenuHints", "选择目标文件夹，保留原文件，不覆盖同名文件") },
     { "parent_openwith", QT_TRANSLATE_NOOP("MenuHints", "选择用于打开图片的程序") },
     { "open_editor", QT_TRANSLATE_NOOP("MenuHints", "在图像编辑器中打开当前文件") },
+    { "convert_image", QT_TRANSLATE_NOOP("MenuHints", "转换当前图片的格式、尺寸或方向，也可以添加其他图片") },
     { "print", QT_TRANSLATE_NOOP("MenuHints", "打开打印对话框，选择打印机和打印选项") },
     { "print_preview", QT_TRANSLATE_NOOP("MenuHints", "先查看图片在纸张上的大小和位置") },
     { "delete_file", QT_TRANSLATE_NOOP("MenuHints", "移入回收站。若失败，会先询问是否永久删除") },

@@ -26,7 +26,6 @@ inline constexpr int kPageCtlW = 190;
 inline constexpr int kGenContentMaxW = 660;
 inline constexpr int kGenColumnPadX = 26;
 inline constexpr int kGenCompactPadX = 24;
-inline constexpr int kGenPaneTop = 0;
 inline constexpr int kGenPaneBottom = 28;
 inline constexpr int kGenFirstGap = 18;
 inline constexpr int kGenGroupGap = 18;
@@ -39,7 +38,6 @@ inline constexpr int kGenCtrlH = 28;
 inline constexpr int kGenCompactGroupGap = 12;
 inline constexpr int kGenCompactRowH = 38;
 inline constexpr int kGenCompactFirstGap = 12;
-inline constexpr int kGenCompactPaneTop = 0;
 inline constexpr int kGenCompactThreshold = 920;
 
 } // namespace SettingsMetrics

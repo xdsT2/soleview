@@ -335,6 +335,10 @@
             <translation>開く…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>画像を変換…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>印刷プレビュー…</translation>
         </message>
@@ -3436,6 +3440,10 @@
             <translation>エクスプローラー連携の登録状態と右クリックメニューのスイッチ。</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>上部に追加できません</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>ビューアーの右クリックメニュー</translation>
         </message>
@@ -6363,6 +6371,10 @@ https://github.com/xdsT2/soleview</translation>
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>印刷ダイアログを開き、プリンターと印刷オプションを選択します</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>現在の画像の形式、サイズ、向きを変更します。他の画像も追加できます。</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>
