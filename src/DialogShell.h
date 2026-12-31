@@ -16,10 +16,16 @@
 // ---------------------------------------------------------------------------
 
 #include <QDialog>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPushButton>
+#include <QVBoxLayout>
 #include <QWidget>
+
+#include <functional>
 
 #include "UiStyle.h"
 
@@ -53,6 +59,40 @@ public:
     }
 
 protected:
+    // 普通标题栏。内容区由各弹窗追加，带图标的打印和转换页仍使用各自的布局。
+    using TitleControls = std::function<void(QWidget *, QHBoxLayout *)>;
+    QVBoxLayout *buildTitledLayout(void (QDialog::*closeAction)() = &QDialog::reject,
+                                  const TitleControls &controls = {})
+    {
+        auto *root = new QVBoxLayout(this);
+        root->setContentsMargins(0, 0, 0, 0);
+        root->setSpacing(0);
+
+        auto *bar = new QWidget(this);
+        bar->setObjectName(QStringLiteral("dlgTitleBar"));
+        bar->setFixedHeight(UiStyle::TitleBarH);
+        attachTitleBar(bar);
+        auto *row = new QHBoxLayout(bar);
+        row->setContentsMargins(18, 0, 14, 0);
+        row->setSpacing(9);
+        auto *title = new QLabel(windowTitle(), bar);
+        title->setObjectName(QStringLiteral("dlgTitle"));
+        row->addWidget(title);
+        if (controls)
+            controls(bar, row);
+        else
+            row->addStretch(1);
+
+        auto *close = new QPushButton(QStringLiteral("\u2715"), bar);
+        close->setObjectName(QStringLiteral("closeBtn"));
+        close->setFixedSize(32, 30);
+        close->setCursor(Qt::PointingHandCursor);
+        connect(close, &QPushButton::clicked, this, closeAction);
+        row->addWidget(close);
+        root->addWidget(bar);
+        return root;
+    }
+
     bool eventFilter(QObject *watched, QEvent *event) override
     {
         if (watched && watched->objectName() == QLatin1String("dlgTitleBar")) {

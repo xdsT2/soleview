@@ -47,41 +47,19 @@ PhotoFolderPanel::PhotoFolderPanel(QWidget *parent)
     setMinimumSize(680, 380);
     resize(740, 480);
 
-    auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(0);
+    auto *root = buildTitledLayout(&QDialog::hide, [this](QWidget *bar, QHBoxLayout *row) {
+        m_countLabel = new QLabel(bar);
+        m_countLabel->setObjectName(QStringLiteral("pfCount"));
+        row->addWidget(m_countLabel);
+        row->addStretch(1);
 
-    // —— 标题栏 43px ——
-    auto *titleBar = new QWidget(this);
-    titleBar->setObjectName(QStringLiteral("dlgTitleBar"));
-    titleBar->setFixedHeight(UiStyle::TitleBarH);
-    attachTitleBar(titleBar);
-    auto *tb = new QHBoxLayout(titleBar);
-    tb->setContentsMargins(18, 0, 14, 0);
-    tb->setSpacing(9);
-    auto *title = new QLabel(tr("照片文件夹"), titleBar);
-    title->setObjectName(QStringLiteral("dlgTitle"));
-    tb->addWidget(title);
-
-    m_countLabel = new QLabel(titleBar);
-    m_countLabel->setObjectName(QStringLiteral("pfCount"));
-    tb->addWidget(m_countLabel);
-    tb->addStretch(1);
-
-    m_addBtn = new QPushButton(tr("+ 添加文件夹"), titleBar);
-    m_addBtn->setObjectName(QStringLiteral("btnPrimary"));
-    m_addBtn->setFixedHeight(28);
-    m_addBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_addBtn, &QPushButton::clicked, this, &PhotoFolderPanel::addFolderRow);
-    tb->addWidget(m_addBtn);
-
-    auto *closeBtn = new QPushButton(QStringLiteral("\u2715"), titleBar);
-    closeBtn->setObjectName(QStringLiteral("closeBtn"));
-    closeBtn->setFixedSize(32, 30);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::hide);
-    tb->addWidget(closeBtn);
-    root->addWidget(titleBar);
+        m_addBtn = new QPushButton(tr("+ 添加文件夹"), bar);
+        m_addBtn->setObjectName(QStringLiteral("btnPrimary"));
+        m_addBtn->setFixedHeight(28);
+        m_addBtn->setCursor(Qt::PointingHandCursor);
+        connect(m_addBtn, &QPushButton::clicked, this, &PhotoFolderPanel::addFolderRow);
+        row->addWidget(m_addBtn);
+    });
 
     // —— 列表主体 ——
     auto *body = new QWidget(this);

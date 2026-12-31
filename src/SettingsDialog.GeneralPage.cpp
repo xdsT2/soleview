@@ -19,15 +19,8 @@ namespace {
 void populateLanguageCombo(QComboBox *combo)
 {
     combo->addItem(QObject::tr("跟随系统"), QStringLiteral("system"));
-    combo->addItem(QStringLiteral("中文(简体)"), QStringLiteral("zh_CN"));
-    combo->addItem(QStringLiteral("中文(繁體)"), QStringLiteral("zh_TW"));
-    combo->addItem(QStringLiteral("English"), QStringLiteral("en_US"));
-    combo->addItem(QStringLiteral("日本語"), QStringLiteral("ja_JP"));
-    combo->addItem(QStringLiteral("한국어"), QStringLiteral("ko_KR"));
-    combo->addItem(QStringLiteral("Français"), QStringLiteral("fr_FR"));
-    combo->addItem(QStringLiteral("Deutsch"), QStringLiteral("de_DE"));
-    combo->addItem(QStringLiteral("Español"), QStringLiteral("es_ES"));
-    combo->addItem(QStringLiteral("Русский"), QStringLiteral("ru_RU"));
+    for (const auto &option : LangRuntime::languages)
+        combo->addItem(QString::fromUtf8(option.name), QString::fromLatin1(option.code));
     // 批次23 验收钩子：SOLEVIEW_TEST_LANG_EXTRA=1（兼容 QUIKVIEW_TEST_LANG_EXTRA=1）
     if (!qEnvironmentVariableIsEmpty("SOLEVIEW_TEST_LANG_EXTRA")
         || !qEnvironmentVariableIsEmpty("QUIKVIEW_TEST_LANG_EXTRA"))

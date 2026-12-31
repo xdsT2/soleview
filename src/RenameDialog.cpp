@@ -40,29 +40,7 @@ QTableWidget#renameTable { background: @GenCardBg@; border: 1px solid @GenCardLi
     setMinimumSize(640, 480);
     resize(680, 520);
 
-    auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(0);
-
-    // —— 标题栏 43px ——
-    auto *titleBar = new QWidget(this);
-    titleBar->setObjectName(QStringLiteral("dlgTitleBar"));
-    titleBar->setFixedHeight(UiStyle::TitleBarH);
-    attachTitleBar(titleBar);
-    auto *tb = new QHBoxLayout(titleBar);
-    tb->setContentsMargins(18, 0, 14, 0);
-    tb->setSpacing(9);
-    auto *title = new QLabel(tr("重命名"), titleBar);
-    title->setObjectName(QStringLiteral("dlgTitle"));
-    tb->addWidget(title);
-    tb->addStretch(1);
-    auto *closeBtn = new QPushButton(QStringLiteral("\u2715"), titleBar);
-    closeBtn->setObjectName(QStringLiteral("closeBtn"));
-    closeBtn->setFixedSize(32, 30);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    tb->addWidget(closeBtn);
-    root->addWidget(titleBar);
+    auto *root = buildTitledLayout();
 
     // —— 内容区 ——
     auto *body = new QWidget(this);
