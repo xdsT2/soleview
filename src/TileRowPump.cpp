@@ -36,6 +36,16 @@
 namespace TileRowPump {
 namespace {
 
+// 仅检查有效 RGBA 像素，不计行尾填充。带 alpha 通道的图片仍可能完全不透明。
+bool hasTransparency(const uchar *row, int width)
+{
+    for (int x = 0; x < width; ++x) {
+        if (row[size_t(x) * 4 + 3] != 255)
+            return true;
+    }
+    return false;
+}
+
 #ifdef HAS_LIBPNG
 
 // QFile 读回调：绕开 fopen，中文路径在 Windows 上不会失配。
@@ -386,15 +396,8 @@ int PngRowPump::readRows(int want, uchar *dst, QString *err)
         png_bytep row = dst + size_t(n) * size_t(width) * size_t(channels);
         png_read_row(d->png, row, nullptr);
         ++d->rowsRead;
-        if (channels == 4 && !d->alphaSeen) {
-            // 只在首个 <255 的 alpha 前扫描；PBRMAX 这类全 255 RGBA 仍判不透明。
-            for (int x = 0; x < width; ++x) {
-                if (row[size_t(x) * 4 + 3] != 255) {
-                    d->alphaSeen = true;
-                    break;
-                }
-            }
-        }
+        if (channels == 4 && !d->alphaSeen)
+            d->alphaSeen = hasTransparency(row, width);
     }
     if (d->rowsRead >= height && !d->readEnd) {
         png_read_end(d->png, nullptr);
@@ -1557,88 +1560,65 @@ int TiffStripRowPump::readRows(int want, uchar *dst, QString *err)
             if (err) *err = QStringLiteral("tiff-strip-read-short");
             return -1;
         }
-        // alpha 汇总在统一的尾部扫描里做（与逐行扫描等价）。
-        if (channels == 4 && !d->alphaSeen) {
-            const int width = d->size.width();
-            for (int i = 0; i < n && !d->alphaSeen; ++i) {
-                const uchar *row = dst + size_t(i) * size_t(step);
-                for (int x = 0; x < width; ++x) {
-                    if (row[size_t(x) * 4 + 3] != 255) {
-                        d->alphaSeen = true;
-                        break;
-                    }
-                }
-            }
-        }
-        d->rowsRead += n;
-        return n;
-    }
-
+    } else {
 #ifdef HAS_LIBTIFF
-    if (!d->tif) {
-        d->failed = true;
-        if (err) *err = QStringLiteral("pump not open");
-        return -1;
-    }
-    const int rps = qMax(1, d->rowsPerStrip);
-    // ① 首帧预览缓存的条带逐行命中；未命中的行按条带号聚合成待解码条带。
-    //    条带号随行号单调递增，同一行的条带只入列一次。
-    QVector<int> uncachedStrips;
-    for (int i = 0; i < n; ++i) {
-        const int rowIndex = startRow + i;
-        uchar *row = dst + size_t(i) * size_t(step);
-        const int strip = rowIndex / rps;
-        auto it = d->previewCache.find(strip);
-        if (it != d->previewCache.end()) {
-            Impl::CachedStrip &cs = it.value();
-            const int inStrip = rowIndex - strip * rps;
-            const qint64 need = qint64(inStrip + 1) * qint64(step);
-            if (inStrip >= 0 && inStrip < cs.rows && need <= qint64(cs.bytes.size())) {
-                std::memcpy(row, cs.bytes.constData() + size_t(inStrip) * size_t(step),
-                            size_t(step));
-                // 整条带消费完即释放，峰值只保留尚未读到的采样条带。
-                if (inStrip + 1 >= cs.rows) {
-                    d->previewCacheBytes -= qint64(cs.bytes.size());
-                    d->previewCache.erase(it);
+        if (!d->tif) {
+            d->failed = true;
+            if (err) *err = QStringLiteral("pump not open");
+            return -1;
+        }
+        const int rps = qMax(1, d->rowsPerStrip);
+        // ① 首帧预览缓存的条带逐行命中；未命中的行按条带号聚合成待解码条带。
+        //    条带号随行号单调递增，同一行的条带只入列一次。
+        QVector<int> uncachedStrips;
+        for (int i = 0; i < n; ++i) {
+            const int rowIndex = startRow + i;
+            uchar *row = dst + size_t(i) * size_t(step);
+            const int strip = rowIndex / rps;
+            auto it = d->previewCache.find(strip);
+            if (it != d->previewCache.end()) {
+                Impl::CachedStrip &cs = it.value();
+                const int inStrip = rowIndex - strip * rps;
+                const qint64 need = qint64(inStrip + 1) * qint64(step);
+                if (inStrip >= 0 && inStrip < cs.rows && need <= qint64(cs.bytes.size())) {
+                    std::memcpy(row, cs.bytes.constData() + size_t(inStrip) * size_t(step),
+                                size_t(step));
+                    // 整条带消费完即释放，峰值只保留尚未读到的采样条带。
+                    if (inStrip + 1 >= cs.rows) {
+                        d->previewCacheBytes -= qint64(cs.bytes.size());
+                        d->previewCache.erase(it);
+                    }
+                    continue;
                 }
-                continue;
+                // 缓存项不完整：丢弃这一项，退回 libtiff 正常读，绝不拿坏行拼图。
+                d->previewCacheBytes -= qint64(cs.bytes.size());
+                d->previewCache.erase(it);
             }
-            // 缓存项不完整：丢弃这一项，退回 libtiff 正常读，绝不拿坏行拼图。
-            d->previewCacheBytes -= qint64(cs.bytes.size());
-            d->previewCache.erase(it);
+            if (uncachedStrips.isEmpty() || uncachedStrips.constLast() != strip) {
+                uncachedStrips.append(strip);
+            }
         }
-        if (uncachedStrips.isEmpty() || uncachedStrips.constLast() != strip) {
-            uncachedStrips.append(strip);
-        }
-    }
 
-    // ② 其余条带交由 decodeStripList（达阈值走多线程，否则单线程顺序解）。
-    if (!uncachedStrips.isEmpty() && !d->decodeStripList(uncachedStrips, dst, startRow, n)) {
+        // ② 其余条带交由 decodeStripList（达阈值走多线程，否则单线程顺序解）。
+        if (!uncachedStrips.isEmpty() && !d->decodeStripList(uncachedStrips, dst, startRow, n)) {
+            d->failed = true;
+            if (err) *err = QStringLiteral("tiff-scanline-read-failed");
+            return -1;
+        }
+#else
         d->failed = true;
-        if (err) *err = QStringLiteral("tiff-scanline-read-failed");
+        if (err) *err = QStringLiteral("tiff-unsupported");
         return -1;
+#endif
     }
 
-    // 本次返回的所有行统一过一遍 alpha 扫描（RGBA 头不等于真有透明像素）。
+    // 直读、预览缓存和条带解码共用同一个进度与透明度统计。
     if (channels == 4 && !d->alphaSeen) {
-        const int width = d->size.width();
-        for (int i = 0; i < n && !d->alphaSeen; ++i) {
-            const uchar *row = dst + size_t(i) * size_t(step);
-            for (int x = 0; x < width; ++x) {
-                if (row[size_t(x) * 4 + 3] != 255) {
-                    d->alphaSeen = true;
-                    break;
-                }
-            }
-        }
+        for (int i = 0; i < n && !d->alphaSeen; ++i)
+            d->alphaSeen = hasTransparency(dst + size_t(i) * size_t(step), d->size.width());
     }
     d->rowsRead += n;
     return n;
-#else
-    d->failed = true;
-    if (err) *err = QStringLiteral("tiff-unsupported");
-    return -1;
-#endif
 }
 
 bool TiffStripRowPump::readRowRange(int startRow, int rowCount, uchar *dst, QString *err)

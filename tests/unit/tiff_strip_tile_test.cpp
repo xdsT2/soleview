@@ -690,6 +690,40 @@ int main(int argc, char **argv)
         }
     }
 
+    // 分段读时，即使有 alpha 通道，也要等读到首个非 255 的像素才报告透明。
+    {
+        QImage image(17, 11, QImage::Format_RGBA8888);
+        const auto checkAlpha = [&](TileRowPump::RowPump &pump, bool transparent) {
+            QString error;
+            CHECK(pump.open(&error));
+            CHECK(pump.channels() == 4);
+            QByteArray rows(image.sizeInBytes(), 0);
+            auto *dst = reinterpret_cast<uchar *>(rows.data());
+            CHECK(pump.readRows(7, dst, &error) == 7);
+            CHECK(!pump.alphaSeen());
+            CHECK(pump.readRows(3, dst, &error) == 3);
+            CHECK(pump.alphaSeen() == transparent);
+            CHECK(pump.readRows(4, dst, &error) == 1);
+            CHECK(pump.alphaSeen() == transparent);
+            CHECK(pump.readRows(1, dst, &error) == 0);
+        };
+        for (bool transparent : {false, true}) {
+            image.fill(Qt::blue);
+            if (transparent)
+                image.setPixelColor(16, 9, QColor(30, 40, 50, 254));
+            const QString png = tmp.filePath(QStringLiteral("alpha-rows.png"));
+            CHECK(image.save(png));
+            TileRowPump::PngRowPump pngPump(png, true);
+            checkAlpha(pngPump, transparent);
+            for (int compression : {1, 5, 8}) {
+                const QString path = writeStripTiff(tmp.path(), QStringLiteral("alpha-rows.tif"),
+                    image, compression, compression == 1 ? image.height() : 3, 4, EXTRASAMPLE_UNASSALPHA);
+                TileRowPump::TiffStripRowPump pump(path);
+                checkAlpha(pump, transparent);
+            }
+        }
+    }
+
     // ---------- 4. 8bit RGBA（UNASSALPHA）透明区 ----------
     {
         const QImage img = makeRgbaPattern(400, 300);
@@ -730,17 +764,30 @@ int main(int argc, char **argv)
         bool buildReturned = false;
         bool sawEarly = false;
         QImage first;
-        QImage last;
         void add(const QImage &img)
         {
             if (calls == 0) {
                 first = img;
             }
-            last = img;
             if (!buildReturned) {
                 sawEarly = true;
             }
             ++calls;
+        }
+        void checkSparseBuild(const QString &path)
+        {
+            QString err;
+            const bool ok = TileBuilder::build(
+                path, nullptr, &err,
+                [this](const QImage &preview) { add(preview); },
+                true, QSize(1024, 768));
+            buildReturned = true;
+            CHECK(ok);
+            CHECK(err.isEmpty());
+            CHECK(sawEarly);
+            CHECK(calls >= 1);
+            CHECK(!first.isNull());
+            CHECK(first.text(QStringLiteral("soleview/previewKind")) == QLatin1String("tiff-sparse"));
         }
     };
 
@@ -752,19 +799,7 @@ int main(int argc, char **argv)
         CHECK(!path.isEmpty());
         if (!path.isEmpty()) {
             PreviewCapture cap;
-            QString err;
-            const bool ok = TileBuilder::build(
-                path, nullptr, &err,
-                [&cap](const QImage &preview) { cap.add(preview); },
-                true, QSize(1024, 768));
-            cap.buildReturned = true;
-            CHECK(ok);
-            CHECK(err.isEmpty());
-            CHECK(cap.sawEarly);
-            CHECK(cap.calls >= 1);
-            CHECK(!cap.first.isNull());
-            CHECK(cap.first.text(QStringLiteral("soleview/previewKind"))
-                  == QLatin1String("tiff-sparse"));
+            cap.checkSparseBuild(path);
             CHECK(cap.first.text(QStringLiteral("soleview/sourceWidth")) == QLatin1String("4000"));
             CHECK(cap.first.text(QStringLiteral("soleview/sourceHeight")) == QLatin1String("6007"));
             CHECK(cap.first.width() > 0 && cap.first.width() <= 1024);
@@ -808,18 +843,7 @@ int main(int argc, char **argv)
         CHECK(!path.isEmpty());
         if (!path.isEmpty()) {
             PreviewCapture cap;
-            QString err;
-            const bool ok = TileBuilder::build(
-                path, nullptr, &err,
-                [&cap](const QImage &preview) { cap.add(preview); },
-                true, QSize(1024, 768));
-            cap.buildReturned = true;
-            CHECK(ok);
-            CHECK(err.isEmpty());
-            CHECK(cap.sawEarly);
-            CHECK(!cap.first.isNull());
-            CHECK(cap.first.text(QStringLiteral("soleview/previewKind"))
-                  == QLatin1String("tiff-sparse"));
+            cap.checkSparseBuild(path);
             const int pDiff = maxPreviewDiff(cap.first, img);
             std::printf("predictor2 preview diff = %d\n", pDiff);
             CHECK(pDiff <= 10);
@@ -842,18 +866,7 @@ int main(int argc, char **argv)
         CHECK(!path.isEmpty());
         if (!path.isEmpty()) {
             PreviewCapture cap;
-            QString err;
-            const bool ok = TileBuilder::build(
-                path, nullptr, &err,
-                [&cap](const QImage &preview) { cap.add(preview); },
-                true, QSize(1024, 768));
-            cap.buildReturned = true;
-            CHECK(ok);
-            CHECK(err.isEmpty());
-            CHECK(cap.sawEarly);
-            CHECK(!cap.first.isNull());
-            CHECK(cap.first.text(QStringLiteral("soleview/previewKind"))
-                  == QLatin1String("tiff-sparse"));
+            cap.checkSparseBuild(path);
             const double cacheMiB =
                 cap.first.text(QStringLiteral("soleview/previewCacheMiB")).toDouble();
             std::printf("preview-bypass cache_mib=%.1f calls=%d\n", cacheMiB, cap.calls);
@@ -902,17 +915,7 @@ int main(int argc, char **argv)
             CHECK(!path.isEmpty());
             if (!path.isEmpty()) {
                 PreviewCapture cap;
-                QString err;
-                const bool ok = TileBuilder::build(
-                    path, nullptr, &err,
-                    [&cap](const QImage &preview) { cap.add(preview); },
-                    true, QSize(1024, 768));
-                CHECK(ok);
-                CHECK(err.isEmpty());
-                CHECK(cap.sawEarly);
-                CHECK(!cap.first.isNull());
-                CHECK(cap.first.text(QStringLiteral("soleview/previewKind"))
-                      == QLatin1String("tiff-sparse"));
+                cap.checkSparseBuild(path);
                 // 预览中心色应接近「源中心色经同一 AdobeRGB→sRGB」的结果。
                 QImage ref = img;
                 ref.setColorSpace(adobe);
@@ -949,18 +952,7 @@ int main(int argc, char **argv)
         CHECK(!path.isEmpty());
         if (!path.isEmpty()) {
             PreviewCapture cap;
-            QString err;
-            const bool ok = TileBuilder::build(
-                path, nullptr, &err,
-                [&cap](const QImage &preview) { cap.add(preview); },
-                true, QSize(1024, 768));
-            cap.buildReturned = true;
-            CHECK(ok);
-            CHECK(err.isEmpty());
-            CHECK(cap.sawEarly);
-            CHECK(!cap.first.isNull());
-            CHECK(cap.first.text(QStringLiteral("soleview/previewKind"))
-                  == QLatin1String("tiff-sparse"));
+            cap.checkSparseBuild(path);
             CHECK(cap.first.text(QStringLiteral("soleview/previewStrips"))
                   == QLatin1String("2"));
             // 首行抽样不缓存整条带，缓存字节必须是 0。
