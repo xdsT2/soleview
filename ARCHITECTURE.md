@@ -14,6 +14,9 @@
 | 无边框透明、缩放和拖窗 | [PictureWindow.cpp](src/PictureWindow.cpp) 同步窗口与位图，[ImageCanvas.cpp](src/ImageCanvas.cpp) 处理滚轮及触边时的拖动，MainWindow 用 sourceZoom 将快帧倍率换算为原图倍率 | [实窗检查](tests/tools/verify_picture_borderless.py)、[翻图升清](tests/tools/verify_repeat_navigation.py) |
 | 大型分块 TIFF 整图解码 | [TiffFullFrame.cpp](src/TiffFullFrame.cpp) 检查布局与 ICC，借用空闲解码线程。准入条件和验证方式见[图像管线](docs/IMAGE-PIPELINE.md) | `tiled-parallel.pure` |
 | 大文件夹的概览排序、分组、选中项 | [OverviewPanel.cpp](src/OverviewPanel.cpp) 按需取元数据和分批重排，[ImageProbe.cpp](src/ImageProbe.cpp) 读文件头 | `overview-probe.widgets` |
+| 普通图片与压缩包排序后选错图 | [MainWindow.cpp](src/MainWindow.cpp) 的 `refreshSortedDirectory` 保留当前图片，`syncFileViews` 更新胶片栏和总览。两处的角标文字由 [ThumbnailBadges.h](src/ThumbnailBadges.h) 提供 | `imagecache.pure`、`overview-probe.widgets` |
+| 实况照片和全景识别 | [JpegXmp.h](src/JpegXmp.h) 读取 APP1 数据。[LivePhotoMetadata.cpp](src/LivePhotoMetadata.cpp) 依次尝试旧偏移、目录和厂商标记。[PanoMetadata.cpp](src/PanoMetadata.cpp) 解析 GPano | `livephoto-meta.pure`、`livephoto-inline.smoke` |
+| 文件头字段与方向写回 | [ImageBytes.h](src/ImageBytes.h) 负责有边界检查的大小端读取。[RotateLossless.cpp](src/RotateLossless.cpp) 按主图的属性关联定位已有的 HEIF 旋转标记 | `rotate-lossless.pure`、`overview-probe.widgets` |
 
 启用 `SOLEVIEW_PERF_LOG` 时，`first-paint` 记录带图的首次绘制开始。比较两版时让进程逐个运行，固定界面语言、文件、缩放和视图模式，交替新旧顺序。先预热再看中位数，另看 `show-preview` 与 `show-full` 区分预览和全图。屏幕实际显示时间及系统重启后的冷盘延迟需要单独测量。
 
@@ -26,6 +29,7 @@
 | 通用、浏览、主题、画面信息 | [GeneralPage](src/SettingsDialog.GeneralPage.cpp)、[ViewPage](src/SettingsDialog.ViewPage.cpp)、[ThemePage](src/SettingsDialog.ThemePage.cpp)、[PicturePage](src/SettingsDialog.PicturePage.cpp) | `settings-navigation.widgets` |
 | 渲染、缓存、键盘、鼠标 | [ImagePages](src/SettingsDialog.ImagePages.cpp)、[KeyboardPage](src/SettingsDialog.KeyboardPage.cpp)、[MousePage](src/SettingsDialog.MousePage.cpp)。快捷键捕获见 [SettingsKeyCapture.h](src/SettingsKeyCapture.h) | `settings-navigation.widgets` |
 | Windows 集成、扩展、关于 | [WindowsPage](src/SettingsDialog.WindowsPage.cpp)、[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp)、[AboutPage](src/SettingsDialog.AboutPage.cpp) | `settings-navigation.widgets` |
+| 全景与实况组件的来源、安装、卸载 | [ExtensionPackage](src/ExtensionPackage.cpp) 选源，[ExtensionInstaller](src/ExtensionInstaller.cpp) 校验和安装。[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp) 为每个组件绑定独立按钮和进度 | `extension-sources.smoke`、`settings-navigation.widgets` |
 | 恢复本页默认、全部重置、导入导出 | [Reset](src/SettingsDialog.Reset.cpp)、[Transfer](src/SettingsDialog.Transfer.cpp)。普通绑定自动归集键，专用控件在所属页调用 `registerPageKey`。本页重置只更新本页的取消回滚值，保留其他页的热键草稿 | `settings-reset.pages` |
 | 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h)、[DockLabels.h](src/DockLabels.h)。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
 | 可以放在哪里、固定项、重复与移除 | [DockEdit](src/DockEdit.cpp) 计算结果，[DockLayout](src/DockLayout.cpp) 处理已存顺序及兼容 | `dock-edit.pure`、`docklayout.pure` |
@@ -53,6 +57,7 @@
 | 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`，以及 [SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
 | 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、[MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
+| 菜单的勾选和单选标记 | [MenuMark.h](src/MenuMark.h) 提供绘制函数。[StyledMenu.cpp](src/StyledMenu.cpp) 和 [AppMenuPreview.cpp](src/AppMenuPreview.cpp) 各自决定位置和选中状态 | `ctxmenu-drag.settings`、`ctxmenu-hints.settings` |
 | 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)。[StyledMenu.cpp](src/StyledMenu.cpp) 保持父子菜单的鼠标命中区域相接 | `hamburger-submenu.pure` |
 | 浏览记录和进度条回跳 | [MainWindow.History.cpp](src/MainWindow.History.cpp) 和 [BrowseHistory.h](src/BrowseHistory.h)。最近打开的文件沿用原有配置，翻页记录只在内存中保留。滑条松手时记下出发路径，同一目录或压缩包保留六处，回跳按当前排序找页码 | `zoom-assert.smoke` |
 | 按宽度阅读 | [ImageCanvas.cpp](src/ImageCanvas.cpp) 计算宽度并保留阅读位置，[MainWindow.cpp](src/MainWindow.cpp) 的 `showImage` 在预览、高清替换和翻页时应用浏览模式 | `zoom-assert.smoke`、`zoommotion.pure` |
@@ -76,7 +81,7 @@
 |---|---|---|
 | `main.cpp` | 572 | 入口、单实例双管道并行探测（共用 300ms 截止）、命令行解析（`--smoke` / `--screenshot` / `--screenshot-ui` / `--compare`）、翻译装载与后台启动预解码衔接 |
 | `MainWindow` | 12024+4819+488 + 1011 | 主窗口生命周期、看图调度和交互。右键菜单、汉堡菜单、顶栏和底栏菜单各有独立的 `MainWindow.*.cpp`。`MainWindow.Smoke.cpp` 和 `MainWindow.Probe.cpp` 用于验收 |
-| `Chrome` | 3690 + 631 (+85) | 沉浸式顶栏、动画播放条和信息浮层。`ChromePaint` 共享绘制工具，`ChromeLayoutMath.h` 定义显隐几何。三种底栏样式由 `ControlBar` 负责 |
+| `Chrome` | 3690 + 631 (+85) | 沉浸式顶栏、动画播放条和信息浮层。顶栏与 [ControlBar](src/ControlBar.cpp) 共用 [Chrome.h](src/Chrome.h) 的焦点和键盘激活规则。`ChromePaint` 共享绘制工具，`ChromeLayoutMath.h` 定义显隐几何 |
 | `PillToggle` | 234 + 63 | Apple HIG 38×22 蓝开关（滑块 18、内边距 2、无轨道描边） |
 | `PanoChip` | 102 + 28 | 主窗「360° 查看」胶囊：高 30 / 半径 15 / 12px DemiBold、`Qt::NoFocus`、悬停提亮；只在**完整球形全景图**上出现，居中贴底岛上沿 10px |
 
@@ -123,6 +128,7 @@
 | `SettingsDialog` | 9545+3658 + 756+1649 | 13 页设置，按页构建。导航、样式、重置、导入导出和验收探针分别维护。底栏布局和样式关闭即保留。详见[设置和底栏](#设置和底栏) |
 | `MetadataPanel` | 1845 + 203 | 图片信息 HUD：标题栏 + 键值栅格 + 直方图 + 「性能」分栏（`Tab` 呼出）；打印尺寸按 EXIF DPI 计算，无 DPI 时按 96 估算并标 `@96` |
 | `PhotoFolderPanel` | 252 + 37 | 照片文件夹 1–20 管理面板（`Alt+P`）：增删改排序、一键复制/移动（`Insert` / `Ctrl+Insert`） |
+| [DialogShell.h](src/DialogShell.h) | — | `buildTitledLayout` 为 Gamma、重命名和照片文件夹提供普通标题栏。各窗口保留自己的附加控件和关闭处理 |
 | `BatchRename` / `RenameDialog` | 233+44 / 297+46 | `F6` 单文件与目录批量重命名：模板变量（`{name}` / `{index}` / `{date}` / `{time}` / `{ext}`）、实时预览与冲突拦截 |
 | [PrintPreviewDialog](src/PrintPreviewDialog.cpp) / [PrintWorkflow](src/PrintWorkflow.cpp) | 打印 | Ctrl+Shift+P 预览与 Ctrl+P 共用系统确认和输出。PrintSettings 选择设备并在输出成功后记住名称，PrintLayout 计算边距，PrintRender 只在输出时转灰度 |
 | `HudShell` | 391 + 93 | 画布浮层共用外壳：磨砂底板 `HudBackdrop`、缓存投影 `HudEffect`、28×28 标题栏按钮 `HudToolButton` 与 110/85ms 开合动效；底栏 / 信息面板 / 图层面板共用同一套柔和投影 |
@@ -137,22 +143,22 @@
 
 | 模块 | 行数 | 职责 |
 |---|---|---|
-| `Config` | 1267 + 269 | QSettings INI、便携判定、快捷键与设置持久化；窗口几何 / 会话文件 / 导出导入与设置 13 页共用同一份键定义；旧槽位键一次性迁移到命令 ID |
+| `Config` | 1267 + 269 | QSettings INI、便携判定、快捷键、窗口几何与设置导入导出。普通图片和压缩包在非临时打开时调用 [recordOpenedFile](src/Config.cpp)，按各自开关更新自动收藏和最近文件 |
 | `CommandCatalog.h` | 412 | 命令注册表唯一来源：稳定 `CMD_*` ID、旧槽位与别名映射、出厂键位与可配置标记，供快捷键 / 设置页 / 冒烟探针 / CLI 共用 |
-| `LanguageRuntime.h` | 295 | 语言运行态：记录型 `QTranslator` + 管理器，支持启动装载、运行期切换、整窗重译与测试目录覆盖 |
+| [LanguageRuntime.h](src/LanguageRuntime.h) | 295 | `LangRuntime::languages` 提供设置页语言顺序、显示名和可加载语言代码。记录型 `QTranslator` 和管理器负责启动装载、运行期切换、整窗重译与测试目录覆盖 |
 | [UpdateChecker](src/UpdateChecker.cpp) / [UpdateSource](src/UpdateSource.h) | — | 启动检查默认开，优先从发布页的跳转或 JSON 获取正式版，必要时使用 API。成功后间隔 24 小时，失败后间隔 1 小时，手动检查共用在途结果。回归测试为 `update-check.local` |
 | `Wallpaper` | 23 + 4 | 设为壁纸 |
 | `UiStyle.h` | 1069 | **UI 令牌唯一来源**：颜色 / 间距 / 字号，83 条 `inline constexpr`（其中颜色 45 条）；v0.9.3 新增 `UiStyle::apple::`（含 `apple::main::`）Apple HIG 令牌层与 `polishMenu()` / `polishSubmenu()` 13px 圆角实底策略（不再调用 DWM Acrylic） |
 | `Theme.h` | 134 | 深 / 浅主题切换 |
 | `FlipProbe.h` / `PerfProbe.h` / `ThemeProbe.h` | 68 / 145 / 70 | 验收计时探针（翻图 / 打开分段 / 主题切换），环境变量开启，未开启时首判即返回，零开销 |
-| `PanoExtension` / `LivePhotoExtension` | 574+72 / 562+69 | **可选组件管理单例**：状态只认文件事实（`soleview-pano.exe` / `soleview-live.exe` + 对应版本文件），安装源优先级环境变量 → `config/ext/` → 安装目录 `components\` 本地兜底；网络下载走同址 `.sha256` 校验与原子替换 |
+| [PanoExtension](src/PanoExtension.cpp) / [LivePhotoExtension](src/LivePhotoExtension.cpp) | 574+72 / 562+69 | 两个 Manager 保留各自的文件名、进程参数和翻译上下文。共用的 [Installer](src/ExtensionInstaller.cpp) 处理安装和卸载。选源依次检查环境变量、`config/ext/` 和安装目录的 `components/` |
 | `NetworkIo` | 14 + 11 | 网络与 UNC 路径存在性/探测封装，与目录监听一起移出 GUI 线程防网络盘卡顿 |
 
 ## 子项目
 
 | 目录 | 说明 |
 |---|---|
-| `shell-ext/` | 资源管理器壳扩展：缩略图提供程序（`IThumbnailProvider`）+ 右键菜单（`IContextMenu`），纯 Win32 裸 COM，不依赖 Qt。64 位 MinGW 静态构建为主交付物（`solethumb.dll`） |
+| `shell-ext/` | 资源管理器缩略图（`IThumbnailProvider`）和右键菜单（`IContextMenu`）共用 [COM 工厂模板](shell-ext/src/module.cpp)，各自创建对应类型的对象，共用 DLL 锁计数。纯 Win32，无 Qt 依赖，主交付物是 64 位 MinGW 静态构建的 `solethumb.dll` |
 | `src/pano/` | **360° 全景查看器**：独立可执行目标 `soleview-pano.exe`（在根目录 `CMakeLists.txt` 定义；`PanoGlobe` 每像素反投视线求经纬 + 双线性采样、`PanoWindow` 交互 + 底部 HUD），支持标准等距柱状图及 `.hdr`/`.exr` 全景与 16K（2GB）大图。链接 `Qt6::Widgets`、`Qt6::Network` 与可选 `OpenEXR`（复用主程序 `HdrPreview` / `HdrExrDecode`），**不引第三方全景库、不用 OpenGL**：软件光栅，交互期半分辨率、停手 120ms 补全分辨率 |
 | `src/live/` | **实况照片查看器**：独立可执行目标 `soleview-live.exe`（`LiveVideoDecoder`、`LiveWindow`），支持苹果 Live Photo 与安卓 Motion Photo 的播放控制、逐帧浏览与按帧选存；链接 `Qt6::Widgets`、`Psd`（复用 `ZipArchive` / miniz）及 Windows Media Foundation 系统导入库（零新增 DLL，解码失败时回落 `PATH` 里的 `ffmpeg.exe`） |
 | `shared/` | 跨目标共享头（`sole_config_keys.h`），统一主程序与辅助工具配置键口径 |
@@ -180,12 +186,12 @@
 
 ## 「单一来源」硬规则
 
-1. **版本号**：只有 `CMakeLists.txt` 的 `project(VERSION ...)`。它生成 `SOLEVIEW_VERSION` 宏（并保留 `QUIKVIEW_VERSION` 兼容别名），`setApplicationVersion()` 与「关于」对话框都读这个宏，不再各写各的字面量。文档侧（README / ROADMAP / CHANGELOG / 本文）的版本口径以 tag 与 `发布产物/README.md` 的发布状态为准，不自行推断。
+1. **版本号**由 `CMakeLists.txt` 的 `project(VERSION ...)` 定义。[AppVersion.h](src/AppVersion.h) 统一处理 `SOLEVIEW_VERSION` 缺失时的旧宏 `QUIKVIEW_VERSION` 和缺省值。`setApplicationVersion()` 与「关于」使用同一版本。文档以 tag 和 `发布产物/README.md` 的发布状态为准。
 2. **UI 令牌**：只有 `src/UiStyle.h`。QSS 里写 `@Token@` 占位符，运行时由 `withColorTokens()` 替换成常量——界面代码不出现裸色值。
 3. **翻译**：只有 `translations/*.ts`，运行时编译成 `.qm` 由 `QTranslator` 装载；中文（简体）是源语言，不额外装载。
 4. **图标**：只有 `src/AppIcon.cpp` 的映射表。`resources/icons/fluent/` 里的 SVG 由 `tools/install-fluent-icons.py` 依该表复制、`resources/ui.qrc` 的登记段也由它生成——不要在页面里各自拼路径，也不要手工往 qrc 里加图标，更不要把一个家族的多档尺寸全塞进来。
 5. **压缩包虚拟路径**：只有 `src/ArchiveStore.cpp`。包内条目的路径一律是 **包文件的绝对路径 + `/` + 包内条目名**（例：`E:/comics/book.cbz/001.jpg`）——这样 `QFileInfo(path).fileName()` 就是条目名，胶片栏 / 标题 / 缩略图的既有代码不必为虚拟路径另写取名逻辑，`lastIndexOf('/')` 之前就是包路径。**禁止**各模块自行拼 `包 + 分隔符 + 条目`，或用 `:`、`::`、「包名 + 空格」之类自造写法（详见 `ArchiveStore.h` 顶部注释）。
-6. **组件状态**：只有 `src/PanoExtension.cpp` 与 `src/LivePhotoExtension.cpp`。装没装只看文件事实（`soleview-pano.exe` + `pano-version.txt` 首行 / `soleview-live.exe` + `live-version.txt` 首行），「装上了」不看配置、不看注册表；版本口径与主程序同一个 `project(VERSION)`，安装向导写版本文件也用它。设置页、主窗入口、右键菜单统一向 `PanoExt::Manager::instance().status()` 与 `LivePhotoExt::Manager::instance().status()` 取状态，不各自拼判断。
+6. **组件状态**统一由 [ExtPackage::Installer::status()](src/ExtensionInstaller.cpp) 判断。全景与实况分别检查 `soleview-pano.exe` 和 `soleview-live.exe`，从对应的 `pano-version.txt` 或 `live-version.txt` 首行读版本。安装向导与主程序沿用同一个 `project(VERSION)`。设置页、主窗和右键菜单都通过 `PanoExt::Manager::instance().status()` 或 `LivePhotoExt::Manager::instance().status()` 读取，各实例独立维护请求、超时与进度。
 
 ## 依赖清单
 
