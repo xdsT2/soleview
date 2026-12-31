@@ -10,6 +10,7 @@
 #include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QToolTip>
@@ -34,9 +35,6 @@ constexpr int kQuickSepGap    = 5;   // 分隔线上下留白（原型 .sv-menu-
 constexpr int kQuickReserve   = kQuickAreaH + 2 * kQuickSepGap + kQuickSepBelow; // 60
 constexpr int kQuickBtnRadius = 8;   // 反馈底圆角（原型 8px）
 constexpr int kFocusRing      = 2;   // 键盘焦点内框
-// 按下底：统一 Apple HIG 色阶。
-inline QColor quickPressedBg() { return HudStyle::press(); }
-
 // —— 顶部快捷区占位控件（#92 2026-12-09 治本）——
 // 此前用 `QMenu#ctxQuickMenu { padding-top: 72px }` 给快捷区腾高度：Qt 的
 // QStyleSheetStyle 对**不对称** padding 有双重计高缺陷——actionGeometry 已含
@@ -128,15 +126,7 @@ void CtxMenu::setQuickActions(const QList<QAction *> &acts)
     // 占位永远在最顶部（本函数可能在正文 addAction 之后才调用，见
     // MainWindow::buildContextMenu 末尾的 setQuickActions(quick)）。
     ensureQuickSpacer();
-    // 正文行最小宽按**实际格数**算：让正文行和快捷区同宽，同时适配 #115 的
-    // Apple 紧凑格宽（5 格最小 228px，245px 菜单下均分铺满）。
-    const int cells = int(acts.size());
-    const int quickRowW = 2 * kMenuPadX + cells * kQuickMinBtnW
-                          + (cells - 1) * kQuickGap;
-    const QList<QAction *> current = actions();
-    const int content = contentWidth(current, hasShortcutColumn(current),
-                                     hasArrowColumn(current));
-    const int targetW = qMax(qMax(m_minWidth, content), quickRowW);
+    const int targetW = qMax(qMax(m_minWidth, contentWidth(actions())), minimumQuickWidth());
     // 全局 QSS 的 QMenu padding(4*2) + item 左右 padding(26+12) 会叠加在 item
     // min-width 上；扣掉这段装饰宽，正文行右缘才与 6px 视觉胶囊右缘对齐。
     const int minItemW = qMax(0, targetW - 8 - 38);
@@ -182,6 +172,17 @@ void CtxMenu::removeQuickSpacer()
     // widget/rect，下一拍释放最稳。
     removeAction(spacer);
     spacer->deleteLater();
+}
+
+int CtxMenu::minimumQuickWidth() const
+{
+    // 中文五格沿用原宽。长译名按实际字体给每格留足空间，仍然等分。
+    const QFontMetrics fm(UiStyle::font(10));
+    int cell = kQuickMinBtnW;
+    for (const auto *action : m_quick)
+        cell = qMax(cell, fm.horizontalAdvance(displayQuickLabel(action)) + 4);
+    const int count = int(m_quick.size());
+    return 2 * kMenuPadX + count * cell + qMax(0, count - 1) * kQuickGap;
 }
 
 int CtxMenu::quickBodyTop() const
@@ -265,6 +266,8 @@ void CtxMenu::leaveEvent(QEvent *event)
 
 bool CtxMenu::event(QEvent *event)
 {
+    if (event->type() == QEvent::Hide)
+        m_quickHover = m_quickPressed = m_quickFocus = -1;
     if (event->type() == QEvent::ToolTip && !m_quick.isEmpty()) {
         auto *help = static_cast<QHelpEvent *>(event);
         if (help->pos().y() < quickBodyTop()) {
@@ -281,9 +284,7 @@ bool CtxMenu::event(QEvent *event)
             const QString description = itemHint(action);
             if (!description.isEmpty())
                 text += u'\n' + description;
-            QVector<QRect> cells;
-            quickGeometry(&cells, nullptr);
-            showMenuTip(help, text, cells.at(index));
+            showMenuTip(help, text, quickButtonRect(index));
             return true;
         }
     }
@@ -293,24 +294,21 @@ bool CtxMenu::event(QEvent *event)
 void CtxMenu::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_quick.isEmpty()) {
-        if (event->pos().y() < quickBodyTop()) {
-            const int idx = quickIndexAt(event->pos());
-            if (m_quickHover != idx) {
-                m_quickHover = idx;
-                // 只在 Qt 发送悬停提示事件时显示说明，遵守应用的“关闭提示”设置。
-                QToolTip::hideText();
-                update();
-            }
-            setActiveAction(nullptr);   // 悬停快捷区时不亮正文行
-            m_keyboardNavigation = false;
-            update();
+        const int top = quickBodyTop();
+        const bool inStrip = event->pos().y() < top;
+        const int hover = inStrip ? quickIndexAt(event->pos()) : -1;
+        if (m_quickHover != hover || m_quickFocus >= 0) {
+            m_quickHover = hover;
+            m_quickFocus = -1;
+            QToolTip::hideText();
+            update(0, 0, width(), top);
+        }
+        if (inStrip) {
+            if (activeAction())
+                setActiveAction(nullptr);
+            trackPointer(nullptr);
             event->accept();
             return;
-        }
-        if (m_quickHover != -1) {
-            m_quickHover = -1;
-            QToolTip::hideText();
-            update();
         }
     }
     StyledMenu::mouseMoveEvent(event);
@@ -318,10 +316,13 @@ void CtxMenu::mouseMoveEvent(QMouseEvent *event)
 
 void CtxMenu::mousePressEvent(QMouseEvent *event)
 {
+    m_quickFocus = m_quickHover = -1;
     if (!m_quick.isEmpty() && event->button() == Qt::LeftButton) {
         const int idx = quickIndexAt(event->pos());
         if (idx >= 0 && m_quick.at(idx)->isEnabled()) {
-            m_quickPressed = idx;
+            trackPointer(nullptr);
+            m_pressedAction.clear();
+            m_quickHover = m_quickPressed = idx;
             update();
             event->accept();
             return;
@@ -331,7 +332,7 @@ void CtxMenu::mousePressEvent(QMouseEvent *event)
         m_quickPressed = -1;
         update();
     }
-    QMenu::mousePressEvent(event);
+    StyledMenu::mousePressEvent(event);
 }
 
 void CtxMenu::mouseReleaseEvent(QMouseEvent *event)
@@ -343,16 +344,19 @@ void CtxMenu::mouseReleaseEvent(QMouseEvent *event)
         if (event->button() == Qt::LeftButton
             && quickButtonRect(pressed).contains(event->pos())) {
             triggerQuick(pressed);
-            event->accept();
-            return;
         }
+        // 快捷按钮按下后移出取消，不把这次松开交给另一行执行。
+        event->accept();
+        return;
     }
-    QMenu::mouseReleaseEvent(event);
+    StyledMenu::mouseReleaseEvent(event);
 }
 
 void CtxMenu::keyPressEvent(QKeyEvent *event)
 {
     m_keyboardNavigation = true;
+    m_quickHover = m_quickPressed = -1;
+    m_pressedAction.clear();
     update();
     // —— 焦点在快捷区：左右切换、下进正文、回车/空格触发 ——
     if (m_quickFocus >= 0 && !m_quick.isEmpty()) {
@@ -446,31 +450,28 @@ QSize CtxMenu::sizeHint() const
         return StyledMenu::sizeHint();
     }
     const QList<QAction *> acts = actions();
-    const int content = contentWidth(acts, hasShortcutColumn(acts), hasArrowColumn(acts));
-    // 快捷区一行所需宽度（按实际格数，窄窗下不被正文行宽挤压）。
-    const int quickRowW = 2 * kMenuPadX + int(m_quick.size()) * kQuickMinBtnW
-                          + (int(m_quick.size()) - 1) * kQuickGap;
+    const int content = contentWidth(acts);
     QSize sh = QMenu::sizeHint();
     // 1~5 格：宽度按内容定（快捷行 / 正文最宽行 / m_minWidth 三者取大），
     // **不**套用 QMenu::sizeHint().width() 下限——带 QSS 单侧 padding 且只剩 1 格时
     // Qt 会把宽度算成两倍（实测 1 格 508px vs 正文 256px）。
-    sh.setWidth(qMax(qMax(m_minWidth, content), quickRowW));
+    sh.setWidth(qMax(qMax(m_minWidth, content), minimumQuickWidth()));
     // 高度仍走 #85 底线：不压到 QMenu::sizeHint().height() 以下，否则 Qt 的命中
     // 测试会丢掉底部行。
     const int bottom = rowsBottom(acts);
-    const int qtHeight = QMenu::sizeHint().height();
+    const int qtHeight = sh.height();
     sh.setHeight(bottom > 0 ? qMax(qtHeight, bottom + StyledMenu::kMenuPadX) : qtHeight);
     return sh;
 }
 
 void CtxMenu::paintEvent(QPaintEvent *event)
 {
-    Q_UNUSED(event);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     paintBackground(p);
-    paintQuickArea(p);
-    paintRows(p);
+    if (event->rect().top() < quickBodyTop())
+        paintQuickArea(p);
+    paintRows(p, event->rect());
 }
 
 void CtxMenu::paintQuickArea(QPainter &p)
@@ -483,25 +484,20 @@ void CtxMenu::paintQuickArea(QPainter &p)
     const QColor colText = HudStyle::text();
     const QColor colDisabled = HudStyle::tertiary();
     const QColor colDanger = HudStyle::danger();
-    const QColor colHover = HudStyle::hover();
-    const QPoint cursor = mapFromGlobal(QCursor::pos());
+
 
     QVector<QRect> btns;
     int sepBelowY = -1;
     quickGeometry(&btns, &sepBelowY);
-    const int hoverIdx = m_keyboardNavigation ? -1
-                        : (m_quickHover >= 0 ? m_quickHover
-                                             : quickIndexAt(cursor));
+    const int hoverIdx = m_keyboardNavigation ? -1 : m_quickHover;
     for (int i = 0; i < m_quick.size(); ++i) {
         QAction *qa = m_quick.at(i);
         const QRect r = btns.at(i);
         const bool enabled = qa->isEnabled();
         const bool danger = hasFlag(qa, kDangerProp);
         QColor bg;
-        if (i == m_quickPressed && enabled) {
-            bg = quickPressedBg();
-        } else if (i == hoverIdx && enabled) {
-            bg = danger ? HudStyle::dangerSoft() : colHover;
+        if (i == hoverIdx && enabled) {
+            bg = i == m_quickPressed ? UiStyle::feedback::press() : UiStyle::feedback::hover();
         }
         if (bg.isValid()) {
             QPainterPath bgPath;

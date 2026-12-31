@@ -3,6 +3,7 @@
 #include <QFontMetrics>
 #include <QHash>
 #include <QMenu>
+#include <QPointer>
 #include <QRect>
 
 #include "UiStyle.h"
@@ -28,7 +29,7 @@ class QPainter;
 //   - 16px 线性图标（MenuIcons）+ 14px 标签 + 12px 右对齐快捷键列（最小 76px）；
 //   - 勾选用勾、单选用实心圆点，画在快捷键列左侧的独立位置；
 //   - 正文键盘选中与悬停共用行底色；
-//   - 危险行（删除）：图标危险色、悬停低饱和危险底，文字保持中性；
+//   - 悬停与按下使用两档中性灰，危险命令保留红色图标与文字；
 //   - 禁用行灰色并跳过键盘导航（QMenu 原生已跳过）。
 // 显示标签/图标/快捷键通过 QAction 动态属性给定，不改动动作本体文字，
 // 因此同一 QAction 挂到其他菜单不受本设计影响。
@@ -76,23 +77,21 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
 
     // 子类扩展点：非正文动作（CtxMenu 用它跳过顶部快捷区占位）。
     // 所有遍历 actions() 的位置（绘制/几何/sizeHint/键盘/tooltip）都必须尊重它。
     virtual bool isNonBodyAction(const QAction *action) const;
-    bool hasShortcutColumn(const QList<QAction *> &actions) const;
-    bool hasArrowColumn(const QList<QAction *> &actions) const;
-    // 与 paintEvent 同口径复算行内列宽预算；返回需要提示的完整文本，未截断返回空串。
-    QString actionToolTip(const QAction *action, const QRect &row,
-                          bool shortcutCol, bool arrowCol,
-                          const QFontMetrics &fmL, const QFontMetrics &fmS) const;
+    QString actionToolTip(const QAction *action, const QFontMetrics &fmL,
+                          const QFontMetrics &fmS) const;
     // 正文最宽行所需宽度（含外框内边距）；与 paintEvent 的列预算同源。
-    int contentWidth(const QList<QAction *> &actions, bool shortcutCol, bool arrowCol) const;
+    int contentWidth(const QList<QAction *> &actions) const;
     // 末条动作行下沿（+1），高度底线用。
     int rowsBottom(const QList<QAction *> &actions) const;
     void paintBackground(QPainter &painter) const;
-    void paintRows(QPainter &painter);
+    void paintRows(QPainter &painter, const QRect &dirty);
     void refreshToolTips();
     // 子类扩展样式（CtxMenu 的快捷区 item min-width）；与基类 padding/行高合并。
     void setStyleExtra(const QString &extra);
@@ -103,6 +102,9 @@ protected:
 
     Presentation m_presentation;
     bool m_keyboardNavigation = false;
+    void trackPointer(QAction *action);
+    QPointer<QAction> m_hoverAction;
+    QPointer<QAction> m_pressedAction;
     struct ItemText {
         QString hint;
         QString icon;

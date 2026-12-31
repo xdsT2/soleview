@@ -56,16 +56,16 @@
 | 全部收起后查找框与快捷栏的位置 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 中 `leftLay` 将剩余高度交给列表视口，`bodyLay` 把空白留在行下方 | `ctxmenu-drag.settings` 的 `foldall` 场景 |
 | 四个折叠标题的高度和间距 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 中 `kOutlineHeaderHeight`、`kOutlineCardGap` 和 `drawOutlineCard`。首个间距还要考虑一级标题是否可见 | `ctxmenu-drag.settings` 中的 `headers` 坐标检查 |
 | 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`。[SettingsDialog.cpp](src/SettingsDialog.cpp) 让正文跟随滚动视口布局，[SettingsDialog.Window.cpp](src/SettingsDialog.Window.cpp) 在调整大小结束后切换紧凑模式 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
-| 新配置与恢复默认菜单 | [MenuCatalog.h](src/MenuCatalog.h) 的 `defaultBodyLayout` 和 `kBodyDefaults` 给出正文差异。[Config.cpp](src/Config.cpp) 只在空配置、恢复默认菜单或全部重置时写入。已有配置缺少菜单键时仍沿用旧布局，顶栏独立维护 | `ctxmenu-quick.pure`、`ctxmenu-drag.settings` |
+| 新配置与恢复默认菜单 | [MenuCatalog.h](src/MenuCatalog.h) 中的 `kDefaultItems` 定义一级和二级的顺序、父级、分段，`kBodyDefaults` 定义开关差异。普通图片保留原五格，正文 13 行含退出。[Config.cpp](src/Config.cpp) 的 `seedDefaultMenu` 仅在空配置、恢复默认菜单或全部重置时写入 `config/appmenu/grouped_submenus`。缺少此键的配置保留既有文件子菜单和顺序 | `ctxmenu-quick.pure`、`ctxmenu-drag.settings` |
 | 右键图片转换与批量转换 | [MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) 只传当前已显示的磁盘文件，Ctrl+T 和汉堡菜单仍传目录队列。两者经 [MainWindow.cpp](src/MainWindow.cpp) 的 `openImageConverter` 打开 [BatchConvertDialog](src/BatchConvertDialog.cpp) | `chrome_popup.ctxmenu_default_grouping`、`batch-convert.widgets` |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
-| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h) 的 `bodyEntries` 同时供 [设置预览](src/SettingsDialog.MenuPreview.cpp) 和 [查看器](src/MainWindow.ContextMenu.cpp) 使用 | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
-| 菜单的勾选和单选标记 | [MenuMark.h](src/MenuMark.h) 提供绘制函数。[StyledMenu.cpp](src/StyledMenu.cpp) 和 [AppMenuPreview.cpp](src/AppMenuPreview.cpp) 各自决定位置和选中状态 | `ctxmenu-drag.settings`、`ctxmenu-hints.settings` |
-| 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp)。[StyledMenu.cpp](src/StyledMenu.cpp) 保持父子菜单的鼠标命中区域相接 | `hamburger-submenu.pure` |
+| 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h) 的 `visibleQuickIds` 和 `bodyEntries` 同时供 [设置预览](src/SettingsDialog.MenuPreview.cpp) 和 [查看器](src/MainWindow.ContextMenu.cpp) 使用。[MainWindow.cpp](src/MainWindow.cpp) 的 `appMenuContext` 提供实况、GIF、全景和无边框状态。预览按实际显示的快捷按钮和正文行计数 | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
+| 菜单的勾选和单选标记 | [MenuMark.h](src/MenuMark.h) 绘制勾和单选点。[MenuRowColumns.h](src/MenuRowColumns.h) 统一菜单测宽、提示、绘制和 [预览](src/AppMenuPreview.cpp) 的文字、按键和标记列 | `ctxmenu-width.pure`、`ctxmenu-hints.settings` |
+| 汉堡菜单和顶栏子菜单 | [MainWindow.Hamburger.cpp](src/MainWindow.Hamburger.cpp)、[MainWindow.TopMenus.cpp](src/MainWindow.TopMenus.cpp) 共用 [StyledMenu.cpp](src/StyledMenu.cpp)。`trackPointer` 按 Qt 实际命中行更新高亮，键盘导航沿用原生选中项。常规行内空移跳过重复绘制，保留父子层间的移动判断 | `hamburger-submenu.pure`、`ctxmenu-width.pure` |
 | 浏览记录和进度条回跳 | [MainWindow.History.cpp](src/MainWindow.History.cpp) 和 [BrowseHistory.h](src/BrowseHistory.h)。最近打开的文件沿用原有配置，翻页记录只在内存中保留。滑条松手时记下出发路径，同一目录或压缩包保留六处，回跳按当前排序找页码 | `zoom-assert.smoke` |
 | 按宽度阅读 | [ImageCanvas.cpp](src/ImageCanvas.cpp) 计算宽度并保留阅读位置，[MainWindow.cpp](src/MainWindow.cpp) 的 `showImage` 在预览、高清替换和翻页时应用浏览模式 | `zoom-assert.smoke`、`zoommotion.pure` |
 | 实况与全景入口 | [MainWindow.Live.cpp](src/MainWindow.Live.cpp) 负责播放和避让底栏、胶片栏。[LivePlayback.cpp](src/LivePlayback.cpp) 与 [LiveStream.cpp](src/live/LiveStream.cpp) 通过标准流控制播放和定位，共享内存只存一帧。结束、切图或 Esc 清除画布覆盖层 | `livephoto-inline.smoke`、`chromelayout.pure` |
-| 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure` |
+| 右键和汉堡菜单的悬停说明 | [MenuHints.h](src/MenuHints.h) 按命令 ID 查文案，菜单和快捷格分别在 `StyledMenu.cpp`、`CtxMenu.cpp` 处理 ToolTip。提示在窄屏下优先沿标点换行。新增文案同步 `translations/` | `ctxmenu-hints.settings`、`ctxmenu-width.pure`、`ctxmenu-width.hidpi` |
 | 快捷键提示随改绑或停用更新 | `MainWindow::applyShortcutConfig` 安装按键，[MainWindow.MenuShortcuts.cpp](src/MainWindow.MenuShortcuts.cpp) 读取绑定。菜单和设置预览只读取显示值 | `ctxmenu-hints.settings` |
 
 悬停和释放共用一次落点判断规则。拖动期间不落盘，成功释放后只提交一次。快捷项回正文时，移出快捷格与新位置一起保存。设置页重建后用命令 ID 找回原行。

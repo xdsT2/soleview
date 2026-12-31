@@ -96,6 +96,7 @@ private:
     // 以正文行布局为唯一真源，保证绘制/命中/正文三者严格一致）。
     void quickGeometry(QVector<QRect> *buttons, int *sepBelowY) const;
     int quickBodyTop() const;
+    int minimumQuickWidth() const;
     int quickIndexAt(const QPoint &pos) const;
     void paintQuickArea(QPainter &painter);
     // 快捷区占位动作的创建 / 置顶 / 摘除（setQuickActions 内部维护）。

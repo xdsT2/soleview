@@ -45,9 +45,8 @@ public:
         bool isGroup = false;  // 此行为父级（→ 展开二级）
         bool separator = false; // 在行顶画 1px 分段线（一段的首行）
         bool quick = false;     // 顶部快捷格，与正文行共用定位与焦点
-        bool checked = false;  // 勾选（布尔）
-        bool radioOn = false;  // 互斥单选点亮（iconCheck 点）
-        bool radioOff = false; // 互斥单选熄灭（空圆圈）
+        bool checked = false;  // 仅当前选中项绘制标记
+        bool radio = false;    // 互斥项用圆点，独立开关用勾
         bool enabled = true;   // 命令禁用（无图等）
     };
 
@@ -91,6 +90,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
     bool event(QEvent *event) override;
@@ -110,7 +110,7 @@ private:
     };
     void rebuildGeometry();
     int rowAt(const QPoint &pos) const;
-    void repaintActive();               // 只重绘画到激活行的区域
+    void repaintActive();
     void openPopupAt(int row);          // 由分组行打开二级浮层（先算好位置）
     void closePopupKeepActive();        // 关二级，保留一级焦点
     void closePopup();                  // 关二级并让出焦点
@@ -120,13 +120,14 @@ private:
     void activateCurrent();             // Enter/Space：分组开二级，叶子定位
     void relocalize(const QString &id); // 定位：滚动大纲+（关二级）
 
-    // —— 内部二级浮层（独立顶层座位，menuSurface 同款外观）——
+    // Qt::Popup 保留独立窗口坐标，生命周期随预览控件。
     class Popup;
     Popup *m_popup = nullptr;
 
     QVector<Row> m_rows;
     QHash<QString, QVector<Row>> m_children;   // 一级分组 id → 二级行
     QString m_expandedId;               // 当前打开的二级组 id
+    QString m_pressedId;
     QString m_activeId;                 // 一级当前定位行（聚焦/键盘）
     QString m_hoverId;                  // 鼠标悬停行
     bool m_popupClosing = false;        // 主动关浮层时抑制 Hide 回调
@@ -157,15 +158,15 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *) override;
+    void mouseReleaseEvent(QMouseEvent *) override;
     void mouseMoveEvent(QMouseEvent *) override;
     void leaveEvent(QEvent *) override;
     void keyPressEvent(QKeyEvent *) override;
 
 private:
-    void rebuildGeom();
-    void repaintRow(int i);
     AppMenuPreview *m_owner;
     QVector<Row> m_rows;
+    QString m_pressedId;
     QString m_activeId;
     QVector<QRect> m_rowsRect;
     QFont m_labelFont, m_shortcutFont;

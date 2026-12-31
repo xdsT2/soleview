@@ -3,6 +3,98 @@
         <context>
         <name>AppMenu</name>
         <message>
+            <source>打开</source>
+            <translation>열기</translation>
+        </message>
+        <message>
+            <source>复制</source>
+            <translation>복사</translation>
+        </message>
+        <message>
+            <source>重命名</source>
+            <translation>이름 변경</translation>
+        </message>
+        <message>
+            <source>设置</source>
+            <translation>설정</translation>
+        </message>
+        <message>
+            <source>置顶</source>
+            <translation>맨 위로</translation>
+        </message>
+        <message>
+            <source>信息</source>
+            <translation>정보</translation>
+        </message>
+        <message>
+            <source>定位</source>
+            <translation>위치</translation>
+        </message>
+        <message>
+            <source>路径</source>
+            <translation>경로</translation>
+        </message>
+        <message>
+            <source>复制文件</source>
+            <translation>파일 복사</translation>
+        </message>
+        <message>
+            <source>左转</source>
+            <translation>왼쪽 회전</translation>
+        </message>
+        <message>
+            <source>右转</source>
+            <translation>오른쪽 회전</translation>
+        </message>
+        <message>
+            <source>原大</source>
+            <translation>원본 크기</translation>
+        </message>
+        <message>
+            <source>适合</source>
+            <translation>맞춤</translation>
+        </message>
+        <message>
+            <source>打印</source>
+            <translation>인쇄</translation>
+        </message>
+        <message>
+            <source>壁纸</source>
+            <translation>배경</translation>
+        </message>
+        <message>
+            <source>重命名…</source>
+            <translation>이름 바꾸기…</translation>
+        </message>
+        <message>
+            <source>播放实况 / 逐帧选存</source>
+            <translation>모션 포토 재생 / 프레임 저장</translation>
+        </message>
+        <message>
+            <source>导出动态视频…</source>
+            <translation>동영상 내보내기…</translation>
+        </message>
+        <message>
+            <source>浏览与排序</source>
+            <translation>탐색 및 정렬</translation>
+        </message>
+        <message>
+            <source>打印与预览</source>
+            <translation>인쇄 및 미리 보기</translation>
+        </message>
+        <message>
+            <source>图片操作</source>
+            <translation>이미지 작업</translation>
+        </message>
+        <message>
+            <source>另存为…</source>
+            <translation>다른 이름으로 저장…</translation>
+        </message>
+        <message>
+            <source>播放 GIF / 逐帧选存</source>
+            <translation>GIF 재생 / 프레임 저장</translation>
+        </message>
+        <message>
             <source>下一张</source>
             <translation>다음 이미지</translation>
         </message>
@@ -248,7 +340,7 @@
         </message>
         <message>
             <source>复制更多</source>
-            <translation>기타 복사 대상</translation>
+            <translation>기타 복사 옵션</translation>
         </message>
         <message>
             <source>打开方式</source>
@@ -4610,8 +4702,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>%1개 그룹</translation>
         </message>
         <message>
-            <source>%1 个项目</source>
-            <translation>%1개 항목</translation>
+            <source>正文直达 %1 项</source>
+            <translation>바로 실행 %1개</translation>
         </message>
         <message>
             <source>%1 项匹配</source>
@@ -5345,6 +5437,134 @@ https://github.com/xdsT2/soleview</translation>
             <source>仅影响打印输出，预览保持彩色</source>
             <translation>미리보기는 컬러로 유지됩니다</translation>
         </message>
+        <message>
+            <source>支持拖拽排序与跨级升降</source>
+            <translation>드래그로 순서와 단계 변경</translation>
+        </message>
+        <message>
+            <source>顶栏 5 格</source>
+            <translation>상단 5칸</translation>
+        </message>
+        <message>
+            <source>6 格</source>
+            <translation>6칸</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏上限</source>
+            <translation>상단 표시 개수</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏</source>
+            <translation>빠른 실행 모음</translation>
+        </message>
+        <message>
+            <source>%1 / %2 格</source>
+            <translation>%1 / %2칸</translation>
+        </message>
+        <message>
+            <source>点选或拖入替换</source>
+            <translation>클릭 또는 끌어서 교체</translation>
+        </message>
+        <message>
+            <source>点击添加</source>
+            <translation>클릭하여 추가</translation>
+        </message>
+        <message>
+            <source>点击命令定位设置，点击分组展开子菜单</source>
+            <translation>명령을 클릭하면 설정으로 이동하고 그룹을 클릭하면 하위 메뉴가 열립니다.</translation>
+        </message>
+        <message>
+            <source>已在顶栏</source>
+            <translation>상단에 있음</translation>
+        </message>
+        <message>
+            <source>一级显示</source>
+            <translation>바로 실행</translation>
+        </message>
+        <message>
+            <source>固定</source>
+            <translation>고정</translation>
+        </message>
+        <message>
+            <source>升一级</source>
+            <translation>위로</translation>
+        </message>
+        <message>
+            <source>放顶栏</source>
+            <translation>상단 고정</translation>
+        </message>
+        <message>
+            <source>还原</source>
+            <translation>복원</translation>
+        </message>
+        <message>
+            <source>已关闭</source>
+            <translation>꺼짐</translation>
+        </message>
+        <message>
+            <source>替换</source>
+            <translation>교체</translation>
+        </message>
+        <message>
+            <source>移出快捷栏</source>
+            <translation>빠른 실행 모음에서 제거</translation>
+        </message>
+        <message>
+            <source>+ 余 %1</source>
+            <translation>+ %1칸</translation>
+        </message>
+        <message>
+            <source>未选择快捷项时将隐藏整行</source>
+            <translation>항목이 없으면 빠른 실행 모음이 숨겨집니다.</translation>
+        </message>
+        <message>
+            <source>替换 %1</source>
+            <translation>%1 교체</translation>
+        </message>
+        <message>
+            <source>将 %1 放入顶栏</source>
+            <translation>상단에 %1 추가</translation>
+        </message>
+        <message>
+            <source>调整 %1 的菜单层级</source>
+            <translation>%1 메뉴 단계 변경</translation>
+        </message>
+        <message>
+            <source>在一级菜单中直接显示</source>
+            <translation>기본 메뉴에 바로 표시</translation>
+        </message>
+        <message>
+            <source>此项由顶部快捷栏管理。</source>
+            <translation>이 항목은 상단의 빠른 실행 모음에서 관리합니다.</translation>
+        </message>
+        <message>
+            <source>「设置…」是恢复入口，不可隐藏</source>
+            <translation>메뉴 복원을 위해 설정은 숨길 수 없습니다.</translation>
+        </message>
+        <message>
+            <source>选择顶栏容量。5 格更紧凑，6 格可多放一个常用命令</source>
+            <translation>5칸은 간결하며 6칸은 명령을 하나 더 넣을 수 있습니다.</translation>
+        </message>
+        <message>
+            <source>拖入或点「+」添加 · 点击格子可替换</source>
+            <translation>끌어 놓거나 +를 눌러 추가하고 칸을 클릭해 교체하세요.</translation>
+        </message>
+        <message>
+            <source>拖到任意格可覆盖替换 · 点击格子可快选</source>
+            <translation>원하는 칸에 끌어 놓아 교체하거나 클릭해서 선택하세요.</translation>
+        </message>
+        <message>
+            <source>点击按钮替换，左右拖动排序，点右上角 × 移出</source>
+            <translation>클릭하여 교체하고 좌우로 끌어 정렬하세요. 오른쪽 위 ×로 제거합니다.</translation>
+        </message>
+        <message>
+            <source>点击添加，也可以将该行拖到顶部快捷格</source>
+            <translation>클릭하거나 이 행을 상단으로 끌어 추가하세요.</translation>
+        </message>
+        <message>
+            <source>查找菜单项，如旋转、复制…</source>
+            <translation>회전, 복사 등 메뉴 항목 검색…</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -6069,6 +6289,22 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>MenuHints</name>
         <message>
+            <source>跳转到指定图片、切换浏览方式或调整排序</source>
+            <translation>특정 이미지로 이동하거나 보기 방식 및 정렬 순서를 변경합니다.</translation>
+        </message>
+        <message>
+            <source>旋转图片、打开编辑器或设为桌面壁纸</source>
+            <translation>이미지를 회전하거나 편집기에서 열거나 바탕 화면 배경으로 설정합니다.</translation>
+        </message>
+        <message>
+            <source>查看打印效果或选择打印机和纸张</source>
+            <translation>인쇄 결과를 미리 보거나 프린터와 용지 크기를 선택합니다.</translation>
+        </message>
+        <message>
+            <source>播放或暂停 GIF，逐帧查看并保存选中的画面</source>
+            <translation>GIF를 재생하거나 일시 정지하고 프레임별로 확인한 뒤 선택한 프레임을 저장합니다.</translation>
+        </message>
+        <message>
             <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
             <translation>최근 본 사진을 열거나 슬라이더를 옮기기 전 위치로 돌아갑니다</translation>
         </message>
@@ -6353,8 +6589,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>현재 이미지를 바탕 화면 배경으로 설정합니다</translation>
         </message>
         <message>
-            <source>选择文件的复制位置</source>
-            <translation>파일을 복사할 위치를 선택합니다</translation>
+            <source>复制路径、可见画面或拍摄信息，也可将文件复制到文件夹</source>
+            <translation>경로, 보이는 영역 또는 EXIF 정보를 복사하거나 파일을 폴더에 복사합니다.</translation>
         </message>
         <message>
             <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>

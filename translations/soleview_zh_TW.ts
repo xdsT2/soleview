@@ -3,6 +3,98 @@
         <context>
         <name>AppMenu</name>
         <message>
+            <source>打开</source>
+            <translation>開啟</translation>
+        </message>
+        <message>
+            <source>复制</source>
+            <translation>複製</translation>
+        </message>
+        <message>
+            <source>重命名</source>
+            <translation>重新命名</translation>
+        </message>
+        <message>
+            <source>设置</source>
+            <translation>設定</translation>
+        </message>
+        <message>
+            <source>置顶</source>
+            <translation>置頂</translation>
+        </message>
+        <message>
+            <source>信息</source>
+            <translation>資訊</translation>
+        </message>
+        <message>
+            <source>定位</source>
+            <translation>定位</translation>
+        </message>
+        <message>
+            <source>路径</source>
+            <translation>路徑</translation>
+        </message>
+        <message>
+            <source>复制文件</source>
+            <translation>複製檔案</translation>
+        </message>
+        <message>
+            <source>左转</source>
+            <translation>左轉</translation>
+        </message>
+        <message>
+            <source>右转</source>
+            <translation>右轉</translation>
+        </message>
+        <message>
+            <source>原大</source>
+            <translation>原大</translation>
+        </message>
+        <message>
+            <source>适合</source>
+            <translation>符合</translation>
+        </message>
+        <message>
+            <source>打印</source>
+            <translation>列印</translation>
+        </message>
+        <message>
+            <source>壁纸</source>
+            <translation>桌布</translation>
+        </message>
+        <message>
+            <source>重命名…</source>
+            <translation>重新命名…</translation>
+        </message>
+        <message>
+            <source>播放实况 / 逐帧选存</source>
+            <translation>播放原況照片 / 逐格選存</translation>
+        </message>
+        <message>
+            <source>导出动态视频…</source>
+            <translation>匯出動態影片…</translation>
+        </message>
+        <message>
+            <source>浏览与排序</source>
+            <translation>瀏覽與排序</translation>
+        </message>
+        <message>
+            <source>打印与预览</source>
+            <translation>列印與預覽</translation>
+        </message>
+        <message>
+            <source>图片操作</source>
+            <translation>圖片操作</translation>
+        </message>
+        <message>
+            <source>另存为…</source>
+            <translation>另存新檔…</translation>
+        </message>
+        <message>
+            <source>播放 GIF / 逐帧选存</source>
+            <translation>播放 GIF / 逐格選存</translation>
+        </message>
+        <message>
             <source>下一张</source>
             <translation>下一張</translation>
         </message>
@@ -4610,8 +4702,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>%1 個分組</translation>
         </message>
         <message>
-            <source>%1 个项目</source>
-            <translation>%1 個項目</translation>
+            <source>正文直达 %1 项</source>
+            <translation>正文直達 %1 項</translation>
         </message>
         <message>
             <source>%1 项匹配</source>
@@ -5345,6 +5437,134 @@ https://github.com/xdsT2/soleview</translation>
             <source>仅影响打印输出，预览保持彩色</source>
             <translation>僅影響列印輸出，預覽保留彩色</translation>
         </message>
+        <message>
+            <source>支持拖拽排序与跨级升降</source>
+            <translation>拖曳排序或調整層級</translation>
+        </message>
+        <message>
+            <source>顶栏 5 格</source>
+            <translation>頂列 5 格</translation>
+        </message>
+        <message>
+            <source>6 格</source>
+            <translation>6 格</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏上限</source>
+            <translation>頂列快捷按鈕上限</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏</source>
+            <translation>頂列快捷按鈕</translation>
+        </message>
+        <message>
+            <source>%1 / %2 格</source>
+            <translation>%1 / %2 格</translation>
+        </message>
+        <message>
+            <source>点选或拖入替换</source>
+            <translation>點選或拖入取代</translation>
+        </message>
+        <message>
+            <source>点击添加</source>
+            <translation>點選新增</translation>
+        </message>
+        <message>
+            <source>点击命令定位设置，点击分组展开子菜单</source>
+            <translation>點選指令定位設定，點選群組展開子選單</translation>
+        </message>
+        <message>
+            <source>已在顶栏</source>
+            <translation>已在頂列</translation>
+        </message>
+        <message>
+            <source>一级显示</source>
+            <translation>第一層</translation>
+        </message>
+        <message>
+            <source>固定</source>
+            <translation>固定</translation>
+        </message>
+        <message>
+            <source>升一级</source>
+            <translation>升一層</translation>
+        </message>
+        <message>
+            <source>放顶栏</source>
+            <translation>放頂列</translation>
+        </message>
+        <message>
+            <source>还原</source>
+            <translation>還原</translation>
+        </message>
+        <message>
+            <source>已关闭</source>
+            <translation>已關閉</translation>
+        </message>
+        <message>
+            <source>替换</source>
+            <translation>取代</translation>
+        </message>
+        <message>
+            <source>移出快捷栏</source>
+            <translation>從快捷列移除</translation>
+        </message>
+        <message>
+            <source>+ 余 %1</source>
+            <translation>+ 餘 %1</translation>
+        </message>
+        <message>
+            <source>未选择快捷项时将隐藏整行</source>
+            <translation>未選擇快捷項目時隱藏整列</translation>
+        </message>
+        <message>
+            <source>替换 %1</source>
+            <translation>取代 %1</translation>
+        </message>
+        <message>
+            <source>将 %1 放入顶栏</source>
+            <translation>將 %1 放入頂列</translation>
+        </message>
+        <message>
+            <source>调整 %1 的菜单层级</source>
+            <translation>調整 %1 的選單層級</translation>
+        </message>
+        <message>
+            <source>在一级菜单中直接显示</source>
+            <translation>在第一層選單直接顯示</translation>
+        </message>
+        <message>
+            <source>此项由顶部快捷栏管理。</source>
+            <translation>此項目由頂部快捷列管理。</translation>
+        </message>
+        <message>
+            <source>「设置…」是恢复入口，不可隐藏</source>
+            <translation>「設定…」是還原選單的入口，無法隱藏</translation>
+        </message>
+        <message>
+            <source>选择顶栏容量。5 格更紧凑，6 格可多放一个常用命令</source>
+            <translation>選擇頂列容量。5 格較精簡，6 格可多放一個常用指令</translation>
+        </message>
+        <message>
+            <source>拖入或点「+」添加 · 点击格子可替换</source>
+            <translation>拖入或按「+」新增，點選格子即可取代</translation>
+        </message>
+        <message>
+            <source>拖到任意格可覆盖替换 · 点击格子可快选</source>
+            <translation>拖到任一格即可取代，點選格子可快速選擇</translation>
+        </message>
+        <message>
+            <source>点击按钮替换，左右拖动排序，点右上角 × 移出</source>
+            <translation>點選按鈕取代，左右拖曳排序，按右上角 × 移除</translation>
+        </message>
+        <message>
+            <source>点击添加，也可以将该行拖到顶部快捷格</source>
+            <translation>點選新增，也可以將此列拖到頂部快捷格</translation>
+        </message>
+        <message>
+            <source>查找菜单项，如旋转、复制…</source>
+            <translation>搜尋選單項目，例如旋轉、複製…</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -6069,6 +6289,22 @@ https://github.com/xdsT2/soleview</translation>
     <context>
         <name>MenuHints</name>
         <message>
+            <source>跳转到指定图片、切换浏览方式或调整排序</source>
+            <translation>跳至指定圖片、切換瀏覽方式或調整排序</translation>
+        </message>
+        <message>
+            <source>旋转图片、打开编辑器或设为桌面壁纸</source>
+            <translation>旋轉圖片、開啟編輯器或設為桌面背景</translation>
+        </message>
+        <message>
+            <source>查看打印效果或选择打印机和纸张</source>
+            <translation>預覽列印效果或選擇印表機與紙張</translation>
+        </message>
+        <message>
+            <source>播放或暂停 GIF，逐帧查看并保存选中的画面</source>
+            <translation>播放或暫停 GIF，逐格檢視並儲存選取的畫面</translation>
+        </message>
+        <message>
             <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
             <translation>重新開啟最近瀏覽的圖片，或返回拖曳進度列前的位置</translation>
         </message>
@@ -6353,8 +6589,8 @@ https://github.com/xdsT2/soleview</translation>
             <translation>將目前的圖片設為桌面背景</translation>
         </message>
         <message>
-            <source>选择文件的复制位置</source>
-            <translation>選擇檔案的複製目的地</translation>
+            <source>复制路径、可见画面或拍摄信息，也可将文件复制到文件夹</source>
+            <translation>複製路徑、可見畫面或拍攝資訊，也可將檔案複製到資料夾</translation>
         </message>
         <message>
             <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>

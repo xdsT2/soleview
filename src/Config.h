@@ -207,6 +207,7 @@ public:
     // 与 MenuCatalog.h 的 AppMenu::parseLayout / normalizeLayout / sortedChildren /
     // effectiveParent 同一口径，设置页与 MainWindow::buildContextMenu 唯一来源。
     AppMenu::Layout appMenuLayout() const;
+    bool appMenuGrouped() const;
     // 归一化后的序列化文本（缺键时保持旧配置的原有顺序）。
     QString appMenuLayoutOrder() const;
     QString appMenuLayoutParent() const;

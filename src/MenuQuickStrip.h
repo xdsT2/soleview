@@ -4,7 +4,9 @@
 #include "UiStyle.h"
 
 #include <QCoreApplication>
+#include <QHelpEvent>
 #include <QPainter>
+#include <QToolTip>
 
 namespace MenuEditor {
 
@@ -55,6 +57,24 @@ public:
     QSize minimumSizeHint() const override { return sizeHint(); }
 
 protected:
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::ToolTip) {
+            const auto *help = static_cast<QHelpEvent *>(event);
+            const int cells = cellCount();
+            const int i = indexAt(help->pos(), cells);
+            if (i >= 0 && i < ids.size()) {
+                const QRectF cell = cellRectFor(i, cells);
+                const auto label = AppMenu::quickLabel(ids.at(i));
+                if (cellText(QFontMetrics(UiStyle::font(11)), cell, label) != label) {
+                    QToolTip::showText(help->globalPos(), label + u'\n' + toolTip(), this, cell.toRect());
+                    return true;
+                }
+            }
+        }
+        return QWidget::event(event);
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter p(this);
@@ -77,7 +97,7 @@ protected:
             p.setPen(QPen(UiStyle::apple::mutedColor()));
             p.drawText(rail.adjusted(kRailPad + 4, 0, -kRailPad - 4, 0),
                        Qt::AlignLeft | Qt::AlignVCenter,
-                       QCoreApplication::translate("SettingsDialog", "尚未选择快捷项：这一行会整个隐藏。"));
+                       QCoreApplication::translate("SettingsDialog", "未选择快捷项时将隐藏整行"));
             return;
         }
 
@@ -140,8 +160,7 @@ protected:
                 quick ? QLatin1String(quick->icon) : QStringLiteral("image"), ink, 18);
             p.drawPixmap(QPointF(cell.center().x() - 9, cell.top() + 5), px);
             p.setPen(QPen(ink));
-            const QString text =
-                fm.elidedText(AppMenu::quickLabel(id), Qt::ElideRight, int(cell.width()) - 6);
+            const QString text = cellText(fm, cell, AppMenu::quickLabel(id));
             p.drawText(cell.adjusted(3, 0, -3, -4), Qt::AlignHCenter | Qt::AlignBottom, text);
 
             // 悬停格右上角的 × （原型 .ap-slot-rm：悬停才出现）。
@@ -325,6 +344,11 @@ public:
     }
 
 private:
+    static QString cellText(const QFontMetrics &fm, const QRectF &cell, const QString &label)
+    {
+        return fm.elidedText(label, Qt::ElideRight, qMax(0, int(cell.width()) - 6));
+    }
+
     int externalInsertIndexAt(qreal x) const
     {
         const int cells = cellCount();

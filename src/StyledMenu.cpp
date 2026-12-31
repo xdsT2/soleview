@@ -6,15 +6,18 @@
 
 #include "MenuIcons.h"
 #include "MenuMark.h"
+#include "MenuRowColumns.h"
 #include "MenuHints.h"
 #include "UiStyle.h"
 #include "HudShell.h"
 
 #include <QActionGroup>
 #include <QGuiApplication>
+#include <QApplication>
 #include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -28,25 +31,7 @@ namespace {
 
 constexpr int kIconSize    = 16;
 constexpr int kIconPadX    = 9;    // 行内左右各 9px（原型 item padding 0 9px）
-constexpr int kMinShortcutW = 76;  // 快捷键列最小宽
-constexpr int kArrowW      = 11;
 constexpr int kRowRadius   = 7;
-constexpr int kCheckColW   = 18;
-
-QColor disabledColor()
-{
-    return HudStyle::light() ? QColor(24, 24, 28, 90) : QColor(245, 245, 247, 80);
-}
-
-QColor shortcutColor()
-{
-    return HudStyle::menuShortcut();
-}
-
-QColor dangerIconColor()
-{
-    return HudStyle::danger();
-}
 
 QString propText(const QAction *a, const char *key)
 {
@@ -58,6 +43,57 @@ bool hasFlag(const QAction *a, const char *key)
 {
     const QVariant v = a->property(key);
     return v.isValid() && v.toBool();
+}
+
+QStringList wrapTip(const QString &text, const QFont &font, int limit)
+{
+    const QFontMetrics metrics(font);
+    const int width = metrics.horizontalAdvance(text);
+    if (width <= limit)
+        return {text};
+
+    const auto wrap = [&](int lineWidth) {
+        QStringList lines;
+        QTextLayout layout(text, font);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        for (;;) {
+            auto line = layout.createLine();
+            if (!line.isValid())
+                break;
+            line.setLineWidth(lineWidth);
+            lines.append(text.mid(line.textStart(), line.textLength()).trimmed());
+        }
+        layout.endLayout();
+        return lines;
+    };
+    const auto lines = wrap(limit);
+    if (lines.size() < 2 || lines.constLast().size() > 2)
+        return lines;
+
+    // 窄屏末行只剩一两个字时，优先在句中标点后换行，避免把完整词语从中间断开。
+    if (lines.size() == 2) {
+        const auto third = text.size() / 3;
+        for (auto i = third; i < text.size() - third; ++i) {
+            if (!QStringView(u"，。；：！？,;:!?").contains(text.at(i)))
+                continue;
+            const auto left = text.left(i + 1).trimmed();
+            const auto right = text.mid(i + 1).trimmed();
+            if (right.size() > 2 && metrics.horizontalAdvance(left) <= limit
+                && metrics.horizontalAdvance(right) <= limit)
+                return {left, right};
+        }
+    }
+    // 没有自然断点时，只接受不增加行数的均衡布局。
+    const int target = int(width / lines.size()) + metrics.height();
+    if (target < limit) {
+        const auto balanced = wrap(target);
+        if (balanced.size() == lines.size() && balanced.last().size() > lines.last().size())
+            return balanced;
+    }
+    return lines;
 }
 
 void drawLock(QPainter &p, const QPointF &center, const QColor &c)
@@ -193,25 +229,6 @@ QString StyledMenu::displayShortcut(const QAction *action) const
     return tab >= 0 ? text.mid(tab + 1) : action->shortcut().toString(QKeySequence::NativeText);
 }
 
-bool StyledMenu::hasShortcutColumn(const QList<QAction *> &acts) const
-{
-    for (const QAction *action : acts) {
-        if (!action->isSeparator() && !isNonBodyAction(action)
-            && !displayShortcut(action).isEmpty())
-            return true;
-    }
-    return false;
-}
-
-bool StyledMenu::hasArrowColumn(const QList<QAction *> &acts) const
-{
-    for (const QAction *action : acts) {
-        if (!action->isSeparator() && !isNonBodyAction(action) && action->menu())
-            return true;
-    }
-    return false;
-}
-
 void StyledMenu::setMinWidth(int w)
 {
     // #115：汉堡主菜单与子菜单 236px 最小宽基线（#110 菜单体系从 232/220 对齐原型）。
@@ -222,36 +239,18 @@ void StyledMenu::setMinWidth(int w)
     setMinimumWidth(w);
 }
 
-QString StyledMenu::actionToolTip(const QAction *a, const QRect &row,
-                                  bool shortcutCol, bool arrowCol,
-                                  const QFontMetrics &fmL, const QFontMetrics &fmS) const
+QString StyledMenu::actionToolTip(const QAction *a, const QFontMetrics &fmL,
+                                  const QFontMetrics &fmS) const
 {
-    Q_UNUSED(row);
     const QString label = displayLabel(a);
     const QString shortcut = displayShortcut(a);
-
-    const qreal x = kMenuPadX + kIconPadX + kIconSize + iconTextGapPx();
-    const qreal contentRight = width() - kMenuPadX - kIconPadX;
-    qreal arrowRight = 0;
-    if (arrowCol && a->menu()) {
-        arrowRight = contentRight;
-    }
-    qreal shortcutRight = arrowRight > 0 ? arrowRight - kArrowW - 6 : contentRight;
-    const bool hasShortcut = shortcutCol && !shortcut.isEmpty();
-    qreal shortcutLeft = 0;
-    if (hasShortcut) {
-        const int sw = qMax(kMinShortcutW, fmS.horizontalAdvance(shortcut) + 10);
-        shortcutLeft = shortcutRight - sw;
-    }
-    const bool mark = a->isCheckable() || hasFlag(a, kRadioProp);
-    const qreal labelRight = hasShortcut ? shortcutLeft - (mark ? kCheckColW : 6)
-                                         : shortcutRight - (mark ? kCheckColW : 6);
-    const int labelAvail = qMax(0, int(labelRight - x));
-    const int scAvail = hasShortcut ? qMax(0, int(shortcutRight - shortcutLeft)) : 0;
+    const MenuRowColumns columns(fmS, shortcut, a->menu(), a->isCheckable() || hasFlag(a, kRadioProp));
+    const int left = kMenuPadX + kIconPadX + kIconSize + iconTextGapPx();
+    const int labelAvail = columns.labelWidth(left, width() - kMenuPadX - kIconPadX);
     const bool labelTrunc = !label.isEmpty() && (labelAvail == 0
         || fmL.elidedText(label, Qt::ElideRight, labelAvail) != label);
-    const bool scTrunc = hasShortcut
-        && fmS.elidedText(shortcut, Qt::ElideRight, scAvail) != shortcut;
+    const bool scTrunc = !shortcut.isEmpty()
+        && fmS.elidedText(shortcut, Qt::ElideRight, columns.shortcutWidth) != shortcut;
 
     QString tip;
     if (labelTrunc) {
@@ -266,7 +265,7 @@ QString StyledMenu::actionToolTip(const QAction *a, const QRect &row,
     return tip;
 }
 
-int StyledMenu::contentWidth(const QList<QAction *> &acts, bool shortcutCol, bool arrowCol) const
+int StyledMenu::contentWidth(const QList<QAction *> &acts) const
 {
     const QFontMetrics fmL(UiStyle::font(labelFontPx()));
     const QFontMetrics fmS(UiStyle::font(shortcutFontPx()));
@@ -275,18 +274,10 @@ int StyledMenu::contentWidth(const QList<QAction *> &acts, bool shortcutCol, boo
         if (a->isSeparator() || isNonBodyAction(a)) {
             continue;
         }
-        int w = kIconPadX + kIconSize + iconTextGapPx() + fmL.horizontalAdvance(displayLabel(a));
-        if (a->isCheckable() || hasFlag(a, kRadioProp)) {
-            w += kCheckColW;
-        }
-        const QString shortcut = displayShortcut(a);
-        if (shortcutCol && !shortcut.isEmpty()) {
-            w += qMax(kMinShortcutW, fmS.horizontalAdvance(shortcut) + 10);
-        }
-        if (arrowCol && a->menu()) {
-            w += kArrowW + 6;
-        }
-        w += kIconPadX;
+        const bool mark = a->isCheckable() || hasFlag(a, kRadioProp);
+        const MenuRowColumns columns(fmS, displayShortcut(a), a->menu(), mark);
+        const int w = 2 * kIconPadX + kIconSize + iconTextGapPx()
+                      + fmL.horizontalAdvance(displayLabel(a)) + columns.trailingWidth;
         content = qMax(content, w);
     }
     // 外框内边距（本实例 QSS padding 6px 两侧）+ 1px 描边安全量。
@@ -310,9 +301,7 @@ int StyledMenu::rowsBottom(const QList<QAction *> &acts) const
 QSize StyledMenu::sizeHint() const
 {
     const QList<QAction *> acts = actions();
-    const bool shortcutCol = hasShortcutColumn(acts);
-    const bool arrowCol = hasArrowColumn(acts);
-    const int content = contentWidth(acts, shortcutCol, arrowCol);
+    const int content = contentWidth(acts);
 
     QSize sh = QMenu::sizeHint();
     // #98 / #99：宽度无条件以 Qt 原生口径为下限——避免快捷键被裁、子菜单贴合露缝。
@@ -320,7 +309,7 @@ QSize StyledMenu::sizeHint() const
 
     // #85 底线：高度不低于 QMenu::sizeHint()，否则 Qt 命中测试会丢底部行。
     const int bottom = rowsBottom(acts);
-    const int qtHeight = QMenu::sizeHint().height();
+    const int qtHeight = sh.height();
     sh.setHeight(bottom > 0 ? qMax(qtHeight, bottom + kMenuPadX) : qtHeight);
     return sh;
 }
@@ -330,15 +319,12 @@ void StyledMenu::refreshToolTips()
     const QList<QAction *> acts = actions();
     const QFontMetrics fmL(UiStyle::font(labelFontPx()));
     const QFontMetrics fmS(UiStyle::font(shortcutFontPx()));
-    const bool shortcutCol = hasShortcutColumn(acts);
-    const bool arrowCol = hasArrowColumn(acts);
     for (QAction *a : acts) {
         // 主窗 QAction 可能还在别处显示。菜单的宽度、语言与提示不得改写共享动作。
         if (a->parent() != this || a->isSeparator() || isNonBodyAction(a)) {
             continue;
         }
-        const QRect row = actionGeometry(a);
-        a->setToolTip(actionToolTip(a, row, shortcutCol, arrowCol, fmL, fmS));
+        a->setToolTip(actionToolTip(a, fmL, fmS));
     }
 }
 
@@ -361,26 +347,14 @@ void StyledMenu::showMenuTip(QHelpEvent *event, const QString &text, const QRect
     constexpr int gap = 8;
     const int left = menus.left() - screenRect.left() - gap;
     const int right = screenRect.right() - menus.right() - gap;
-    const QFontMetrics metrics(QToolTip::font());
+    const QFont font = QToolTip::font();
+    const QFontMetrics metrics(font);
     // 图形平台与字体缩放会改变提示框的留白，额外预留系统边框和水平光标偏移。
     const int decoration = qMax(36, metrics.height() * 2 + 6);
     const int lineWidth = qBound(110, qMax(left, right) - decoration, 324);
     QStringList lines;
-    for (const auto &part : text.split(u'\n')) {
-        QTextLayout layout(part, QToolTip::font());
-        QTextOption option;
-        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        layout.setTextOption(option);
-        layout.beginLayout();
-        for (;;) {
-            auto line = layout.createLine();
-            if (!line.isValid())
-                break;
-            line.setLineWidth(lineWidth);
-            lines.append(part.mid(line.textStart(), line.textLength()).trimmed());
-        }
-        layout.endLayout();
-    }
+    for (const auto &part : text.split(u'\n'))
+        lines.append(wrapTip(part, font, lineWidth));
     // 直接调整原生提示的锚点。Windows 的淡入动画会重置显示后手工移动的位置。
     int width = 0;
     for (const auto &line : lines)
@@ -421,10 +395,8 @@ bool StyledMenu::event(QEvent *event)
         showMenuTip(help, {}, {});
         return true;
     }
-    const auto acts = actions();
     const QRect row = actionGeometry(a);
-    const QString text = actionToolTip(a, row, hasShortcutColumn(acts), hasArrowColumn(acts),
-                                       QFontMetrics(UiStyle::font(labelFontPx())),
+    const QString text = actionToolTip(a, QFontMetrics(UiStyle::font(labelFontPx())),
                                        QFontMetrics(UiStyle::font(shortcutFontPx())));
     showMenuTip(help, text, row);
     return true;
@@ -432,11 +404,15 @@ bool StyledMenu::event(QEvent *event)
 
 void StyledMenu::showEvent(QShowEvent *event)
 {
+    m_pressedAction.clear();
+    m_hoverAction.clear();
     m_keyboardNavigation = false;
     // 父子弹层的命中区域必须相接。斜移经过空隙时，Qt 会在延迟结束后
     // 关掉刚打开的子菜单。按父窗口实际边缘定位，不依赖原生 actionRect 宽度。
     if (auto *parentMenu = qobject_cast<StyledMenu *>(parentWidget())) {
         if (parentMenu->isVisible() && parentMenu->actions().contains(menuAction())) {
+            // Qt 在展开时就选中了首项，子菜单还没收到自己的按键。
+            m_keyboardNavigation = parentMenu->m_keyboardNavigation;
             QToolTip::hideText();
             QScreen *scr = parentMenu->screen();
             const QRect avail = scr ? scr->availableGeometry() : QRect();
@@ -467,20 +443,67 @@ void StyledMenu::resizeEvent(QResizeEvent *event)
 
 void StyledMenu::leaveEvent(QEvent *event)
 {
+    m_hoverAction.clear();
+    m_pressedAction.clear();
     QToolTip::hideText();
     update();
     QMenu::leaveEvent(event);
 }
 
+void StyledMenu::trackPointer(QAction *action)
+{
+    // 焦点变化只使旧行和新行失效，宽度覆盖整个自绘区域。
+    if (!m_keyboardNavigation && m_hoverAction == action)
+        return;
+    const auto invalidate = [this](QAction *row) {
+        if (row) {
+            const QRect area = actionGeometry(row);
+            update(0, area.top(), width(), area.height());
+        }
+    };
+    invalidate(m_keyboardNavigation ? activeAction() : m_hoverAction.data());
+    m_keyboardNavigation = false;
+    m_hoverAction = action;
+    invalidate(action);
+}
+
 void StyledMenu::mouseMoveEvent(QMouseEvent *event)
 {
-    m_keyboardNavigation = false;
-    update();
+    auto *row = actionAt(event->pos());
+    // Qt 每次收到移动都会更新当前行。只合并已稳定命中的普通行内空移，
+    // 保留初次命中、拖动、键鼠切换、边缘滚动以及子菜单的方向和延迟判断。
+    if (row && row == m_hoverAction && row == activeAction() && row->isEnabled()
+        && !row->menu() && !m_keyboardNavigation && !m_pressedAction
+        && event->buttons() == Qt::NoButton && event->modifiers() == Qt::NoModifier
+        && QApplication::activePopupWidget() == this) {
+        event->accept();
+        return;
+    }
+    trackPointer(row);
     QMenu::mouseMoveEvent(event);
+}
+
+void StyledMenu::mousePressEvent(QMouseEvent *event)
+{
+    trackPointer(actionAt(event->pos()));
+    m_pressedAction = event->button() == Qt::LeftButton ? m_hoverAction.data() : nullptr;
+    if (m_pressedAction)
+        update(actionGeometry(m_pressedAction));
+    QMenu::mousePressEvent(event);
+}
+
+void StyledMenu::mouseReleaseEvent(QMouseEvent *event)
+{
+    trackPointer(actionAt(event->pos()));
+    if (m_pressedAction)
+        update(actionGeometry(m_pressedAction));
+    m_pressedAction.clear();
+    QMenu::mouseReleaseEvent(event);
 }
 
 void StyledMenu::keyPressEvent(QKeyEvent *event)
 {
+    m_pressedAction.clear();
     m_keyboardNavigation = true;
     update();
     QMenu::keyPressEvent(event);
@@ -488,11 +511,10 @@ void StyledMenu::keyPressEvent(QKeyEvent *event)
 
 void StyledMenu::paintEvent(QPaintEvent *event)
 {
-    Q_UNUSED(event);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     paintBackground(painter);
-    paintRows(painter);
+    paintRows(painter, event->rect());
 }
 
 void StyledMenu::paintBackground(QPainter &p) const
@@ -522,23 +544,25 @@ void StyledMenu::paintBackground(QPainter &p) const
     p.drawPath(bgPath);
 }
 
-void StyledMenu::paintRows(QPainter &p)
+void StyledMenu::paintRows(QPainter &p, const QRect &dirty)
 {
     const QList<QAction *> acts = actions();
     const QFont fLabel = UiStyle::font(labelFontPx());
     const QFont fShort = UiStyle::font(shortcutFontPx());
     const QFontMetrics fmL(fLabel);
     const QFontMetrics fmS(fShort);
-    const bool shortcutCol = hasShortcutColumn(acts);
-    const bool arrowCol = hasArrowColumn(acts);
     const QColor colText = HudStyle::text();
-    const QColor colDisabled = disabledColor();
-    const QColor colShortcut = shortcutColor();
-    const QColor colHover = HudStyle::accent();
-    const QColor colOnHover = HudStyle::onAccent();
+    const QColor colDisabled = HudStyle::tertiary();
+    const QColor colShortcut = HudStyle::menuShortcut();
     const QColor colDanger = HudStyle::danger();
     const QColor colCheck = HudStyle::accentHi();
-    const QPoint cursor = mapFromGlobal(QCursor::pos());
+    // Qt 用整数行矩形命中；逐一对相邻 QRectF 做 contains 会同时包含公共边。
+    const QAction *hot = m_keyboardNavigation ? activeAction() : m_hoverAction.data();
+    if (!hot) {
+        const auto *parent = activeAction();
+        if (parent && parent->menu() && parent->menu()->isVisible())
+            hot = parent;
+    }
     const qreal contentLeft = kMenuPadX + kIconPadX;
     const qreal contentRight = width() - kMenuPadX - kIconPadX;
     const qreal rowX = kMenuPadX;
@@ -549,13 +573,12 @@ void StyledMenu::paintRows(QPainter &p)
             continue;
         }
         const QRect row = actionGeometry(a);
+        if (!row.isValid() || row.bottom() < dirty.top() || row.top() > dirty.bottom())
+            continue;
         if (a->isSeparator()) {
             const qreal y = row.center().y() + 0.5;
             p.setPen(QPen(HudStyle::hairline(), 1.0));
             p.drawLine(QPointF(kMenuPadX + 6, y), QPointF(width() - kMenuPadX - 6, y));
-            continue;
-        }
-        if (!row.isValid() || row.height() <= 0) {
             continue;
         }
         const QRectF capsule(rowX, row.top(), rowW, row.height());
@@ -565,84 +588,62 @@ void StyledMenu::paintRows(QPainter &p)
         const bool danger = hasFlag(a, kDangerProp)
                             || (!context && (iconId == QLatin1String("trash")
                                              || iconId == QLatin1String("delete")));
-        const bool hovered = !m_keyboardNavigation && capsule.contains(cursor);
-        const bool focused = m_keyboardNavigation && (a == activeAction());
-        const bool hot = enabled && (hovered || focused);
-        const bool dangerHot = danger && hot;
-
-        // —— 行底：苹果蓝 / 危险红实心胶囊（白字），圆角 7 ——
-        if (hot) {
+        if (enabled && a == hot) {
             QPainterPath rowPath;
             rowPath.addRoundedRect(capsule.adjusted(0.5, 0.5, -0.5, -0.5),
                                    kRowRadius, kRowRadius);
-            p.fillPath(rowPath, dangerHot ? colDanger : colHover);
+            p.fillPath(rowPath, a == m_pressedAction ? UiStyle::feedback::press()
+                                                      : UiStyle::feedback::hover());
         }
 
+        const QColor ink = !enabled ? colDisabled : danger ? colDanger : colText;
         const qreal iconX = contentLeft;
         const qreal iconY = row.center().y() - kIconSize / 2.0;
         qreal x = iconX + kIconSize + iconTextGapPx();
         const QString label = displayLabel(a);
         const QString shortcut = displayShortcut(a);
 
-        const qreal arrowRight = (arrowCol && a->menu()) ? contentRight : 0;
-        const qreal shortcutRight = arrowRight > 0 ? arrowRight - kArrowW - 6 : contentRight;
-        const bool hasShortcut = shortcutCol && !shortcut.isEmpty();
-        qreal shortcutLeft = 0;
-        if (hasShortcut) {
-            const int sw = qMax(kMinShortcutW, fmS.horizontalAdvance(shortcut) + 10);
-            shortcutLeft = shortcutRight - sw;
-        }
         const bool checkable = a->isCheckable() || hasFlag(a, kRadioProp);
-
-        // 图标（危险行默认危险色；悬停/选中变白；禁用弱化）
+        const MenuRowColumns columns(fmS, shortcut, a->menu(), checkable);
         if (!iconId.isEmpty()) {
-            const QColor ic = !enabled ? colDisabled
-                            : hot      ? colOnHover
-                            : danger   ? colDanger
-                                       : colText;
-            MenuIcons::paint(p, iconId, QRectF(iconX, iconY, kIconSize, kIconSize), ic);
+            MenuIcons::paint(p, iconId, QRectF(iconX, iconY, kIconSize, kIconSize), ink);
         }
 
         // 标签
         p.setFont(fLabel);
-        p.setPen(enabled ? (hot ? colOnHover : (danger ? colDanger : colText)) : colDisabled);
-        const qreal labelRight = hasShortcut ? shortcutLeft - (checkable ? kCheckColW : 6)
-                                             : shortcutRight - (checkable ? kCheckColW : 6);
-        const int labelAvail = qMax(0, int(labelRight - x));
+        p.setPen(ink);
+        const int labelAvail = columns.labelWidth(x, contentRight);
         const QString labelShown = fmL.elidedText(label, Qt::ElideRight, labelAvail);
         p.drawText(QRectF(x, row.top(), labelAvail, row.height()),
                    Qt::AlignVCenter | Qt::AlignLeft | (context ? 0 : Qt::TextShowMnemonic),
                    labelShown);
         x += fmL.horizontalAdvance(labelShown);
         if (context && hasFlag(a, kLockProp)) {
-            drawLock(p, QPointF(x + 8, row.center().y()),
-                     hot ? colOnHover : colShortcut);
+            drawLock(p, QPointF(x + 8, row.center().y()), colShortcut);
         }
 
         // 勾 / 单选点：仅勾选中绘制，位置在快捷键列 / 右缘左侧独立列
         if (checkable && a->isChecked()) {
-            const qreal markX = hasShortcut ? shortcutLeft - kCheckColW / 2.0
-                                            : shortcutRight - kCheckColW / 2.0;
+            const qreal markX = columns.markCenter(contentRight);
             const bool radio = context ? hasFlag(a, kRadioProp)
                                        : a->actionGroup() && a->actionGroup()->isExclusive();
             MenuMark::drawCheck(p, QPointF(markX, row.center().y()),
-                      !enabled ? colDisabled : hot ? colOnHover : colCheck, radio);
+                      !enabled ? colDisabled : colCheck, radio);
         }
 
         // 快捷键（11px 右对齐；始终相对窗口右缘，不再被 actionGeometry 越界裁成 Ctrl+…）
-        if (hasShortcut) {
+        if (!shortcut.isEmpty()) {
             p.setFont(fShort);
-            p.setPen(!enabled ? colDisabled : hot ? colOnHover : colShortcut);
-            const int scAvail = qMax(0, int(shortcutRight - shortcutLeft));
-            const QString shortcutShown = fmS.elidedText(shortcut, Qt::ElideRight, scAvail);
-            p.drawText(QRectF(shortcutLeft, row.top(), scAvail, row.height()),
+            p.setPen(!enabled ? colDisabled : colShortcut);
+            const QString shortcutShown = fmS.elidedText(shortcut, Qt::ElideRight, columns.shortcutWidth);
+            p.drawText(QRectF(columns.shortcutLeft(contentRight), row.top(), columns.shortcutWidth, row.height()),
                        Qt::AlignVCenter | Qt::AlignRight, shortcutShown);
         }
 
         // 级联箭头 11px
-        if (arrowRight > 0) {
-            const QPointF tip(arrowRight - kArrowW + 3.0, row.center().y());
-            QPen pen(!enabled ? colDisabled : hot ? colOnHover : colShortcut, 1.5);
+        if (a->menu()) {
+            const QPointF tip(contentRight - MenuRowColumns::arrowWidth + 3.0, row.center().y());
+            QPen pen(!enabled ? colDisabled : colShortcut, 1.5);
             pen.setCapStyle(Qt::RoundCap);
             pen.setJoinStyle(Qt::RoundJoin);
             p.setPen(pen);

@@ -6,7 +6,7 @@
 #include "MenuPresentation.h"
 
 #include <QCoreApplication>
-#include <QSet>
+#include <QLabel>
 
 void SettingsDialog::setAppMenuRunState(const AppMenuRunState &state)
 {
@@ -14,9 +14,8 @@ void SettingsDialog::setAppMenuRunState(const AppMenuRunState &state)
     refreshAppMenuPreview();
 }
 
-void SettingsDialog::refreshAppMenuPreview(bool relayout)
+void SettingsDialog::refreshAppMenuPreview()
 {
-    Q_UNUSED(relayout);
     auto *preview = qobject_cast<AppMenuPreview *>(m_appMenuPreview);
     if (!preview) {
         return;
@@ -29,27 +28,6 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
     };
     auto enabledOf = [&s](const QString &id) {
         return s.enabled.value(id, true);
-    };
-    // 无图时与真实菜单一致：依赖当前图片的命令禁用（预览照常显示，供对照）
-    auto needsImage = [](const QString &id) {
-        static const QSet<QString> kImageCmds = {
-            QStringLiteral("nav_next"), QStringLiteral("nav_prev"), QStringLiteral("nav_first"),
-            QStringLiteral("nav_last"), QStringLiteral("nav_next10"), QStringLiteral("nav_prev10"),
-            QStringLiteral("nav_rand_back"), QStringLiteral("nav_rand_fwd"),
-            QStringLiteral("nav_folder_next"), QStringLiteral("nav_folder_prev"),
-            QStringLiteral("parent_nav"), QStringLiteral("parent_sort"), QStringLiteral("parent_view"),
-            QStringLiteral("parent_zoom"), QStringLiteral("zoom_in"), QStringLiteral("zoom_out"),
-            QStringLiteral("zoom_100"), QStringLiteral("zoom_in1"), QStringLiteral("zoom_out1"),
-            QStringLiteral("parent_interp"), QStringLiteral("parent_fx"), QStringLiteral("parent_rotate"),
-            QStringLiteral("parent_transition"), QStringLiteral("image_info"),
-            QStringLiteral("copy_clipboard"), QStringLiteral("copy_folder"),
-            QStringLiteral("copy_exif"), QStringLiteral("copy_path"),
-            QStringLiteral("copy_visible"), QStringLiteral("copy_file"),
-            QStringLiteral("open_editor"), QStringLiteral("delete_file"),
-            QStringLiteral("wallpaper"), QStringLiteral("convert_image"),
-            QStringLiteral("print"), QStringLiteral("print_preview"),
-        };
-        return kImageCmds.contains(id);
     };
 
     // 运行态：排序 / 浏览方式 / 插值 / 过渡 / 旋转为互斥单选，其余为勾选
@@ -93,41 +71,22 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
         r.id = QLatin1String(n.id);
         r.label = AppMenu::label(r.id);
         r.icon = QLatin1String(n.icon);
-        r.shortcut = s.shortcuts.value(r.id, AppMenu::shortcut(r.id));
+        r.shortcut = AppMenu::shortcut(r.id, s.shortcuts);
         r.isGroup = group;
         r.danger = r.id == QLatin1String("delete_file");
-        bool radio = false;
-        const bool on = markOf(r.id, &radio);
-        r.checked = on && !radio;
-        r.radioOn = on && radio;
-        // 互斥组里非当前项画空圈（排序 / 浏览方式 / 插值 / 过渡 / 旋转）
-        r.radioOff = radio && !on;
+        r.checked = markOf(r.id, &r.radio);
         // 一级子菜单入口（Parent）在真实菜单里始终可展开：无图时只是子项灰显，
         // 入口本身仍是 enabled，预览不能抢先按 needsImage 把它画灰。
         const bool menuEntry = n.kind == AppMenu::Parent;
         r.enabled = enabledOf(r.id)
-                    && (menuEntry || s.hasImage || !needsImage(r.id));
+                    && (menuEntry || s.context.hasImage || !AppMenu::needsImage(r.id));
         return r;
     };
     QVector<AppMenuPreview::Row> level1;
     QHash<QString, QVector<AppMenuPreview::Row>> children;
     // 只有实际显示在顶部的快捷命令才从正文去重。
     const AppMenu::Layout layout = cfg.appMenuLayout();
-    const bool contextCopy = cfg.contextCopy();
-    const QStringList quickAll = cfg.appMenuQuickActions();
-    QStringList quickIds;
-    for (const QString &id : quickAll) {
-        if (!cfg.appMenuQuickVisible(id, layout)) {
-            continue;
-        }
-        if (id == QLatin1String("copy_clipboard") && !contextCopy) {
-            continue;
-        }
-        if (quickIds.size() >= cfg.appMenuQuickMax()) {
-            break;
-        }
-        quickIds.append(id);
-    }
+    const auto quickIds = AppMenu::visibleQuickIds(cfg, layout);
     for (const QString &id : quickIds) {
         if (const auto *node = AppMenu::find(id)) {
             auto r = makeRow(*node, false);
@@ -138,25 +97,25 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
     }
 
     // 同主窗一样遍历全序，按有效父级判断可见性。空子菜单不产生分段线。
+    AppMenuPreview::Row sep;
+    sep.id = QStringLiteral("__sep__");
+    sep.separator = true;
+    sep.enabled = false;
     QString lastSection;
     const auto appendEntry = [&](const AppMenuPreview::Row &row, const QString &section) {
         if (!level1.isEmpty() && section != lastSection) {
-            AppMenuPreview::Row sep;
-            sep.id = QStringLiteral("__sep__");
-            sep.separator = true;
-            sep.enabled = false;
             level1.append(sep);
         }
         lastSection = section;
         level1.append(row);
     };
-    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, s.hasLivePhoto, s.offerBorderless);
+    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, s.context);
     for (const auto &entry : entries) {
         if (!entry.node) {
             AppMenuPreview::Row row;
-            row.id = QStringLiteral("__borderless__");
+            row.id = AppMenu::kBorderlessId;
             row.icon = QStringLiteral("square");
-            row.label = s.pictureBorderless
+            row.label = s.context.pictureBorderless
                 ? QCoreApplication::translate("MainWindow", "退出无边框")
                 : QCoreApplication::translate("MainWindow", "无边框模式");
             appendEntry(row, entry.section);
@@ -164,11 +123,19 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
         }
         if (!entry.children.isEmpty()) {
             auto &kids = children[QLatin1String(entry.node->id)];
-            for (const auto *child : entry.children)
-                kids.append(makeRow(*child, false));
+            for (const auto &child : entry.children) {
+                if (child.separatorBefore)
+                    kids.append(sep);
+                kids.append(makeRow(*child.node, false));
+            }
         }
         appendEntry(makeRow(*entry.node, !entry.children.isEmpty()), entry.section);
     }
 
+    if (m_appMenuPreviewTitle) {
+        // 只数预览里实际出现的快捷按钮和一级行，不把分隔线或隐藏命令算进去。
+        const auto counts = QStringLiteral("  ·  %1 + %2").arg(quickIds.size()).arg(entries.size());
+        m_appMenuPreviewTitle->setText(tr("实时预览") + counts);
+    }
     preview->setModel(level1, children, preview->expandedId());
 }

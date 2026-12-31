@@ -9,6 +9,7 @@
 #include "MenuQuickStrip.h"
 #include "PillToggle.h"
 #include "SettingsDialogWidgets.h"
+#include "StyledMenu.h"
 #include "UiStyle.h"
 
 #include <QAction>
@@ -20,7 +21,6 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
@@ -38,6 +38,19 @@
 #include <utility>
 
 using namespace MenuEditor;
+
+namespace {
+// 选命令和选替换位置沿用同一套命中、键盘及按下反馈，保留编辑器的紧凑行高。
+class QuickPickerMenu final : public StyledMenu
+{
+public:
+    explicit QuickPickerMenu(QWidget *parent) : StyledMenu(parent, Presentation::OriginalActions)
+    {
+        setStyleExtra(QStringLiteral("QMenu::item { height: 24px; }"));
+        UiStyle::polishMenu(this);
+    }
+};
+} // namespace
 
 void SettingsDialog::buildAppMenuSections(QWidget *page)
 {
@@ -68,7 +81,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     st->find = new QLineEdit(findHost);
     st->find->setObjectName(QStringLiteral("appMenuFind"));
     st->find->setPlaceholderText(tr("查找菜单项"));
-    st->find->setToolTip(tr("查找菜单项（如：旋转、复制、原大…）"));
+    st->find->setToolTip(tr("查找菜单项，如旋转、复制…"));
     st->find->setFixedHeight(30);
     st->find->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     st->find->setAccessibleName(tr("查找菜单项"));
@@ -90,7 +103,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     maxSeg->addItem(QStringLiteral("6"), tr("6 格"));
     maxSeg->setValue(QString::number(Config::instance().appMenuQuickMax()));
     maxSeg->setAccessibleName(tr("顶部快捷图标栏上限"));
-    maxSeg->setToolTip(tr("快捷图标栏最多显示几格：5 格更紧凑，6 格可再放一个常用项"));
+    maxSeg->setToolTip(tr("选择顶栏容量。5 格更紧凑，6 格可多放一个常用命令"));
     findLay->addWidget(maxSeg, 0, Qt::AlignVCenter);
 
     auto *quickSec = new QFrame(page);
@@ -128,7 +141,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     auto *drag = new MenuEditor::DragController(page);
     auto *strip = new QuickSlotStrip(quickCard, drag);
     strip->setAccessibleName(tr("顶部快捷图标栏"));
-    strip->setToolTip(tr("点击格子快选替换；按住左右拖动换位；右上角 × 移出"));
+    strip->setToolTip(tr("点击按钮替换，左右拖动排序，点右上角 × 移出"));
     quickCardLay->addWidget(strip);
 
     // The pinned controls belong to the left column. Preview starts at the
@@ -140,7 +153,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
 
     const auto showQuickHint = [pinnedLab, strip](bool denied) {
         pinnedLab->setText(denied ? SettingsDialog::tr("此项不能放入顶栏")
-                           : strip->ids.size() >= strip->maxSlots ? SettingsDialog::tr("满格可替换")
+                           : strip->ids.size() >= strip->maxSlots ? SettingsDialog::tr("点选或拖入替换")
                                                                   : SettingsDialog::tr("点击添加"));
     };
     refreshQuick = [=](int keepSelected) {
@@ -148,7 +161,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         const int maxQuick = Config::instance().appMenuQuickMax();
         strip->setMaxSlots(maxQuick);
         strip->setIds(ids, keepSelected);
-        countLab->setText(tr("%1 / %2 格 · 常驻吸顶").arg(ids.size()).arg(maxQuick));
+        countLab->setText(tr("%1 / %2 格").arg(ids.size()).arg(maxQuick));
         showQuickHint(false);
         pinnedLab->setToolTip(ids.size() >= maxQuick
                                   ? tr("拖到任意格可覆盖替换 · 点击格子可快选")
@@ -180,39 +193,22 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             QMessageBox::warning(this, tr("查看器右键菜单"), error);
         }
         refreshQuick(keepSelected);
-        refreshAppMenuPreview(false);
+        refreshAppMenuPreview();
         st->refresh();
     };
 
     // 单击有内容的格子可以交换，点空格添加时排除已放入的命令。
-    const auto stylePicker = [](QMenu &menu) {
-        menu.setAttribute(Qt::WA_TranslucentBackground, true);
-        menu.setStyleSheet(QStringLiteral(
-            "QMenu{background:%1;border:1px solid %2;border-radius:10px;padding:4px;}"
-            "QMenu::item{height:24px;padding:0 10px;border-radius:6px;font-size:12px;color:%3;}"
-            "QMenu::item:selected{background:%4;color:#ffffff;}"
-            "QMenu::item:disabled{color:%5;}"
-            "QMenu::separator{height:1px;background:%6;margin:4px 8px;}")
-            .arg(UiStyle::isLight() ? QStringLiteral("#FCFCFE") : QStringLiteral("#26262A"),
-                 QString::fromLatin1(UiStyle::apple::lineStrong()),
-                 QString::fromLatin1(UiStyle::apple::text()),
-                 QString::fromLatin1(UiStyle::apple::accent()),
-                 QString::fromLatin1(UiStyle::apple::dim()),
-                 QString::fromLatin1(UiStyle::apple::line())));
-    };
     auto showPicker = [=](int slotIndex) {
-        QMenu menu(this);
+        QuickPickerMenu menu(this);
         menu.setObjectName(QStringLiteral("appMenuQuickPicker"));
-        stylePicker(menu);
         const QStringList ids = Config::instance().appMenuQuickActions();
         const QString current = (slotIndex >= 0 && slotIndex < ids.size())
                                     ? ids.at(slotIndex) : QString();
-        const QColor ink = UiStyle::apple::textColor();
         for (const AppMenu::QuickItem &item : AppMenu::kQuickCandidates) {
             const QString id = QLatin1String(item.id);
-            QAction *act = menu.addAction(
-                QIcon(MenuIcons::pixmap(QLatin1String(item.icon), ink, 16)),
-                AppMenu::quickLabel(id));
+            QAction *act = menu.addAction(AppMenu::quickLabel(id));
+            menu.setActionIcon(act, item.icon);
+            menu.setItemHint(act, AppMenu::label(id));
             act->setData(id);
             act->setEnabled(slotIndex >= 0 || !ids.contains(id));
             act->setCheckable(id == current);
@@ -222,6 +218,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         if (slotIndex >= 0) {
             menu.addSeparator();
             removeAct = menu.addAction(tr("移出快捷栏"));
+            menu.setActionIcon(removeAct, "x");
             removeAct->setData(QStringLiteral("__remove__"));
         }
         QAction *chosen = menu.exec(QCursor::pos());
@@ -309,7 +306,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         // 上限切换即时落盘：缩小到 5 格时，第 6 项由归一化自然移回正文。
         Config::instance().setAppMenuQuickMax(value.toInt());
         refreshQuick(-1);
-        refreshAppMenuPreview(false);
+        refreshAppMenuPreview();
         st->refresh();
     };
     refreshQuick(-1);
@@ -435,7 +432,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             if (st->rebuildOutline)
                 st->rebuildOutline();
             st->refresh();
-            refreshAppMenuPreview(false);
+            refreshAppMenuPreview();
         });
     };
     st->scroll->currentLayout = [st]() -> const AppMenu::Layout & { return st->layout; };
@@ -472,11 +469,12 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
     previewHost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
     previewHostLay->setSpacing(6);
     {
-        auto *title = new QLabel(tr("实时预览 · 毛玻璃右键菜单"), previewHost);
+        auto *title = new QLabel(tr("实时预览"), previewHost);
+        m_appMenuPreviewTitle = title;
         title->setObjectName(QStringLiteral("appMenuPreviewTitle"));
         title->setWordWrap(true);
         previewHostLay->addWidget(title);
-        auto *hint = new QLabel(tr("点击预览项定位左侧卡片 · 点分组展开二级"), previewHost);
+        auto *hint = new QLabel(tr("点击命令定位设置，点击分组展开子菜单"), previewHost);
         hint->setObjectName(QStringLiteral("appMenuPreviewHint"));
         hint->setWordWrap(true);
         previewHostLay->addWidget(hint);
@@ -525,6 +523,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         bodyLay->addWidget(mainDrop);
 
         const AppMenu::Layout layout = st->layout;
+        const AppMenu::ChildIndex index(layout);
 
         auto makeRow = [&](const AppMenu::Node *node, const QString &parentId, int depth,
                            bool mainEntry) -> OutlineRow {
@@ -560,7 +559,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
             auto *nameLay = new QHBoxLayout(nameCell);
             nameLay->setContentsMargins(0, 0, 0, 0);
             nameLay->setSpacing(4);
-            const bool hasChildren = !AppMenu::sortedChildren(item.id, layout).isEmpty();
+            const bool hasChildren = !index.children(item.id).isEmpty();
             if (item.mainEntry) {
                 // The grip occupies the disclosure column for first-level commands.
             } else if (item.sectionSwitch || !hasChildren) {
@@ -643,11 +642,12 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
                             commitQuick(next, int(next.size()) - 1);
                             return;
                         }
-                        QMenu slotsMenu(pin);
-                        stylePicker(slotsMenu);
+                        QuickPickerMenu slotsMenu(pin);
                         for (int i = 0; i < next.size(); ++i) {
                             QAction *action = slotsMenu.addAction(
                                 tr("替换 %1").arg(AppMenu::quickLabel(next.at(i))));
+                            if (const auto *item = AppMenu::findQuickItem(next.at(i)))
+                                slotsMenu.setActionIcon(action, item->icon);
                             action->setData(i);
                         }
                         if (QAction *chosen =
@@ -678,7 +678,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
                         QMessageBox::warning(this, tr("查看器右键菜单"), error);
                     }
                     st->refresh();
-                    refreshAppMenuPreview(false);
+                    refreshAppMenuPreview();
                 });
             } else if (item.id == QLatin1String("settings")) {
                 // #124 小细节：锁定图标与「固定」紧凑成一组并整体靠右，右侧留 8px
@@ -705,18 +705,18 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         };
 
         // 1) 一级主菜单：按布局顺序（含已提升的 Leaf / Fixed）。
-        const auto mains = AppMenu::sortedChildren(QStringLiteral("main"), layout);
+        const auto mains = index.children(QStringLiteral("main"));
         for (const AppMenu::Node *node : mains) {
             const QString ep = AppMenu::effectiveParent(*node, layout);
             const QString parentId = ep == QLatin1String("main") ? QString() : ep;
             st->rows.append(makeRow(node, parentId, 0, true));
         }
         // 2) 根组（默认隐藏，由「显示分组总开关」显示）与分组卡片及其子项。
-        const auto roots = AppMenu::sortedChildren(QString(), layout);
+        const auto roots = index.children(QString());
         for (const AppMenu::Node *root : roots) {
             OutlineRow sectionRow = makeRow(root, QString(), 0, false);
             st->rows.append(sectionRow);
-            for (const AppMenu::Node *child : AppMenu::sortedChildren(sectionRow.id, layout)) {
+            for (const AppMenu::Node *child : index.children(sectionRow.id)) {
                 if (AppMenu::isMainEntryNode(*child, layout))
                     continue;
                 if (child->kind != AppMenu::Group)
@@ -725,7 +725,10 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
                 st->rows.append(groupRow);
                 std::function<void(const QString &, int)> addChildren =
                     [&](const QString &parentId, int depth) {
-                        for (const AppMenu::Node *sub : AppMenu::sortedChildren(parentId, layout)) {
+                        for (const AppMenu::Node *sub : index.children(parentId)) {
+                            // 旧版和分组版共用目录。空分组没有开关可控制，也不应占行。
+                            if (sub->kind == AppMenu::Parent && index.children(QLatin1String(sub->id)).isEmpty())
+                                continue;
                             if (AppMenu::isMainEntryNode(*sub, layout))
                                 continue;
                             OutlineRow childRow = makeRow(sub, parentId, depth, false);
@@ -888,7 +891,7 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         st->rebuildOutline();
         refreshQuick(-1);
         st->refresh();
-        refreshAppMenuPreview(false);
+        refreshAppMenuPreview();
     };
     connect(reset, &QPushButton::clicked, this, [this]() {
         if (!Config::instance().resetAppMenuVisibility()) {

@@ -40,7 +40,9 @@ function(run_hints lang enabled)
     endif()
     if(lang STREQUAL "zh_CN" AND enabled)
         foreach(binding "quick\t打开…\tCtrl+Shift+J\t" "hamburger1\t打开…\tCtrl+Shift+J\t"
-                "quick\t删除文件\t\t" "hamburger2\t上一张图片\tCtrl+Shift+K\t"
+                "quick\t删除文件\t\t" "quick\t设置…\tF5\t"
+                "context1\t退出\tX\t" "context1\t关闭窗口\tF4\t" "context1\t关于 SoleView\tF1\t"
+                "hamburger2\t上一张图片\tCtrl+Shift+K\t"
                 "hamburger2\t下一张图片\t\t" "context2\t放大\tCtrl+Shift+U\t"
                 "context2\t缩小\t\t" "hamburger3\t放大\tCtrl+Shift+U\t" "hamburger3\t缩小\t\t")
             string(FIND "${report}" "${binding}" pos)

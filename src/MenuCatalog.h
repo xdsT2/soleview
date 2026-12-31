@@ -7,10 +7,7 @@
 #include <QStringList>
 #include <QVector>
 
-#include <algorithm>
-#include <climits>
-
-// 应用内右键菜单目录（右键菜单派单 2026-11-14「全量配置修订」专用）。
+// 应用内右键菜单目录。
 // ---------------------------------------------------------------------------
 // 唯一事实来源：MainWindow::buildContextMenu 组装菜单、SettingsDialog 上下文
 // 菜单页列开关、Config 默认值判定，三处都从这张表取，不允许各自再抄一份。
@@ -29,7 +26,7 @@
 // kBodyDefaults 的差异，避免升级时改变从未编辑过菜单的旧配置。
 //
 // 除可见性目录外，本文件还持有「顶部快捷区」目录（kQuickCandidates /
-// defaultQuickActions / normalizeQuickActions）：快捷区最多 5 格，进了快捷区的
+// defaultQuickActions / normalizeQuickActions）：快捷区默认 5 格，可选 6 格，进了快捷区的
 // 命令由 bodyHiddenByQuick 从正文去重，移出后自动回退正文原位。
 namespace AppMenu {
 
@@ -138,13 +135,13 @@ inline const Node kNodes[] = {
     // —— 文件操作（外层分组，总开关；壁纸/打印为固定行，无开关）——
     {"group_file",     "folder",       Group,  true,  "group_task"},
     {"wallpaper",      "monitor",      Fixed,  true,  "group_file"},
-    {"parent_copymore","copy-more",    Parent, true,  "group_file"},
+    {"parent_copymore","stack",        Parent, true,  "group_file"},
     {"copy_folder",    "folder-copy",  Leaf,   true,  "parent_copymore"},
     {"parent_openwith","open-with",    Parent, true,  "group_file"},
     {"open_editor",    "pencil",       Leaf,   true,  "parent_openwith"},
     {"convert_image",  "imageproc",    Single, false, "group_file"},
     {"print",          "printer",      Single, true,  "group_file"},
-    {"print_preview",  "printer",      Fixed,  true,  "group_file"},
+    {"print_preview",  "eye",          Fixed,  true,  "group_file"},
     // —— 危险操作（唯一可配置入口继承父开关）——
     {"group_danger",   "trash",        Section,true,  ""},
     {"delete_file",    "trash",        Single,   true,  "group_danger"},
@@ -154,16 +151,24 @@ inline const Node kNodes[] = {
     {"about",          "info",         Single, true,  "group_app"},
     {"close_window",   "x",            Single, true,  "group_app"},
     {"quit",           "logout",       Single, true,  "group_app"},
+
+    // 新命令追加到旧目录末尾，保留未存布局时的相邻关系和原地拖放判定。
+    {"parent_browse_sort","sort",     Parent, false, "group_browse"},
+    {"view_gif_play",  "play",         Single, false, "group_browse"},
+    {"parent_image_actions","sliders", Parent, false, "group_image"},
+    {"save_as",        "save-edit",    Single, false, "group_file"},
+    {"parent_print",    "printer",      Parent, false, "group_file"},
 };
 
 inline const Node *find(const QString &id)
 {
-    for (const Node &n : kNodes) {
-        if (QLatin1String(n.id) == id) {
-            return &n;
-        }
-    }
-    return nullptr;
+    static const auto nodes = [] {
+        QHash<QString, const Node *> index;
+        for (const auto &node : kNodes)
+            index.insert(QLatin1String(node.id), &node);
+        return index;
+    }();
+    return nodes.value(id, nullptr);
 }
 
 // A leaf of an actual submenu may be placed directly in the first-level
@@ -317,6 +322,11 @@ inline const char *labelSource(const QString &id)
     if (id == QLatin1String("parent_sort"))       return QT_TRANSLATE_NOOP("AppMenu", "排序方式");
     if (id == QLatin1String("parent_view"))       return QT_TRANSLATE_NOOP("AppMenu", "浏览方式");
     if (id == QLatin1String("view_pano"))         return QT_TRANSLATE_NOOP("AppMenu", "以 360° 查看");
+    if (id == QLatin1String("parent_browse_sort")) return QT_TRANSLATE_NOOP("AppMenu", "浏览与排序");
+    if (id == QLatin1String("parent_print"))      return QT_TRANSLATE_NOOP("AppMenu", "打印与预览");
+    if (id == QLatin1String("parent_image_actions")) return QT_TRANSLATE_NOOP("AppMenu", "图片操作");
+    if (id == QLatin1String("save_as"))           return QT_TRANSLATE_NOOP("AppMenu", "另存为…");
+    if (id == QLatin1String("view_gif_play"))     return QT_TRANSLATE_NOOP("AppMenu", "播放 GIF / 逐帧选存");
     if (id == QLatin1String("view_live_play"))    return QT_TRANSLATE_NOOP("AppMenu", "播放实况 / 逐帧选存");
     if (id == QLatin1String("view_live_export"))  return QT_TRANSLATE_NOOP("AppMenu", "导出动态视频…");
     if (id == QLatin1String("parent_zoom"))       return QT_TRANSLATE_NOOP("AppMenu", "缩放工具");
@@ -425,12 +435,19 @@ inline const char *shortcutSource(const QString &id)
     if (id == QLatin1String("copy_folder"))  return "Ins";
     if (id == QLatin1String("open_editor"))  return "Ctrl+E";
     if (id == QLatin1String("delete_file"))  return "Delete";
+    if (id == QLatin1String("settings"))     return "F5";
+    if (id == QLatin1String("about"))        return "F1";
+    if (id == QLatin1String("close_window")) return "F4";
+    if (id == QLatin1String("quit"))         return "X";
     return nullptr;
 }
 
-// 预览分组标题（设置页预览列顶部，随内容段生成的接收段名）。
-inline QString shortcut(const QString &id)
+// 已安装的键位优先，空串表示用户清除了绑定，不再回退出厂提示。
+inline QString shortcut(const QString &id, const QHash<QString, QString> &bindings)
 {
+    const auto it = bindings.constFind(id);
+    if (it != bindings.cend())
+        return it.value();
     if (const char *src = shortcutSource(id)) {
         return QCoreApplication::translate("AppMenu", src);
     }
@@ -565,8 +582,8 @@ inline bool bodyHiddenByQuick(const QStringList &quickIds, const QString &id)
 // ---------------------------------------------------------------------------
 // 设置页「查看器右键菜单」允许在「一级主菜单 ↔ 现有二级分组」之间拖动排序与
 // 升降级（最多两级；不新建空分组、不自定义分隔线）。持久化拆成两枚键：
-//   config/appmenu/layout_order   逗号分隔的节点 id 序列（决定同级先后）
-//   config/appmenu/layout_parent  分号分隔的 id=目标容器（目标为 main 或现有
+//   config/appmenu/layout_order   竖线分隔的节点 id 序列（决定同级先后）
+//   config/appmenu/layout_parent  竖线分隔的 id=目标容器（目标为 main 或现有
 //                                 Group/Parent 节点 id；未写 = 沿用出厂父级）
 // 旧的 promoted_actions 继续读写，作为已发布版本 / MainWindow 的兼容面：
 // 解析时把 promoted 项补成 parent=main，写盘时把可提升且当前在 main 的项同步
@@ -604,14 +621,9 @@ inline bool canMoveToContainer(const QString &id, const QString &target)
     const Node *t = find(target);
     if (!t || (t->kind != Group && t->kind != Parent))
         return false;
-    for (const Node &n : kNodes) {
-        if (QLatin1String(n.id) != target)
-            continue;
-        for (QString p = QLatin1String(n.parent); !p.isEmpty(); p = parentOf(p)) {
-            if (p == id)
-                return false;
-        }
-        break;
+    for (QString p = QLatin1String(t->parent); !p.isEmpty(); p = parentOf(p)) {
+        if (p == id)
+            return false;
     }
     return true;
 }
@@ -647,11 +659,27 @@ inline bool isPromotedToMain(const QString &id, const Layout &layout)
     return factoryParent && factoryParent->kind != Section;
 }
 
-inline int layoutOrderIndex(const Layout &layout, const QString &id)
-{
-    const int index = layout.order.indexOf(id);
-    return index >= 0 ? index : INT_MAX;
-}
+// 对已归一化的全序只遍历一次。构建正文、预览及设置大纲时共享同一种子项索引。
+class ChildIndex {
+public:
+    explicit ChildIndex(const Layout &layout)
+    {
+        for (const QString &id : layout.order) {
+            const auto *node = find(id);
+            if (!node)
+                continue;
+            const QString parent = effectiveParent(*node, layout);
+            m_rows[parent].append(node);
+            if (parent != QLatin1String("main") && isMainEntryNode(*node, layout))
+                m_rows[QStringLiteral("main")].append(node);
+        }
+    }
+
+    QVector<const Node *> children(const QString &parent) const { return m_rows.value(parent); }
+
+private:
+    QHash<QString, QVector<const Node *>> m_rows;
+};
 
 // 按布局返回某个容器的直接子项（已按 layout.order 排序）：
 //   parent == ""      → 顶层 Section
@@ -659,32 +687,7 @@ inline int layoutOrderIndex(const Layout &layout, const QString &id)
 //   parent == 节点 id → 该节点下的子项（Group 的子项 / Parent 的子项）
 inline QVector<const Node *> sortedChildren(const QString &parent, const Layout &layout)
 {
-    QVector<const Node *> out;
-    for (const Node &n : kNodes) {
-        const QString ep = effectiveParent(n, layout);
-        bool match = false;
-        if (parent.isEmpty()) {
-            match = ep.isEmpty();
-        } else if (parent == QLatin1String("main")) {
-            if (n.kind == Section || n.kind == Group || n.kind == Parent)
-                continue;
-            if (ep == QLatin1String("main")) {
-                match = true;
-            } else {
-                const Node *p = find(ep);
-                match = p && p->kind == Section;
-            }
-        } else {
-            match = ep == parent;
-        }
-        if (match)
-            out.append(&n);
-    }
-    std::stable_sort(out.begin(), out.end(), [&layout](const Node *a, const Node *b) {
-        return layoutOrderIndex(layout, QLatin1String(a->id))
-               < layoutOrderIndex(layout, QLatin1String(b->id));
-    });
-    return out;
+    return ChildIndex(layout).children(parent);
 }
 
 // 某行所属的拖放容器：main / Group id / Parent id。
@@ -770,19 +773,55 @@ inline Layout parseLayout(const QString &orderText, const QString &parentText,
     return normalizeLayout(rawOrder, parents);
 }
 
-// 与用户拖排使用同一份布局。未列出的子命令按目录顺序补齐，快捷栏单独维护。
+// 仅新配置和显式恢复默认使用。沿用拖排的 order/parents，旧配置仍按 kNodes 解读。
+// band 区分同级相邻命令的逻辑分段，过滤隐藏命令后再决定是否画线。
+struct DefaultItem {
+    const char *id;
+    const char *parent = nullptr;
+    const char *band = nullptr;
+};
+
+inline constexpr DefaultItem kDefaultItems[] = {
+    {"open_image", nullptr, "info"}, {"locate_file", nullptr, "info"},
+    {"image_info", nullptr, "info"}, {"view_live_play", nullptr, "info"},
+    {"view_live_export", nullptr, "info"}, {"view_gif_play", nullptr, "info"},
+    {"copy_clipboard", nullptr, "copy"}, {"copy_file", nullptr, "copy"},
+    {"parent_copymore", nullptr, "copy"},
+    {"copy_path", "parent_copymore", "data"}, {"copy_visible", "parent_copymore", "data"},
+    {"copy_exif", "parent_copymore", "data"}, {"copy_folder", nullptr, "folder"},
+    {"rename_file", nullptr, "output"}, {"save_as", "main", "output"},
+    {"convert_image", "main", "output"}, {"parent_image_actions", nullptr, "output"},
+    {"rot_left", "parent_image_actions", "rotate"}, {"rot_right", "parent_image_actions", "rotate"},
+    {"open_editor", "parent_image_actions", "external"}, {"wallpaper", "parent_image_actions", "external"},
+    {"parent_print", nullptr, "output"},
+    {"print", "parent_print"}, {"print_preview", "parent_print"},
+
+    {"group_browse"}, {"group_image"}, {"group_file"},
+    {"parent_browse_sort", nullptr, "browse"},
+    {"select_image", "parent_browse_sort", "jump"},
+    {"view_two_l2r", "parent_browse_sort", "view"}, {"view_two_r2l", "parent_browse_sort", "view"},
+    {"view_pano", "parent_browse_sort", "view"},
+    {"sort_name", "parent_browse_sort", "sort"}, {"sort_time", "parent_browse_sort", "sort"},
+    {"sort_size", "parent_browse_sort", "sort"}, {"sort_type", "parent_browse_sort", "sort"},
+    {"sort_desc", "parent_browse_sort", "direction"},
+    {"parent_zoom", nullptr, "browse"},
+    {"view_fit", "parent_zoom", "fit"}, {"view_fitwidth", "parent_zoom", "fit"},
+    {"view_actual", "parent_zoom", "fit"},
+    {"zoom_in", nullptr, "step"}, {"zoom_out", nullptr, "step"}, {"zoom_100", nullptr, "step"},
+    {"zoom_in1", nullptr, "step"}, {"zoom_out1", nullptr, "step"},
+    {"zoom_lock", nullptr, "lock"}, {"always_on_top", nullptr, "group_common"},
+};
+
 inline Layout defaultBodyLayout()
 {
-    return parseLayout(
-        QStringLiteral("open_image|locate_file|select_image|"
-                       "image_info|copy_clipboard|copy_file|copy_path|rename_file|"
-                       "convert_image|print|"
-                       "group_browse|group_image|group_file|"
-                       "copy_visible|copy_exif|parent_copymore|parent_openwith|wallpaper|print_preview|"
-                       "parent_nav|parent_view|parent_zoom|parent_sort|parent_group|"
-                       "view_live_play|view_live_export|always_on_top"),
-        QStringLiteral("convert_image=main|print=main|copy_visible=group_file|"
-                       "copy_exif=group_file|view_pano=parent_view"));
+    QStringList order;
+    QHash<QString, QString> parents;
+    for (const auto &item : kDefaultItems) {
+        order.append(QLatin1String(item.id));
+        if (item.parent)
+            parents.insert(order.last(), QLatin1String(item.parent));
+    }
+    return normalizeLayout(order, parents);
 }
 
 struct BodyDefault {
@@ -791,7 +830,9 @@ struct BodyDefault {
 };
 
 inline constexpr BodyDefault kBodyDefaults[] = {
-    {"convert_image", true}, {"parent_group", false}, {"about", false}, {"close_window", false}
+    {"save_as", true}, {"convert_image", true}, {"view_gif_play", true},
+    {"parent_browse_sort", true}, {"parent_image_actions", true}, {"parent_print", true},
+    {"parent_group", false}, {"about", false}, {"close_window", false}
 };
 
 inline QString serializeLayoutOrder(const Layout &layout)

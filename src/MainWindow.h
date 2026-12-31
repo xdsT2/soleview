@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MenuContext.h"
+
 #include <QHash>
 #include <QImage>
 #include <QKeySequence>
@@ -633,7 +635,8 @@ private:
     // 打开设置时把运行态（有图、勾选、互斥当前值、可用性）一次性推给
     // 「查看器右键菜单」的常驻预览，避免设置页自己维护第二份动作真源。
     void pushAppMenuRunState(SettingsDialog *dlg);
-    bool hasLivePhotoForMenu() const;
+    AppMenu::Context appMenuContext() const;
+    QHash<QString, QAction *> appMenuFileActions() const;
     QHash<QString, QString> appMenuShortcutOverrides() const;
 
     QAction *actSettings = nullptr;

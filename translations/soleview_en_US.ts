@@ -3,6 +3,98 @@
         <context>
         <name>AppMenu</name>
         <message>
+            <source>打开</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>复制</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>重命名</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>设置</source>
+            <translation>Settings</translation>
+        </message>
+        <message>
+            <source>置顶</source>
+            <translation>Pin</translation>
+        </message>
+        <message>
+            <source>信息</source>
+            <translation>Info</translation>
+        </message>
+        <message>
+            <source>定位</source>
+            <translation>Locate</translation>
+        </message>
+        <message>
+            <source>路径</source>
+            <translation>Path</translation>
+        </message>
+        <message>
+            <source>复制文件</source>
+            <translation>Copy File</translation>
+        </message>
+        <message>
+            <source>左转</source>
+            <translation>Left</translation>
+        </message>
+        <message>
+            <source>右转</source>
+            <translation>Right</translation>
+        </message>
+        <message>
+            <source>原大</source>
+            <translation>Actual</translation>
+        </message>
+        <message>
+            <source>适合</source>
+            <translation>Fit</translation>
+        </message>
+        <message>
+            <source>打印</source>
+            <translation>Print</translation>
+        </message>
+        <message>
+            <source>壁纸</source>
+            <translation>Wallpaper</translation>
+        </message>
+        <message>
+            <source>重命名…</source>
+            <translation>Rename…</translation>
+        </message>
+        <message>
+            <source>播放实况 / 逐帧选存</source>
+            <translation>Play Live Photo / Save Frames</translation>
+        </message>
+        <message>
+            <source>导出动态视频…</source>
+            <translation>Export Video…</translation>
+        </message>
+        <message>
+            <source>浏览与排序</source>
+            <translation>Browse and Sort</translation>
+        </message>
+        <message>
+            <source>打印与预览</source>
+            <translation>Print and Preview</translation>
+        </message>
+        <message>
+            <source>图片操作</source>
+            <translation>Image Actions</translation>
+        </message>
+        <message>
+            <source>另存为…</source>
+            <translation>Save As…</translation>
+        </message>
+        <message>
+            <source>播放 GIF / 逐帧选存</source>
+            <translation>Play GIF / Save Frames</translation>
+        </message>
+        <message>
             <source>下一张</source>
             <translation>Next Image</translation>
         </message>
@@ -4610,8 +4702,8 @@ Restored the original value; nothing was written to the config.</translation>
             <translation>%1 groups</translation>
         </message>
         <message>
-            <source>%1 个项目</source>
-            <translation>%1 items</translation>
+            <source>正文直达 %1 项</source>
+            <translation>%1 direct actions</translation>
         </message>
         <message>
             <source>%1 项匹配</source>
@@ -5345,6 +5437,134 @@ This immediately resets every page and cannot be undone. To reset just this page
             <source>仅影响打印输出，预览保持彩色</source>
             <translation>The preview stays in color.</translation>
         </message>
+        <message>
+            <source>支持拖拽排序与跨级升降</source>
+            <translation>Drag to reorder or regroup</translation>
+        </message>
+        <message>
+            <source>顶栏 5 格</source>
+            <translation>5 slots</translation>
+        </message>
+        <message>
+            <source>6 格</source>
+            <translation>6 slots</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏上限</source>
+            <translation>Quick bar capacity</translation>
+        </message>
+        <message>
+            <source>顶部快捷图标栏</source>
+            <translation>Quick bar</translation>
+        </message>
+        <message>
+            <source>%1 / %2 格</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>点选或拖入替换</source>
+            <translation>Click or drop to replace</translation>
+        </message>
+        <message>
+            <source>点击添加</source>
+            <translation>Click to add</translation>
+        </message>
+        <message>
+            <source>点击命令定位设置，点击分组展开子菜单</source>
+            <translation>Click an action to find its setting or a group to open its submenu.</translation>
+        </message>
+        <message>
+            <source>已在顶栏</source>
+            <translation>Pinned</translation>
+        </message>
+        <message>
+            <source>一级显示</source>
+            <translation>Top level</translation>
+        </message>
+        <message>
+            <source>固定</source>
+            <translation>Fixed</translation>
+        </message>
+        <message>
+            <source>升一级</source>
+            <translation>Promote</translation>
+        </message>
+        <message>
+            <source>放顶栏</source>
+            <translation>Pin</translation>
+        </message>
+        <message>
+            <source>还原</source>
+            <translation>Restore</translation>
+        </message>
+        <message>
+            <source>已关闭</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>替换</source>
+            <translation>Replace</translation>
+        </message>
+        <message>
+            <source>移出快捷栏</source>
+            <translation>Remove from quick bar</translation>
+        </message>
+        <message>
+            <source>+ 余 %1</source>
+            <translation>+ %1 free</translation>
+        </message>
+        <message>
+            <source>未选择快捷项时将隐藏整行</source>
+            <translation>The quick bar is hidden when empty.</translation>
+        </message>
+        <message>
+            <source>替换 %1</source>
+            <translation>Replace %1</translation>
+        </message>
+        <message>
+            <source>将 %1 放入顶栏</source>
+            <translation>Pin %1 to the quick bar</translation>
+        </message>
+        <message>
+            <source>调整 %1 的菜单层级</source>
+            <translation>Change the menu level of %1</translation>
+        </message>
+        <message>
+            <source>在一级菜单中直接显示</source>
+            <translation>Shown directly in the main menu</translation>
+        </message>
+        <message>
+            <source>此项由顶部快捷栏管理。</source>
+            <translation>Manage this item in the quick bar.</translation>
+        </message>
+        <message>
+            <source>「设置…」是恢复入口，不可隐藏</source>
+            <translation>Settings stays available so you can restore the menu.</translation>
+        </message>
+        <message>
+            <source>选择顶栏容量。5 格更紧凑，6 格可多放一个常用命令</source>
+            <translation>Choose five slots for a compact bar or six for one extra action.</translation>
+        </message>
+        <message>
+            <source>拖入或点「+」添加 · 点击格子可替换</source>
+            <translation>Drop an item or click + to add it. Click a slot to replace it.</translation>
+        </message>
+        <message>
+            <source>拖到任意格可覆盖替换 · 点击格子可快选</source>
+            <translation>Drop onto a slot to replace it or click the slot to choose an action.</translation>
+        </message>
+        <message>
+            <source>点击按钮替换，左右拖动排序，点右上角 × 移出</source>
+            <translation>Click to replace, drag to reorder or click × to remove.</translation>
+        </message>
+        <message>
+            <source>点击添加，也可以将该行拖到顶部快捷格</source>
+            <translation>Click to add or drag the row onto the quick bar.</translation>
+        </message>
+        <message>
+            <source>查找菜单项，如旋转、复制…</source>
+            <translation>Search actions, e.g. rotate or copy…</translation>
+        </message>
     </context>
         <context>
         <name>ThumbnailBrowser</name>
@@ -6069,6 +6289,22 @@ This immediately resets every page and cannot be undone. To reset just this page
     <context>
         <name>MenuHints</name>
         <message>
+            <source>跳转到指定图片、切换浏览方式或调整排序</source>
+            <translation>Jump to an image, switch viewing modes, or change the sort order.</translation>
+        </message>
+        <message>
+            <source>旋转图片、打开编辑器或设为桌面壁纸</source>
+            <translation>Rotate the image, open it in an editor, or set it as wallpaper.</translation>
+        </message>
+        <message>
+            <source>查看打印效果或选择打印机和纸张</source>
+            <translation>Preview the page or choose a printer and paper size.</translation>
+        </message>
+        <message>
+            <source>播放或暂停 GIF，逐帧查看并保存选中的画面</source>
+            <translation>Play or pause the GIF, step through frames, and save a frame.</translation>
+        </message>
+        <message>
             <source>重新打开最近看过的图片，或返回拖动进度条前的位置</source>
             <translation>Reopen recent images or return to a position before a slider jump</translation>
         </message>
@@ -6353,8 +6589,8 @@ This immediately resets every page and cannot be undone. To reset just this page
             <translation>Use the current image as the desktop background.</translation>
         </message>
         <message>
-            <source>选择文件的复制位置</source>
-            <translation>Choose a destination for the file copy.</translation>
+            <source>复制路径、可见画面或拍摄信息，也可将文件复制到文件夹</source>
+            <translation>Copy the path, visible area, or EXIF data, or copy the file to a folder.</translation>
         </message>
         <message>
             <source>选择目标文件夹，保留原文件，不覆盖同名文件</source>
