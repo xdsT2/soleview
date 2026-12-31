@@ -2,6 +2,7 @@
 // 坏样本全部在运行时按 JPEG APP1 + TIFF IFD 结构拼 QByteArray，写进 QTemporaryDir，
 // 不向仓库提交任何二进制 fixture；不引入 QtTest / gtest / Catch2。
 #include "ExifParser.h"
+#include "ExifFixtures.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -22,19 +23,9 @@ static int g_failures = 0;
 
 namespace {
 
-void wrLE16(QByteArray &b, quint16 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-}
-
-void wrLE32(QByteArray &b, quint32 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-    b.append(char((v >> 16) & 0xff));
-    b.append(char((v >> 24) & 0xff));
-}
+using Fixtures::wrLE16;
+using Fixtures::wrLE32;
+using Fixtures::buildColorTiff;
 
 // 一条 IFD0 条目：tail 非空时 value 字段由构造器填尾数据相对 TIFF 起点的偏移。
 struct ExifEntry {
@@ -111,66 +102,6 @@ QByteArray rational(quint32 num, quint32 den)
     wrLE32(b, num);
     wrLE32(b, den);
     return b;
-}
-
-// 三段 IFD 的 TIFF（#51）：IFD0 → Exif IFD（0x8769）→ Interop IFD（0xA005）。
-// colorSpace < 0 表示省略 0xA001；interopIndex 为空表示省略 Interop IFD。
-//   offset 0..7    TIFF 头
-//   offset 8       IFD0（1 条：ExifIFDPointer）
-//   offset 26      Exif IFD（0xA001 + 0xA005，最少 1 条）
-//   offset 56      Interop IFD（1 条：InteropIndex）
-QByteArray buildTiffColored(int colorSpace, const QByteArray &interopIndex)
-{
-    const bool hasInterop = !interopIndex.isEmpty();
-    const int exifIfd = 26;
-    const int ifd0Entries = 1;
-    const int exifEntries = (colorSpace >= 0 ? 1 : 0) + (hasInterop ? 1 : 0);
-    const int exifIfdLen = 2 + 12 * exifEntries + 4;
-    const int interopIfd = exifIfd + exifIfdLen;
-
-    QByteArray tiff;
-    tiff.append("II", 2);
-    wrLE16(tiff, 42);
-    wrLE32(tiff, 8);
-
-    // IFD0
-    wrLE16(tiff, quint16(ifd0Entries));
-    wrLE16(tiff, 0x8769);
-    wrLE16(tiff, 4);
-    wrLE32(tiff, 1);
-    wrLE32(tiff, quint32(exifIfd));
-    wrLE32(tiff, 0);
-
-    // Exif IFD
-    wrLE16(tiff, quint16(exifEntries));
-    if (colorSpace >= 0) {
-        wrLE16(tiff, 0xA001);
-        wrLE16(tiff, 3);            // SHORT
-        wrLE32(tiff, 1);
-        wrLE16(tiff, quint16(colorSpace));
-        tiff.append(char(0));
-        tiff.append(char(0));       // 内联值高位补零
-    }
-    if (hasInterop) {
-        wrLE16(tiff, 0xA005);
-        wrLE16(tiff, 4);            // LONG
-        wrLE32(tiff, 1);
-        wrLE32(tiff, quint32(interopIfd));
-    }
-    wrLE32(tiff, 0);
-
-    // Interop IFD
-    if (hasInterop) {
-        wrLE16(tiff, 1);
-        wrLE16(tiff, 0x0001);
-        wrLE16(tiff, 2);            // ASCII
-        wrLE32(tiff, quint32(interopIndex.size()));
-        QByteArray inlineVal = interopIndex.left(4);
-        inlineVal.append(QByteArray(4 - inlineVal.size(), char(0)));
-        tiff.append(inlineVal);
-        wrLE32(tiff, 0);
-    }
-    return tiff;
 }
 
 } // namespace
@@ -331,24 +262,24 @@ int main(int argc, char **argv)
             return ExifParser::taggedColorSpace(dir.path() + QLatin1Char('/') + name);
         };
         CHECK(taggedOf(QStringLiteral("cs_adobe.jpg"),
-                       buildTiffColored(0xFFFF, QByteArray("R03\0", 4)))
+                       buildColorTiff(0xFFFF, QByteArray("R03\0", 4)))
               == ExifParser::TaggedColorSpace::AdobeRgb);
         CHECK(taggedOf(QStringLiteral("cs_srgb.jpg"),
-                       buildTiffColored(1, QByteArray()))
+                       buildColorTiff(1, QByteArray()))
               == ExifParser::TaggedColorSpace::SRgb);
         // 1 = sRGB 且 Interop R03 自相矛盾：以 0xA001 为准（R03 不推翻显式声明）
         CHECK(taggedOf(QStringLiteral("cs_conflict.jpg"),
-                       buildTiffColored(1, QByteArray("R03\0", 4)))
+                       buildColorTiff(1, QByteArray("R03\0", 4)))
               == ExifParser::TaggedColorSpace::SRgb);
         CHECK(taggedOf(QStringLiteral("cs_uncal.jpg"),
-                       buildTiffColored(0xFFFF, QByteArray("R99\0", 4)))
+                       buildColorTiff(0xFFFF, QByteArray("R99\0", 4)))
               == ExifParser::TaggedColorSpace::Uncalibrated);
         CHECK(taggedOf(QStringLiteral("cs_r98.jpg"),
-                       buildTiffColored(0xFFFF, QByteArray("R98\0", 4)))
+                       buildColorTiff(0xFFFF, QByteArray("R98\0", 4)))
               == ExifParser::TaggedColorSpace::SRgb);
         // 省略 0xA001，只给 InteropIndex R03：仍按 AdobeRGB 认
         CHECK(taggedOf(QStringLiteral("cs_onlyinterop.jpg"),
-                       buildTiffColored(-1, QByteArray("R03\0", 4)))
+                       buildColorTiff(-1, QByteArray("R03\0", 4)))
               == ExifParser::TaggedColorSpace::AdobeRgb);
 
         // 既有正常样本（无 ColorSpace/Interop）→ Unknown，不凭空标注
