@@ -39,7 +39,6 @@ QString withColorTokens(QString qss)
         { "@GenTitleBg@",      []{ return UiStyle::apple::sidebarBg(); } },
         { "@GenNavBg@",        []{ return UiStyle::apple::sidebarBg(); } },
         { "@OutlineBg@",       []{ return UiStyle::apple::panelBg(); } },
-        { "@OutlineHeader@",   []{ return UiStyle::apple::panelSub(); } },
         { "@OutlineDisabled@", []{ return UiStyle::apple::dim(); } },
         { "@GenContentBg@",    []{ return UiStyle::apple::windowBg(); } },
         { "@GenCardBg@",       []{ return UiStyle::apple::panelBg(); } },
@@ -289,11 +288,6 @@ QLabel#appMenuQuickTitle { color: @GenText@; font-size: 12px; font-weight: 600; 
 QLabel#appMenuDescription[quickBadge="true"] { color: @GenAccent@; background: @GenHover@;
     border-radius: 7px; padding: 0 5px; }
 QWidget#appMenuPreviewColumn { background: @GenNavBg@; border-left: 1px solid @GenCardLine@; }
-QWidget#appMenuColumnHeader {
-    background: @OutlineHeader@; border-bottom: 1px solid @GenCardLine@;
-    min-height: 30px; max-height: 30px; border-top-left-radius: 8px; border-top-right-radius: 8px;
-}
-QWidget#appMenuColumnHeader QLabel { color: @GenDesc@; font-size: 12px; font-weight: 600; }
 QScrollArea#appMenuScroll, QScrollArea#appMenuScroll QWidget#qt_scrollarea_viewport {
     background: transparent; border: 0;
 }

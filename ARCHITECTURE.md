@@ -49,12 +49,13 @@
 | 同组排序、跨组、一级菜单、禁止落点 | [MenuOutlineDrop.h](src/MenuOutlineDrop.h) 的 `outlineDrop`，目录约束见 [MenuCatalog.h](src/MenuCatalog.h) | `ctxmenu-quick.pure` |
 | 插入线、分组高亮、边缘滚动 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 的 `OutlineScroll` | `ctxmenu-drag.widgets` |
 | 快捷格命中、插入或替换 | [MenuQuickStrip.h](src/MenuQuickStrip.h) 的 `release` 根据松手位置恢复悬停，移除按钮与绘制共用同一格的命中结果 | `ctxmenu-drag.widgets`、`ctxmenu-drag.settings` |
-| 设置窗口拖边和拖角 | [SettingsWindowGeometry.h](src/SettingsWindowGeometry.h) 的 `resizeEdges` 区分直边与圆角，[SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `nativeEvent` 处理 Windows 命中结果 | `chromelayout.pure` |
+| 设置窗口缩放、拖角及双击上下边缘 | [SettingsWindowGeometry.h](src/SettingsWindowGeometry.h) 计算命中区和纵向伸展目标，[SettingsDialog.Window.cpp](src/SettingsDialog.Window.cpp) 对接 Windows 原生边框、工作区及还原 | `chromelayout.pure` |
+| 窄窗口、滚动条和长菜单文字 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 给按钮保留固有宽度，名称用完剩余空间后换行 | `settings-navigation.widgets` |
 | 查找、滚动恢复、开关状态 | [MenuOutlineState.h](src/MenuOutlineState.h) | `ctxmenu-drag.settings` |
 | 一级菜单和分组折叠 | [MenuOutlineState.h](src/MenuOutlineState.h) 的 `OutlineMainButton`、`OutlineChevron` 和 `refresh`。查找时临时展开匹配路径 | `ctxmenu-drag.settings` |
 | 全部收起后查找框与快捷栏的位置 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 中 `leftLay` 将剩余高度交给列表视口，`bodyLay` 把空白留在行下方 | `ctxmenu-drag.settings` 的 `foldall` 场景 |
 | 四个折叠标题的高度和间距 | [MenuOutlineWidgets.h](src/MenuOutlineWidgets.h) 中 `kOutlineHeaderHeight`、`kOutlineCardGap` 和 `drawOutlineCard`。首个间距还要考虑一级标题是否可见 | `ctxmenu-drag.settings` 中的 `headers` 坐标检查 |
-| 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`，以及 [SettingsDialog.cpp](src/SettingsDialog.cpp) 的 `updateContentColumnWidth`。右侧正文独立切换紧凑布局 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
+| 窗口缩放时左侧导航的位置与行高 | [SettingsNavigation.h](src/SettingsNavigation.h) 的 `RailWidth` 和 `RowHeight`。[SettingsDialog.cpp](src/SettingsDialog.cpp) 让正文跟随滚动视口布局，[SettingsDialog.Window.cpp](src/SettingsDialog.Window.cpp) 在调整大小结束后切换紧凑模式 | `ctxmenu-drag.settings` 的 `navigation` 场景 |
 | 页面装配与写盘 | [SettingsDialog.MenuPage.cpp](src/SettingsDialog.MenuPage.cpp) 的 `commitQuick`、`commitLayout`，存取见 `Config.cpp` | `ctxmenu-drag.settings` |
 | 实际菜单与设置预览的顺序和可见性 | [MenuPresentation.h](src/MenuPresentation.h)、[SettingsDialog.MenuPreview.cpp](src/SettingsDialog.MenuPreview.cpp)、[MainWindow.ContextMenu.cpp](src/MainWindow.ContextMenu.cpp) | `ctxmenu-drag.settings`、`chrome_popup.ctxmenu_*` |
 | 菜单的勾选和单选标记 | [MenuMark.h](src/MenuMark.h) 提供绘制函数。[StyledMenu.cpp](src/StyledMenu.cpp) 和 [AppMenuPreview.cpp](src/AppMenuPreview.cpp) 各自决定位置和选中状态 | `ctxmenu-drag.settings`、`ctxmenu-hints.settings` |

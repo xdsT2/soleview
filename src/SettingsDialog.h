@@ -246,8 +246,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
-    // 双击标题栏 / 底栏空白处 → 最大化 / 还原（无边框窗没有系统标题栏，
-    // 原生 WM_NCLBUTTONDBLCLK 到不了，必须自己接）。
+    // 客户区标题栏 / 底栏双击为整窗最大化，原生上下边缘双击只改变高度。
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     // 无边框窗口的边缘缩放：在非客户区命中测试里把四边/四角交回系统处理，
@@ -294,18 +293,11 @@ private:
     // 页内容建完后补尾部弹簧（键盘页与查看器右键菜单页例外，见实现）。
     void finishPageLayout(int index);
     void selectPage(int index);
-    // 按当前窗口宽度算「通用」页内容列的左右边界：最大 660，超出时居中；
-    // 其余页回到 0 边距（column 自带 28 内边距），与改前一致。
-    // fullLayout=false 只刷外壳宽度，跳过档位相关的重活（2026-12-14 撕裂治理）。
-    void updateContentColumnWidth(bool fullLayout = true);
-    // 拖动改尺寸：WM_SIZE 期间按 60Hz 刷外壳宽度，停手后 finishResize 一次补全。
+    void restoreNavRowHeight();
     void scheduleResizeFinish();
     void finishResize();
     void toggleMaximized();
-    // 一般页页头「标题—说明—内容」间距：标准 8+8，紧凑 6+6；其余页 13/15。
-    void updateGeneralHeaderSpacing();
-    // v2 紧凑档（窗口宽 < 1000）：左栏 180、导航行 34 / 行距 2、标题 40 /
-    // 底栏 43、组间距 10、行高约 40。标准档恢复 211/36/4/41/44/15/49。
+    // 紧凑档只调整正文间距与行高，左栏尺寸始终一致。
     void applyCompactLayout(bool compact);
     // 只把紧凑/标准档的组间距与行高落到单页（延后构建的页建完时补一次）。
     void applyCompactMetricsToPage(QWidget *page);
@@ -361,10 +353,7 @@ private:
                                      const QString &iconName = QString(), int topGap = -1);
     // 组卡片本体（beginSection 内部创建，行 / 分隔线都追加到这里）。
     QWidget *groupCard(QWidget *section) const;
-    // 统一页节奏：首组 12 / 组间 20、行高 42、右侧控件列整页同宽并右对齐、
-    // 分组标题提级 13px/600。九页在各自 builder 末尾调用一次。
-    // 负数参数 = 沿用 kPage* 默认值；「通用」样板传定稿的 22/14/44/160，
-    // 其他页取值与调用方式一律不变（在途的九页节奏保持原状）。
+    // 各页面共用行高与间距，右侧控件列按本行内容在 ctlW 的基础上展开。
     void applyPageRhythm(QWidget *page, int firstGap = -1, int groupGap = -1,
                          int rowH = -1, int ctlW = -1);
     struct SettingRowParts {
@@ -597,7 +586,6 @@ private:
     QStackedWidget *m_stack = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
     QRect currentColumnRect() const;      // 当前页内容列在正文外壳坐标系里的矩形
-    QVBoxLayout *m_contentLay = nullptr;
     // —— 正文外侧留白滚轮（派单 2026-11-22）——
     // 内容列居中限宽（kGenContentMaxW），页内滚动区只覆盖列宽；窗口拉宽后
     // 两侧留白不属于任何滚动区，滚轮事件会冒泡到正文外壳。这里按原滚动位置
@@ -605,14 +593,10 @@ private:
     QWidget *m_contentPane = nullptr;
     bool m_wheelForwarding = false;     // 转发重入保护：到边界的事件会再冒泡回来
     QScrollArea *wheelTarget(const QPoint &contentPos) const;
-    // v2 紧凑档需要按窗口宽度改这些外壳尺寸
     QWidget *m_navRail = nullptr;
     QWidget *m_footer = nullptr;
     bool m_compact = false;
-    // 拖动改尺寸的状态机（2026-12-14）：m_liveResize 由 WM_ENTERSIZEMOVE /
-    // WM_EXITSIZEMOVE 置位；两个单发定时器分别负责「每帧外壳宽度」与「停手后补全」。
     bool m_liveResize = false;
-    QTimer *m_frameTimer = nullptr;
     QTimer *m_settleTimer = nullptr;
     // 输入来源追踪：只有键盘导航才让控件显示焦点环（v2 焦点规则）。
     friend class InputModeWatcher;
@@ -649,7 +633,6 @@ private:
     // 主题页（settheme 探针）在构造期登记真实下标。
     int m_keyboardPageIndex = -1;
     int m_themePageIndex = -1;
-    std::function<void(int)> m_layoutAppMenuOutline;
     std::function<std::function<void()>()> m_saveAppMenuScroll;
     std::function<void()> m_refreshAppMenuStyle;
     QWidget *m_appMenuOutline = nullptr;     // 大纲滚动区容器（搜过定位滚动用）
@@ -665,6 +648,7 @@ private:
     bool m_dragging = false;
     bool m_centered = false;
     QPoint m_dragOffset;
+    QRect m_verticalRestore; // 原生像素，与当前显示器的工作区一致。
 
     // —— 绑定表 ——
     QList<ChkBind> m_chkBinds;

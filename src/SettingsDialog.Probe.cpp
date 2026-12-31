@@ -260,8 +260,6 @@ void SettingsDialog::probeAppMenuWindow(const QString &out, int w, int h, const 
                         m_liveResize = step.startsWith(QLatin1String("live="));
                         const QStringList size = step.mid(5).split(u'x');
                         resize(size.value(0).toInt(), size.value(1).toInt());
-                        if (m_liveResize)
-                            updateContentColumnWidth(false);
                     } else if (step.startsWith(QLatin1String("page="))) {
                         selectPage(step.mid(5).toInt());
                     } else if (step.startsWith(QLatin1String("theme=")) && m_themeCombo) {

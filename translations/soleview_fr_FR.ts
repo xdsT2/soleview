@@ -3436,6 +3436,10 @@
             <translation>État d'inscription et interrupteurs du menu contextuel de l'intégration à l'Explorateur.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Épinglage impossible</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Menu clic droit du lecteur</translation>
         </message>

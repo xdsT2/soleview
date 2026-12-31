@@ -3436,6 +3436,10 @@
             <translation>Состояние регистрации и переключатели контекстного меню интеграции с Проводником.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Нельзя закрепить</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Меню правого клика просмотрщика</translation>
         </message>

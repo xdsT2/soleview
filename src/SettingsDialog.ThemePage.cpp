@@ -186,7 +186,7 @@ void SettingsDialog::refreshDialogStyle()
     setStyleSheet(SettingsStyle::sheet());
     // 重装样式会把子控件重新抛光一遍，控件的最小尺寸回到 QSS 口径；这里立刻按
     // 当前档位再压一次固定尺寸，避免左栏导航行高在换肤后多出 2px。
-    updateContentColumnWidth();
+    restoreNavRowHeight();
     if (m_refreshAppMenuStyle) {
         m_refreshAppMenuStyle();
     }

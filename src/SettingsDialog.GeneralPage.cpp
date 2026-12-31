@@ -38,9 +38,6 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
     registerPageKey(QStringLiteral("language"));
     registerPageKey(QStringLiteral("etc/image_editor"));
     QWidget *sec = beginSection(page, tr("窗口行为"));
-    // 「图像编辑器」一行的控件列要单独放宽：输入框 + 浏览… + 预设 三个控件
-    // 在 154/160 的统一控件列里放不下（英文下按钮文字会被截成 "owse"）。
-    QWidget *editorControls = nullptr;
     addSwitchRow(sec, tr("不允许多个实例"), tr("重启 SoleView 后生效"),
                  "allow_multiple_instances", true, true);
     auto *alwaysOnTop = addSwitchRow(sec, tr("总在最前 (Ctrl+A)"),
@@ -88,8 +85,6 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
         m_editorPath->setFixedWidth(200);
         m_editorPath->setAccessibleName(tr("图像编辑器程序路径"));
         parts.controls->addWidget(m_editorPath, 0, Qt::AlignVCenter);
-        editorControls =
-            parts.row->findChild<QWidget *>(QStringLiteral("rowControls"));
         auto *btnBrowse = addButton(nullptr, tr("浏览…"));
         auto *btnPreset = addButton(nullptr, tr("预设"));
         parts.controls->addWidget(btnBrowse, 0, Qt::AlignVCenter);
@@ -228,10 +223,6 @@ void SettingsDialog::buildGeneralPage(QWidget *page)
             w->setProperty("fluent", QStringLiteral("v2"));
     }
     applyPageRhythm(page, SettingsMetrics::kGenFirstGap, SettingsMetrics::kGenGroupGap, SettingsMetrics::kGenRowH, SettingsMetrics::kPageCtlW);
-    // 统一节奏把每行控件列都固定到 160；编辑器路径这一行按自身 sizeHint 放宽，
-    // 避免英文「Browse… / Preset」被截断（其余行不受影响）。
-    if (editorControls)
-        editorControls->setFixedWidth(qMax(editorControls->sizeHint().width(), SettingsMetrics::kPageCtlW));
 }
 
 void SettingsDialog::addUpdateList(QWidget *section)

@@ -3436,6 +3436,10 @@
             <translation>Registration status and right-click menu switches for File Explorer integration.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Can’t pin this item</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Right-click Menu</translation>
         </message>

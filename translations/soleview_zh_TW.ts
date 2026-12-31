@@ -3436,6 +3436,10 @@
             <translation>檔案總管整合的登錄狀態與右鍵選單開關。</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>此項無法放入頂欄</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>檢視器右鍵選單</translation>
         </message>

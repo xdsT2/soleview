@@ -3436,6 +3436,10 @@
             <translation>탐색기 통합의 등록 상태와 오른쪽 클릭 메뉴 스위치.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>상단에 고정할 수 없음</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>뷰어 오른쪽 클릭 메뉴</translation>
         </message>

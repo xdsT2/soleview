@@ -3436,6 +3436,10 @@
             <translation>エクスプローラー連携の登録状態と右クリックメニューのスイッチ。</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>上部に追加できません</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>ビューアーの右クリックメニュー</translation>
         </message>

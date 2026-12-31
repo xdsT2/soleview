@@ -14,7 +14,6 @@
 #include "SettingsNavigation.h"
 #include "SettingsStyle.h"
 #include "SettingsTiming.h"
-#include "SettingsWindowGeometry.h"
 #include "Theme.h"
 #include "UiStyle.h"
 #include "UpdateChecker.h"
@@ -39,16 +38,13 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPointer>
 #include <QPushButton>
 #include <QResizeEvent>
-#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSet>
 #include <QSettings>
-#include <QShowEvent>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
@@ -61,13 +57,6 @@
 
 #include <functional>
 #include <utility>
-
-#ifdef Q_OS_WIN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#endif
 
 using namespace SettingsMetrics;
 
@@ -223,6 +212,11 @@ public:
         setFixedHeight(18);
     }
 
+    QSize sizeHint() const override
+    {
+        return {8 + 6 + 5 + fontMetrics().horizontalAdvance(m_text) + 8, 18};
+    }
+
     void setState(Tone tone, const QString &text)
     {
         m_tone = tone;
@@ -232,7 +226,8 @@ public:
         f.setWeight(QFont::Medium);
         setFont(f);
         // 左右内边距 8 + 圆点 6 + 间距 5 + 文字
-        setFixedWidth(8 + 6 + 5 + QFontMetrics(f).horizontalAdvance(text) + 8);
+        setToolTip(text);
+        updateGeometry();
         update();
     }
 
@@ -242,16 +237,21 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
-        p.setBrush(UiStyle::apple::hoverColor());
-        p.drawRoundedRect(QRectF(rect()), 9, 9);
         const QColor dot = m_tone == Amber ? UiStyle::apple::warnColor()
                                           : m_tone == Gray ? UiStyle::apple::dimColor()
                                                            : UiStyle::apple::okColor();
+        if (width() < 27 + fontMetrics().horizontalAdvance(QStringLiteral("…"))) {
+            p.setBrush(dot);
+            p.drawEllipse(QRectF(rect()).center(), 3, 3);
+            return;
+        }
+        p.setBrush(UiStyle::apple::hoverColor());
+        p.drawRoundedRect(QRectF(rect()), 9, 9);
         p.setBrush(dot);
         p.drawEllipse(QRectF(8, (height() - 6) / 2.0, 6, 6));
         p.setPen(UiStyle::apple::mutedColor());
         p.drawText(QRectF(19, 0, width() - 27, height()), Qt::AlignVCenter | Qt::AlignLeft,
-                   m_text);
+                   fontMetrics().elidedText(m_text, Qt::ElideRight, width() - 27));
     }
 
 private:
@@ -274,7 +274,11 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     mark("ctor-start");
     setWindowTitle(tr("设置"));
     setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground, true);
+    // Windows 用原生不透明后备面，避免每次缩放都重新合成整张透明窗。
+    if (QGuiApplication::platformName() == QLatin1String("windows"))
+        setAttribute(Qt::WA_OpaquePaintEvent);
+    else
+        setAttribute(Qt::WA_TranslucentBackground);
     // 非模态（2026-11-09）：原来 setModal(true) + exec() 会把主窗口在 Win32 层
     // disable，主窗口收不到鼠标消息、标题栏拖不动——需求池「设置打开时主窗口
     // 无法拖动」的成因。设置页是即时写盘，不需要模态来保证一致性；关闭收尾由
@@ -351,9 +355,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_searchEmpty->setVisible(false);
     bl->addWidget(nav);
 
-    // 2026-11-17 去线：导航栏与正文之间不再画 1px 竖线。宽度 1px 的占位仍然留着
-    // （updateContentColumnWidth() 的列宽算式按它扣了 1px，删掉会连带改列宽），
-    // 只把它的底色改成导航底色 → 线与导航栏同色，视觉上不再有分隔线。
+    // 与左栏同色的分隔占位。
     auto *rail = new QFrame(body);
     rail->setObjectName(QStringLiteral("navRailSeam"));
     rail->setFixedWidth(1);
@@ -366,11 +368,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_contentPane = content;
     content->installEventFilter(this);
     auto *cl = new QVBoxLayout(content);
-    // 外壳：页头顶栏 50px + 内容列（updateContentColumnWidth() 居中限宽到
-    // kGenContentMaxW，底部留 .ap-scroll 的 28px）。
     cl->setContentsMargins(0, 0, 0, 0);
     cl->setSpacing(0);
-    m_contentLay = cl;
 
     // —— 正文页头（原型 .ap-topbar）：50px、左右 22px、标题 16px/650 左对齐、
     //    右侧「恢复本页默认」+ 28×28 圆角 7 的 ✕，底边 1px 发丝线 ——
@@ -382,6 +381,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     tbl->setSpacing(10);
     m_pageTitle = new QLabel(tr("通用"), topBar);
     m_pageTitle->setObjectName(QStringLiteral("pageTitle"));
+    m_pageTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
     tbl->addWidget(m_pageTitle);
     m_modeChip = new ModeChip(topBar);
     tbl->addWidget(m_modeChip);
@@ -609,7 +609,6 @@ void SettingsDialog::ensurePageBuilt(int index)
     if (m_compact)
         applyCompactMetricsToPage(page);   // 窄窗后建的页也要落到紧凑档
     updatePendingNote();
-    updateContentColumnWidth();
     SettingsTiming::mark((QByteArrayLiteral("page") + QByteArray::number(index)).constData(),
               pageTimer.nsecsElapsed() / 1000);
 }
@@ -661,15 +660,9 @@ void SettingsDialog::selectPage(int index)
         return;
     ensurePageBuilt(index);   // 延后构建：首次进入该页时才建内容
     m_stack->setCurrentIndex(index);
-    // 查看器右键菜单页（原型 .ap-scroll.ctx-mode）：外层不滚动、不留滚动条槽，
-    // 由页内「吸顶区 + 独立滚动大纲 + 常驻预览」三块各自占位；其余页保持常驻
-    // 竖向滚动条槽，切页 0px 横向跳动。
-    const bool ctxPage = m_appMenuPageIndex >= 0 && index == m_appMenuPageIndex;
-    if (auto *pageScroll = qobject_cast<QScrollArea *>(m_stack->currentWidget())) {
-        pageScroll->setVerticalScrollBarPolicy(ctxPage ? Qt::ScrollBarAlwaysOff
-                                                       : Qt::ScrollBarAlwaysOn);
-        if (ctxPage)
-            pageScroll->verticalScrollBar()->setValue(0);
+    if (index == m_appMenuPageIndex) {
+        if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->currentWidget()))
+            scroll->verticalScrollBar()->setValue(0);
     }
     m_pageTitle->setText(m_tabs.at(index)->text());
     for (int i = 0; i < m_tabs.size(); ++i)
@@ -691,7 +684,6 @@ void SettingsDialog::selectPage(int index)
         else
             chip->setState(ModeChip::Live, tr("修改即时生效"));
     }
-    updateContentColumnWidth();
 
     // 页头右侧动作位：右键菜单页只给「恢复默认菜单」，其余可配置页给「恢复本页默认」，
     // 关于页只读，两个都不给。
@@ -703,15 +695,6 @@ void SettingsDialog::selectPage(int index)
         m_pageActionHost->setVisible(!about);
 }
 
-void SettingsDialog::updateGeneralHeaderSpacing()
-{
-    // #110：页标题已移到独立的 50px 页头，正文列里不再有标题与分隔线。
-    for (QWidget *column : m_pages) {
-        if (column && column->layout())
-            column->layout()->invalidate();
-    }
-}
-
 QRect SettingsDialog::currentColumnRect() const
 {
     const int index = m_stack ? m_stack->currentIndex() : -1;
@@ -721,64 +704,10 @@ QRect SettingsDialog::currentColumnRect() const
     return QRect(column->mapTo(m_contentPane, QPoint(0, 0)), column->size());
 }
 
-void SettingsDialog::updateContentColumnWidth(bool fullLayout)
+void SettingsDialog::restoreNavRowHeight()
 {
-    // 构造中途可能已经收到 resize（resize() 在控件齐备前就调过），缺件直接跳过，
-    // 由构造末尾与 showEvent 后的那次重排兜住。
-    if (!m_contentLay || !m_navRail || !m_footer)
-        return;
-    // 内容列：宽度封顶到 kGenContentMaxW，靠 QBoxLayout 的居中把多出来的
-    // 空间均分到两侧（外壳两端等量伸缩）。窗口继续拉宽时
-    // 卡片不变宽，只有两侧留白变大；窗口变窄时列跟着收，不再叠第二层内边距。
-    const bool outline = m_appMenuPageIndex >= 0 && m_stack->currentIndex() == m_appMenuPageIndex;
-    // 13 个导航项在最小窗仍能完整显示。换肤可能重设按钮的最小高度，
-    // 仅在约束被样式改写时恢复，不按窗口高度或宽度改变导航尺寸。
-    const int navW = m_navRail->width();
-    for (auto *button : m_tabs) {
-        if (button->minimumHeight() != NavItemButton::RowHeight || button->maximumHeight() != NavItemButton::RowHeight)
-            button->setFixedHeight(NavItemButton::RowHeight);
-    }
-    const int padX = m_compact ? kGenCompactPadX : kGenColumnPadX;
-    int colW = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
-    if (outline) {
-        // 在最小窗保留可用列宽，过渡到常规窗的 33px 两侧留白。
-        // 三栏（大纲 + 间隙 24 + 常驻一级预览）放宽到 1160，与图 01 的
-        // 「大纲约 880 / 预览 256」对齐；窄窗先压大纲，预览最后才收窄。
-        colW = width() - navW - 1;
-        constexpr int kColumnPadding = 18 * 2 + 14 * 2;
-        const int previewW = qBound(200, colW - kColumnPadding - 360, 280);
-        if (auto *scroll = m_appMenuPage
-                               ? m_appMenuPage->findChild<QScrollArea *>(
-                                     QStringLiteral("appMenuPreviewScroll"))
-                               : nullptr) {
-            scroll->setFixedWidth(previewW);
-        }
-        if (m_appMenuPreview) {
-            m_appMenuPreview->setMinimumWidth(160);
-        }
-        if (auto *cap = m_appMenuPage ? m_appMenuPage->findChild<QWidget *>(
-                               QStringLiteral("appMenuPreviewCaption"))
-                                      : nullptr) {
-            cap->hide();
-        }
-        // 大纲列宽重建会重算整张树（13 页里最贵的一页）：拖动中跳过，
-        // 等停手后 finishResize 用 fullLayout=true 补一次。
-        if (fullLayout)
-            m_layoutAppMenuOutline(qMax(240, colW - kColumnPadding - previewW));
-    }
-    const int regularWidth = qMin(kGenContentMaxW, qMax(0, width() - navW - 1 - 2 * padX));
-    for (int i = 0; i < m_pages.size(); ++i) {
-        if (QWidget *column = m_pages.at(i)) {
-            if (i == m_appMenuPageIndex) {
-                if (outline)
-                    column->setFixedWidth(colW);
-            } else {
-                column->setFixedWidth(regularWidth);
-            }
-        }
-    }
-    m_contentLay->setContentsMargins(0, m_compact ? kGenCompactPaneTop : kGenPaneTop,
-                                    0, 0);
+    for (auto *button : m_tabs)
+        button->setFixedHeight(NavItemButton::RowHeight);
 }
 
 // ---------------------------------------------------------------------------
@@ -847,8 +776,6 @@ void SettingsDialog::applyCompactLayout(bool compact)
         if (m_pageBuilt.value(i))
             applyCompactMetricsToPage(m_pages.at(i));
     }
-    updateGeneralHeaderSpacing();
-    updateContentColumnWidth();
 }
 
 void SettingsDialog::applyCompactMetricsToPage(QWidget *page)
@@ -856,6 +783,10 @@ void SettingsDialog::applyCompactMetricsToPage(QWidget *page)
     if (!page)
         return;
     const bool compact = m_compact;
+    if (page != m_appMenuPage) {
+        const int pad = compact ? kGenCompactPadX : kGenColumnPadX;
+        page->parentWidget()->layout()->setContentsMargins(pad, 0, pad, 0);
+    }
     {
         int index = 0;
         if (auto *lay = page->layout()) {
@@ -886,83 +817,6 @@ void SettingsDialog::applyCompactMetricsToPage(QWidget *page)
             }
         }
     }
-}
-
-QSize SettingsDialog::minimumSizeHint() const
-{
-    return QSize(kDlgMinW, kDlgMinH);
-}
-
-void SettingsDialog::resizeEvent(QResizeEvent *event)
-{
-    QDialog::resizeEvent(event);
-    if (m_toast)
-        m_toast->reposition();
-    // 2026-12-14 撕裂治理：无边框半透明窗在拖动改尺寸时，Windows 先把窗口矩形
-    // 改掉、Qt 后补绘制，单帧越重露底越明显。旧实现每个 WM_SIZE 都同步跑
-    // applyCompactLayout（逐行改最小高）+ 两次 updateContentColumnWidth，
-    // 拖动时每帧整页重排，肉眼就是边缘撕裂。
-    // 现在分两段：拖动中（WM_ENTERSIZEMOVE 置位）只按 60Hz 刷外壳宽度；
-    // 档位切换 / 大纲列宽 / 滚动锚点统一等停手后由 finishResize 补一次。
-    if (m_liveResize) {
-        if (!m_frameTimer) {
-            m_frameTimer = new QTimer(this);
-            m_frameTimer->setSingleShot(true);
-            m_frameTimer->setTimerType(Qt::PreciseTimer);
-            connect(m_frameTimer, &QTimer::timeout, this,
-                    [this]() { updateContentColumnWidth(false); });
-        }
-        if (!m_frameTimer->isActive())
-            m_frameTimer->start(16);
-        scheduleResizeFinish();
-        return;
-    }
-    // 程序化改尺寸（最大化 / 还原 / 跨屏 DPI / 首窗定尺）不走拖动窗口，
-    // 一次到位重排，避免看到半成品。
-    finishResize();
-}
-
-void SettingsDialog::scheduleResizeFinish()
-{
-    if (!m_settleTimer) {
-        m_settleTimer = new QTimer(this);
-        m_settleTimer->setSingleShot(true);
-        connect(m_settleTimer, &QTimer::timeout, this, &SettingsDialog::finishResize);
-    }
-    // 拖动中只要还有新的 WM_SIZE 就一直顺延；真正停手由 WM_EXITSIZEMOVE
-    // 立刻触发，这里只是兜底（比如拖动被系统打断没有收到 EXITSIZEMOVE）。
-    m_settleTimer->start(200);
-}
-
-void SettingsDialog::finishResize()
-{
-    if (m_frameTimer && m_frameTimer->isActive())
-        m_frameTimer->stop();
-    if (m_settleTimer && m_settleTimer->isActive())
-        m_settleTimer->stop();
-    // 右键菜单页大纲滚动锚点：拖动时不动，停手后一次保存/恢复。
-    std::function<void()> restore;
-    if (m_saveAppMenuScroll && m_appMenuPage && m_appMenuPage->isVisible())
-        restore = m_saveAppMenuScroll();
-    applyCompactLayout(width() < kGenCompactThreshold);
-    updateContentColumnWidth(true);
-    if (restore) {
-        restore();
-        QTimer::singleShot(0, this, restore);
-    }
-    if (m_toast)
-        m_toast->reposition();
-}
-
-void SettingsDialog::toggleMaximized()
-{
-    if (isMaximized())
-        showNormal();
-    else
-        showMaximized();
-    // 最大化/还原本身也触发 resizeEvent，这里立刻补一次完整重排，
-    // 不等 200ms 去抖（否则会看到先旧后新的二次跳）。
-    finishResize();
 }
 
 // ===========================================================================
@@ -1202,11 +1056,10 @@ void SettingsDialog::applyPageRhythm(QWidget *page, int firstGap, int groupGap,
 
     // v2 母版：所有设置页共用同一套卡片 / 行 / 字号 / 控件列。每个页面在
     // addPage 时已打上 fluent=v2，这里再把本页生成的控件逐类打标，供
-    // extraQss 的属性选择器命中。参数留空即用 v2 默认 16/12/47/154。
+    // extraQss 的属性选择器命中。参数留空时使用 SettingsMetrics 的默认值。
     const int fg = firstGap >= 0 ? firstGap : kPageFirstGap;
     const int gg = groupGap >= 0 ? groupGap : kPageGroupGap;
     const int rh = rowH >= 0 ? rowH : kPageRowH;
-    const int rowWithDesc = rowH >= 0 ? rowH : kPageRowH;
     const int cw = ctlW >= 0 ? ctlW : kPageCtlW;
     const bool isFirstPage = !m_pages.isEmpty() && m_pages.at(0) == page;
 
@@ -1247,31 +1100,11 @@ void SettingsDialog::applyPageRhythm(QWidget *page, int firstGap, int groupGap,
         }
     }
 
-    // 行高、卡片内边距 14、文案与控件相隔 16；控件列整页同宽并右对齐。
-    // 一般页（首块验收页）控件列固定 154；其他页先量后设，避免杂项路径输入
-    // 或上下文菜单长状态被 154 挤扁。
-    QList<QWidget *> rows;
-    int ctlWidth = cw;
+    // 控件右对齐，宽度由本行决定。长状态或长译文不会挤占整页的说明列。
     for (QWidget *row : page->findChildren<QWidget *>(QStringLiteral("settingRow"))) {
-        rows.append(row);
-        if (isFirstPage)
-            continue;
-        row->ensurePolished();
+        row->setMinimumHeight(rh);
         if (auto *ctl = row->findChild<QWidget *>(QStringLiteral("rowControls"))) {
-            ctl->ensurePolished();
-            ctlWidth = qMax(ctlWidth, ctl->sizeHint().width() + 8);
-        }
-    }
-    for (QWidget *row : rows) {
-        // #110 原型 .ap-row 一律 min-height 44（不再分单行 / 双行）；说明换行或
-        // 多行内容仍由文字自然撑高，不做封顶、不删说明。
-        row->setMinimumHeight(rowWithDesc);
-        if (auto *h = qobject_cast<QHBoxLayout *>(row->layout())) {
-            h->setContentsMargins(kGenRowPadX, kRowPadY, kGenRowPadX, kRowPadY);
-            h->setSpacing(kGenTextGap);
-        }
-        if (auto *ctl = row->findChild<QWidget *>(QStringLiteral("rowControls"))) {
-            ctl->setFixedWidth(ctlWidth);
+            ctl->setMinimumWidth(cw);
             if (auto *hl = qobject_cast<QHBoxLayout *>(ctl->layout()))
                 hl->insertStretch(0, 1);
         }
@@ -1289,6 +1122,35 @@ void SettingsDialog::applyPageRhythm(QWidget *page, int firstGap, int groupGap,
     for (QLabel *n : page->findChildren<QLabel *>(QStringLiteral("setNote")))
         n->setContentsMargins(12, 6, 12, 0);
 }
+
+namespace {
+
+// 仅在控件和文案无法并排时换到下一行。用布局的最小尺寸判定，避免长翻译被裁掉。
+class SettingRow final : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QWidget::resizeEvent(event);
+        auto *line = static_cast<QHBoxLayout *>(layout());
+        auto *text = line->itemAt(0);
+        auto *controls = line->itemAt(1);
+        const int readable = qMin(text->sizeHint().width(), fontMetrics().height() * 10);
+        const int required = qMax(text->minimumSize().width(), readable)
+                           + kGenTextGap + controls->sizeHint().width();
+        const auto direction = (rect() - line->contentsMargins()).width() < required
+                               ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+        if (line->direction() == direction)
+            return;
+        line->setDirection(direction);
+        line->setSpacing(direction == QBoxLayout::TopToBottom ? kRowPadY : kGenTextGap);
+    }
+};
+
+} // namespace
 
 SettingsDialog::SettingRowParts SettingsDialog::addSettingRow(QWidget *section,
                                                               const QString &label,
@@ -1309,7 +1171,7 @@ SettingsDialog::SettingRowParts SettingsDialog::addSettingRow(QWidget *section,
         }
     }
 
-    auto *row = new QWidget(card);
+    auto *row = new SettingRow(card);
     row->setObjectName(QStringLiteral("settingRow"));
     // 整行悬停：WA_Hover 让行（含子控件的祖先链）收到 HoverEnter/Leave，
     // QSS `#settingRow:hover` 只提亮行底，不改变任何控件尺寸。
@@ -3209,195 +3071,6 @@ bool SettingsDialog::onAccepted()
         return false;
     }
     return true;
-}
-
-// ===========================================================================
-// 窗口铬件：圆角底 + 边框；标题栏拖拽
-// ===========================================================================
-
-void SettingsDialog::showEvent(QShowEvent *event)
-{
-    QDialog::showEvent(event);
-    if (m_centered)
-        return;
-    SettingsTiming::mark("shown", SettingsTiming::clock().nsecsElapsed() / 1000);
-    m_centered = true;
-    QWidget *host = parentWidget() ? parentWidget()->window() : nullptr;
-    if (!host)
-        return;
-    const QRect g = host->frameGeometry();
-    move(g.center() - QPoint(width() / 2, height() / 2));
-}
-
-void SettingsDialog::paintEvent(QPaintEvent *)
-{
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    QPainterPath path;
-    if (isMaximized()) {
-        path.addRect(QRectF(rect()));
-    } else {
-        constexpr int radius = SettingsWindowGeometry::cornerRadius;
-#ifdef Q_OS_WIN
-        // 分层窗口的全透明像素会把按下直接交给背后的画布，根本收不到
-        // WM_NCHITTEST。只在四角垫最低非零 alpha，让拖角不会误移图片。
-        for (int x : {0, width() - radius})
-            for (int y : {0, height() - radius})
-                p.fillRect(x, y, radius, radius, QColor(0, 0, 0, 1));
-#endif
-        path.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-    }
-    p.fillPath(path, UiStyle::color(UiStyle::apple::windowBg()));
-    p.save();
-    p.setClipPath(path);
-    const auto paintSurface = [this, &p](const QWidget *widget, const QColor &color) {
-        if (widget)
-            p.fillRect(QRect(widget->mapTo(this, QPoint()), widget->size()), color);
-    };
-    paintSurface(m_navRail, UiStyle::color(UiStyle::apple::sidebarBg()));
-    paintSurface(findChild<QWidget *>(QStringLiteral("pageTopBar")),
-                 UiStyle::isLight() ? QColor(245, 245, 247, 209) : QColor(30, 30, 32, 209));
-    paintSurface(m_footer, UiStyle::color(UiStyle::pick("#232326", "#efeff3")));
-    p.restore();
-    if (!isMaximized()) {
-        p.setPen(QPen(UiStyle::apple::lineStrongColor(), 1));
-        p.drawPath(path);
-    }
-}
-
-void SettingsDialog::mousePressEvent(QMouseEvent *event)
-{
-    // #110：没有独立标题栏，窗口顶 50px（侧栏品牌区 46 + 页头 50）整条都是拖动区。
-    if (event->button() == Qt::LeftButton && event->position().y() < kTopBarH) {
-        m_dragging = true;
-        m_dragOffset = event->globalPosition().toPoint() - frameGeometry().topLeft();
-        return;
-    }
-    QDialog::mousePressEvent(event);
-}
-
-void SettingsDialog::mouseMoveEvent(QMouseEvent *event)
-{
-    if (m_dragging && (event->buttons() & Qt::LeftButton)) {
-        if (isMaximized()) {
-            // 与 Windows 原生一致：最大化状态下拖标题栏先还原，再按光标在标题栏
-            // 里的横向比例接管拖动，避免窗口「跳」到一边。
-            const QRect normal = normalGeometry();
-            const int normalW = normal.width() > 0 ? normal.width() : kDlgW;
-            const qreal ratio = width() > 0 ? event->position().x() / qreal(width()) : 0.5;
-            const QPoint g = event->globalPosition().toPoint();
-            showNormal();
-            move(g.x() - qRound(ratio * normalW), g.y() - kTopBarH / 2);
-            m_dragOffset = g - frameGeometry().topLeft();
-            finishResize();
-            return;
-        }
-        move(event->globalPosition().toPoint() - m_dragOffset);
-    }
-    QDialog::mouseMoveEvent(event);
-}
-
-void SettingsDialog::mouseReleaseEvent(QMouseEvent *event)
-{
-    m_dragging = false;
-    QDialog::mouseReleaseEvent(event);
-}
-
-void SettingsDialog::mouseDoubleClickEvent(QMouseEvent *event)
-{
-    // 无边框窗收不到 WM_NCLBUTTONDBLCLK，双击最大化/还原要自己判区域：
-    // 标题栏整条 + 底栏（按钮 / 输入控件会自己吃掉事件，不会冒泡到这里）。
-    if (event->button() == Qt::LeftButton) {
-        const qreal y = event->position().y();
-        const bool onTitle = y < kTopBarH;
-        const bool onFooter = m_footer && y >= height() - m_footer->height();
-        if (onTitle || onFooter) {
-            toggleMaximized();
-            event->accept();
-            return;
-        }
-    }
-    QDialog::mouseDoubleClickEvent(event);
-}
-
-bool SettingsDialog::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
-{
-    // 无边框窗口没有系统边框，靠 WM_NCHITTEST 把四边/四角交回系统处理：
-    // 光标形状与拖动改大小都由 Windows 原生完成，Qt 只接收 WM_SIZE 重排布局。
-    // 直边和圆角分开判断，其余仍走客户区，标题栏拖动不受影响。
-    if (eventType == QByteArrayLiteral("windows_generic_MSG")) {
-        auto *msg = static_cast<MSG *>(message);
-        if (msg && msg->message == WM_GETMINMAXINFO) {
-            MONITORINFO monitor{};
-            monitor.cbSize = sizeof(monitor);
-            if (GetMonitorInfo(MonitorFromWindow(msg->hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
-                auto *bounds = reinterpret_cast<MINMAXINFO *>(msg->lParam);
-                const RECT area = monitor.rcWork;
-                const qreal scale = devicePixelRatioF();
-                const int minW = qRound(minimumWidth() * scale);
-                const int minH = qRound(minimumHeight() * scale);
-                bounds->ptMinTrackSize = {minW, minH};
-                bounds->ptMaxTrackSize = {qMax(minW, int(area.right - area.left)),
-                                          qMax(minH, int(area.bottom - area.top))};
-                // 无边框窗的「最大化」默认按整块屏幕算，会盖住任务栏；这里
-                // 把它钉到工作区（rcWork），并给出相对显示器的左上偏移。
-                bounds->ptMaxPosition = {area.left - monitor.rcMonitor.left,
-                                         area.top - monitor.rcMonitor.top};
-                bounds->ptMaxSize = {area.right - area.left, area.bottom - area.top};
-                *result = 0;
-                return true;
-            }
-        }
-        if (msg && msg->message == WM_NCHITTEST) {
-            const int gx = static_cast<short>(msg->lParam & 0xffff);
-            const int gy = static_cast<short>((msg->lParam >> 16) & 0xffff);
-            POINT point{gx, gy};
-            ScreenToClient(msg->hwnd, &point);
-            const QPointF local = QPointF(point.x, point.y) / devicePixelRatioF();
-            // 最大化后四边贴着工作区，若还返回缩放命中区，边缘会留一圈
-            // 「可拖大小」光标，且拖边会先还原再改尺寸，手感很怪。
-            if (IsZoomed(msg->hwnd)) {
-                *result = HTCLIENT;
-                return true;
-            }
-            const auto edges = SettingsWindowGeometry::resizeEdges(size(), local);
-            const bool left = edges.testFlag(Qt::LeftEdge);
-            const bool right = edges.testFlag(Qt::RightEdge);
-            const bool top = edges.testFlag(Qt::TopEdge);
-            const bool bottom = edges.testFlag(Qt::BottomEdge);
-            int ht = 0;
-            if (top && left)
-                ht = HTTOPLEFT;
-            else if (top && right)
-                ht = HTTOPRIGHT;
-            else if (bottom && left)
-                ht = HTBOTTOMLEFT;
-            else if (bottom && right)
-                ht = HTBOTTOMRIGHT;
-            else if (left)
-                ht = HTLEFT;
-            else if (right)
-                ht = HTRIGHT;
-            else if (top)
-                ht = HTTOP;
-            else if (bottom)
-                ht = HTBOTTOM;
-            if (ht != 0) {
-                *result = ht;
-                return true;
-            }
-        }
-        // 拖动改尺寸的起止：只有系统进入尺寸调整循环（拖边/拖角）才算 live，
-        // 程序化 resize 与最大化走 resizeEvent 的一次性重排。
-        if (msg && msg->message == WM_ENTERSIZEMOVE) {
-            m_liveResize = true;
-        } else if (msg && msg->message == WM_EXITSIZEMOVE) {
-            m_liveResize = false;
-            // 松手立刻补全，不等 200ms 兜底定时器。
-            QTimer::singleShot(0, this, &SettingsDialog::finishResize);
-        }
-    }
-    return QDialog::nativeEvent(eventType, message, result);
 }
 
 void SettingsDialog::keyPressEvent(QKeyEvent *event)

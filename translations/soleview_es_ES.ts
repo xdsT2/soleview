@@ -3436,6 +3436,10 @@
             <translation>Estado de registro e interruptores del menú contextual de la integración con el Explorador.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>No se puede fijar</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Menú de clic derecho del visor</translation>
         </message>

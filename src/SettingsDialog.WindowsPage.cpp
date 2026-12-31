@@ -331,7 +331,7 @@ void SettingsDialog::buildWindowsPage(QWidget *page)
                                                                             : "muted";
         auto *value = makeAppleStatusPill(state, kind, parts.row);
         value->setObjectName(QStringLiteral("rowTag"));
-        value->setWordWrap(false);
+        value->setWordWrap(true);
         const QString hover = tip.isEmpty() ? (visible.isEmpty() ? state : visible) : tip;
         value->setToolTip(hover);
         parts.row->setToolTip(hover);

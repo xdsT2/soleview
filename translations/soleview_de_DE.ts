@@ -3436,6 +3436,10 @@
             <translation>Registrierungsstatus und Rechtsklickmenü-Schalter der Explorer-Integration.</translation>
         </message>
         <message>
+            <source>此项不能放入顶栏</source>
+            <translation>Nicht anheftbar</translation>
+        </message>
+        <message>
             <source>查看器右键菜单</source>
             <translation>Viewer-Kontextmenü</translation>
         </message>
