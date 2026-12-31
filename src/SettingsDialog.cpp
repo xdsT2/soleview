@@ -1687,6 +1687,8 @@ void SettingsDialog::loadPageWidgets(QWidget *page)
         return w && (!page || page == w || page->isAncestorOf(w));
     };
     m_loading = true;
+    if (!page && m_reloadAppMenu)
+        m_reloadAppMenu();
     if (owns(m_checkUpdateBtn))
         UpdateChecker::instance().syncChannel();
     if (owns(m_cacheSize))

@@ -46,7 +46,8 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
             QStringLiteral("copy_exif"), QStringLiteral("copy_path"),
             QStringLiteral("copy_visible"), QStringLiteral("copy_file"),
             QStringLiteral("open_editor"), QStringLiteral("delete_file"),
-            QStringLiteral("wallpaper"), QStringLiteral("print"),
+            QStringLiteral("wallpaper"), QStringLiteral("convert_image"),
+            QStringLiteral("print"), QStringLiteral("print_preview"),
         };
         return kImageCmds.contains(id);
     };
@@ -127,11 +128,6 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
         }
         quickIds.append(id);
     }
-    auto visible = [&](const QString &id) {
-        return cfg.appMenuVisible(id, layout)
-            && !AppMenu::bodyHiddenByQuick(quickIds, id)
-            && AppMenu::availableInBody(id, contextCopy, s.hasLivePhoto);
-    };
     for (const QString &id : quickIds) {
         if (const auto *node = AppMenu::find(id)) {
             auto r = makeRow(*node, false);
@@ -154,40 +150,24 @@ void SettingsDialog::refreshAppMenuPreview(bool relayout)
         lastSection = section;
         level1.append(row);
     };
-    for (const QString &id : layout.order) {
-        if (AppMenu::insertBorderlessBefore(id, s.offerBorderless)) {
+    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, s.hasLivePhoto, s.offerBorderless);
+    for (const auto &entry : entries) {
+        if (!entry.node) {
             AppMenuPreview::Row row;
             row.id = QStringLiteral("__borderless__");
             row.icon = QStringLiteral("square");
             row.label = s.pictureBorderless
                 ? QCoreApplication::translate("MainWindow", "退出无边框")
                 : QCoreApplication::translate("MainWindow", "无边框模式");
-            appendEntry(row, QStringLiteral("group_common"));
-        }
-        const auto *node = AppMenu::find(id);
-        if (!node || !AppMenu::isTopLevelEntry(*node, layout) || !visible(id))
+            appendEntry(row, entry.section);
             continue;
-        const bool submenu = node->kind == AppMenu::Parent || id == QLatin1String("group_file");
-        QVector<AppMenuPreview::Row> kids;
-        if (submenu) {
-            for (const auto *child : AppMenu::sortedChildren(id, layout)) {
-                const QString cid = QLatin1String(child->id);
-                if (!visible(cid))
-                    continue;
-                if (child->kind == AppMenu::Parent) {
-                    for (const auto *leaf : AppMenu::sortedChildren(cid, layout)) {
-                        if (visible(QLatin1String(leaf->id)))
-                            kids.append(makeRow(*leaf, false));
-                    }
-                } else {
-                    kids.append(makeRow(*child, false));
-                }
-            }
-            if (kids.isEmpty())
-                continue;
-            children.insert(id, kids);
         }
-        appendEntry(makeRow(*node, submenu), AppMenu::topLevelSection(*node, layout));
+        if (!entry.children.isEmpty()) {
+            auto &kids = children[QLatin1String(entry.node->id)];
+            for (const auto *child : entry.children)
+                kids.append(makeRow(*child, false));
+        }
+        appendEntry(makeRow(*entry.node, !entry.children.isEmpty()), entry.section);
     }
 
     preview->setModel(level1, children, preview->expandedId());

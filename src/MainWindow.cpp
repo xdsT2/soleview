@@ -9143,9 +9143,21 @@ void MainWindow::onSaveAs()
     }
 }
 
+bool MainWindow::canConvertCurrentImage() const
+{
+    // 快速连翻期间不能把尚未显示的下一张送进转换队列。
+    return !m_loadFailed && !m_currentImage.isNull() && !m_currentPath.isEmpty()
+           && m_currentPath == m_displayedPath && !ArchiveStore::isEntryPath(m_currentPath);
+}
+
 void MainWindow::onBatchConvert()
 {
-    if (m_dir->files().isEmpty()) {
+    openImageConverter(m_dir->files());
+}
+
+void MainWindow::openImageConverter(const QStringList &files)
+{
+    if (files.isEmpty()) {
         m_toast->showMessage(tr("当前目录没有可转换的图片"), Chrome::Toast::Tone::Warning);
         return;
     }
@@ -9154,7 +9166,7 @@ void MainWindow::onBatchConvert()
         m_toast->showMessage(tr("压缩包内文件暂不支持此操作"));
         return;
     }
-    BatchConvertDialog dlg(m_dir->files(), this);
+    BatchConvertDialog dlg(files, this);
     dlg.setCurrentFile(m_currentPath);
     dlg.exec();
 }
@@ -9958,6 +9970,8 @@ void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
     SettingsDialog::AppMenuRunState s;
     s.hasImage = !m_currentImage.isNull() || previewPixelsPending();
     s.hasLivePhoto = hasLivePhotoForMenu();
+    s.enabled.insert(QStringLiteral("convert_image"), canConvertCurrentImage());
+    s.enabled.insert(QStringLiteral("locate_file"), !m_currentPath.isEmpty());
     s.offerBorderless = m_pictureBorderless || canEnterPictureBorderless();
     s.pictureBorderless = m_pictureBorderless.has_value();
     s.shortcuts = appMenuShortcutOverrides();
@@ -9995,7 +10009,7 @@ void MainWindow::pushAppMenuRunState(SettingsDialog *dlg)
                             "zoom_100", "image_info", "copy_clipboard", "copy_folder",
                             "copy_exif", "copy_path", "copy_visible", "copy_file",
                             "rename_file", "open_editor", "delete_file", "wallpaper",
-                            "print" }) {
+                            "print", "print_preview" }) {
         s.enabled.insert(QLatin1String(id), s.hasImage);
     }
     dlg->setAppMenuRunState(s);

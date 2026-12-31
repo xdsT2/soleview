@@ -635,6 +635,7 @@ private:
     int m_themePageIndex = -1;
     std::function<std::function<void()>()> m_saveAppMenuScroll;
     std::function<void()> m_refreshAppMenuStyle;
+    std::function<void()> m_reloadAppMenu;
     QWidget *m_appMenuOutline = nullptr;     // 大纲滚动区容器（搜过定位滚动用）
 
     // —— 查看器右键菜单 · 常驻一级预览（实装派单 2026-11-16）——

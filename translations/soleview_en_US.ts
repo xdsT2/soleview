@@ -335,6 +335,10 @@
             <translation>Open…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>Convert Image…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>Print Preview…</translation>
         </message>
@@ -6367,6 +6371,10 @@ This immediately resets every page and cannot be undone. To reset just this page
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>Open the print dialog to choose a printer and print options.</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>Change the format, size, or orientation of this image. You can also add more images.</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

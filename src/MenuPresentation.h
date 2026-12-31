@@ -1,6 +1,9 @@
 #pragma once
 
+#include "Config.h"
 #include "MenuCatalog.h"
+
+#include <utility>
 
 namespace AppMenu {
 
@@ -55,6 +58,55 @@ inline QString topLevelSection(const Node &node, const Layout &layout)
         parentId = QLatin1String(parent->parent);
     }
     return QStringLiteral("main");
+}
+
+// 查看器与预览共用同一棵可见菜单树。分隔线按相邻项的 section 变化绘制。
+struct BodyEntry {
+    const Node *node; // nullptr 表示按查看器状态插入的无边框命令
+    QString section;
+    QVector<const Node *> children;
+};
+
+inline QVector<BodyEntry> bodyEntries(const Config &cfg, const Layout &layout,
+                                      const QStringList &quickIds, bool livePhoto,
+                                      bool offerBorderless)
+{
+    const bool copy = cfg.contextCopy();
+    const auto visible = [&](const QString &id) {
+        return !bodyHiddenByQuick(quickIds, id) && availableInBody(id, copy, livePhoto)
+               && cfg.appMenuVisible(id, layout);
+    };
+    QVector<BodyEntry> rows;
+    for (const QString &id : layout.order) {
+        if (insertBorderlessBefore(id, offerBorderless))
+            rows.append({nullptr, QStringLiteral("group_common"), {}});
+
+        const Node *node = find(id);
+        if (!node || !isTopLevelEntry(*node, layout) || !visible(id))
+            continue;
+
+        BodyEntry row{node, topLevelSection(*node, layout), {}};
+        if (node->kind == Parent || id == QLatin1String("group_file")) {
+            for (const Node *child : sortedChildren(id, layout)) {
+                const QString cid = QLatin1String(child->id);
+                if (!visible(cid))
+                    continue;
+                // 文件操作内的「复制更多」「打开方式」在实际菜单中平铺为二级命令。
+                if (child->kind == Parent) {
+                    for (const Node *leaf : sortedChildren(cid, layout)) {
+                        if (visible(QLatin1String(leaf->id)))
+                            row.children.append(leaf);
+                    }
+                } else {
+                    row.children.append(child);
+                }
+            }
+            if (row.children.isEmpty())
+                continue;
+        }
+        rows.append(std::move(row));
+    }
+    return rows;
 }
 
 } // namespace AppMenu

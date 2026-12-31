@@ -202,12 +202,12 @@ public:
     bool setAppMenuQuickMax(int value);
     QStringList appMenuPromotedActions() const;
     // #110 自由布局（顺序 + 父级覆盖）：键 config/appmenu/layout_order 与
-    // config/appmenu/layout_parent。缺键 / 非法值一律回落出厂结构（parseLayout
+    // config/appmenu/layout_parent。缺键 / 非法值回落旧版目录结构（parseLayout
     // 归一化补齐全部节点、过滤非法 id 与非法父级、防呆锁死 settings）；
     // 与 MenuCatalog.h 的 AppMenu::parseLayout / normalizeLayout / sortedChildren /
     // effectiveParent 同一口径，设置页与 MainWindow::buildContextMenu 唯一来源。
     AppMenu::Layout appMenuLayout() const;
-    // 归一化后的序列化文本（缺键时返回出厂结构序列化结果）。
+    // 归一化后的序列化文本（缺键时保持旧配置的原有顺序）。
     QString appMenuLayoutOrder() const;
     QString appMenuLayoutParent() const;
     // 写盘前统一走 normalizeLayout；同步 promoted_actions 兼容面（供旧版本 / 既有
@@ -235,10 +235,10 @@ public:
     void repairCriticalMenuEntries();
     // 本次启动自愈回落的关键入口 id（空 = 无需回落）；供启动后落盘取证。
     QStringList repairedCriticalEntries() const;
-    // 「恢复默认菜单」：清掉全部 config/appmenu/* 键（可见性开关 + 顶部快捷区
-    // quick_actions 一起复位，即正文可见性与出厂五项快捷区同时恢复默认；
-    // 不动浏览模式、快捷键、图像效果等其他设置）。
+    // 重建菜单正文并复位快捷栏，写盘失败则还原原有菜单。
     bool resetAppMenuVisibility();
+    // 全部恢复默认。保留会话与迁移标记，和设置页的其他变更一起刷盘。
+    void resetUserPreferences();
 
     // 收藏与最近打开
     QStringList favorites() const;
@@ -296,6 +296,8 @@ public:
 
 private:
     static QString defaultConfigPath();
+    void storeAppMenuLayout(const AppMenu::Layout &layout);
+    void seedDefaultMenu();
     // 旧键盘槽位键 → 命令 ID 键的一次性迁移（构造函数调用，幂等）。
     void migrateKeyboardToCommandIds();
 

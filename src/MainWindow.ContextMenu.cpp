@@ -81,10 +81,6 @@ QMenu *MainWindow::buildContextMenu()
         return a;
     };
 
-    auto vis = [&cfg, &layout](const QString &id) {
-        return cfg.appMenuVisible(id, layout);
-    };
-
     // —— 顶部快捷区（5/6 格，顺序与内容来自 config/appmenu/quick_actions）——
     QStringList quickIds;
     QList<QAction *> quick;
@@ -182,17 +178,6 @@ QMenu *MainWindow::buildContextMenu()
     }
 
     const bool liveNow = hasLivePhotoForMenu();
-    const bool contextCopy = cfg.contextCopy();
-    // 正文可见性：目录开关 × 祖先总开关 × 快捷区去重 × 特殊情况
-    auto bodyVisible = [&](const QString &id) -> bool {
-        if (!vis(id)) {
-            return false;
-        }
-        if (AppMenu::bodyHiddenByQuick(quickIds, id)) {
-            return false;
-        }
-        return AppMenu::availableInBody(id, contextCopy, liveNow);
-    };
 
     // —— 单个目录节点 → QAction（挂进给定菜单；id 全路径共用同一份行为实现）——
     syncViewModeActions();
@@ -208,7 +193,9 @@ QMenu *MainWindow::buildContextMenu()
             return cmdStr(m, id, QStringLiteral("Enter"), [this]() { onPageSelect(); });
         }
         if (id == QLatin1String("locate_file")) {
-            return cmdStr(m, id, QStringLiteral("Ctrl+Enter"), [this]() { onLocateFile(); });
+            auto *a = cmdStr(m, id, QStringLiteral("Ctrl+Enter"), [this]() { onLocateFile(); });
+            a->setEnabled(!m_currentPath.isEmpty());
+            return a;
         }
         if (id == QLatin1String("image_info")) {
             QAction *a = m->addAction(QString());
@@ -482,17 +469,20 @@ QMenu *MainWindow::buildContextMenu()
             return reuse(m, actOpenWithEditor, "image-edit", QString(),
                          QStringLiteral("Ctrl+E"), false, "open_editor");
         }
-        if (id == QLatin1String("print")) {
-            m->addAction(actPrint);
-            decorate(actPrint, "printer", AppMenu::label(id), QString(), false, false);
-            actPrint->setProperty(CtxMenu::kIdProp, id);
-            return actPrint;
+        if (id == QLatin1String("convert_image")) {
+            // 只选中右击的当前图片。Ctrl+T 与汉堡菜单保留整目录的批量入口。
+            auto *a = cmdStr(m, id, {}, [this, path = m_currentPath]() {
+                if (path == m_currentPath && canConvertCurrentImage())
+                    openImageConverter({path});
+            });
+            a->setEnabled(canConvertCurrentImage());
+            return a;
         }
-        if (id == QLatin1String("print_preview")) {
-            m->addAction(actPrintPreview);
-            decorate(actPrintPreview, "printer", AppMenu::label(id), QString(), false, false);
-            actPrintPreview->setProperty(CtxMenu::kIdProp, id);
-            return actPrintPreview;
+        if (id == QLatin1String("print") || id == QLatin1String("print_preview")) {
+            auto *action = id == QLatin1String("print") ? actPrint : actPrintPreview;
+            auto *a = cmdStr(m, id, shortcuts.value(id), [action]() { action->trigger(); });
+            a->setEnabled(hasImage && action->isEnabled());
+            return a;
         }
         if (id == QLatin1String("delete_file")) {
             m->addAction(actDelete);
@@ -526,39 +516,6 @@ QMenu *MainWindow::buildContextMenu()
         return nullptr;
     };
 
-    // —— 子菜单组装（Parent 容器 / 文件操作 Group）——
-    auto buildSubmenu = [&](const QString &parentId) -> StyledMenu * {
-        auto *sub = newSub();
-        auto appendChild = [&](const QString &cid) {
-            const AppMenu::Node *child = AppMenu::find(cid);
-            if (!child || !bodyVisible(cid)) {
-                return;
-            }
-            createAction(sub, cid);
-        };
-        for (const AppMenu::Node *child : AppMenu::sortedChildren(parentId, layout)) {
-            const QString cid = QLatin1String(child->id);
-            // 历史扁平化口径：文件操作里的「复制更多 / 打开方式」不另起二级，
-            // 直接把末级命令平铺在文件操作子菜单内。
-            if (cid == QLatin1String("parent_copymore")
-                || cid == QLatin1String("parent_openwith")) {
-                if (!bodyVisible(cid)) {
-                    continue;
-                }
-                for (const AppMenu::Node *gc : AppMenu::sortedChildren(cid, layout)) {
-                    appendChild(QLatin1String(gc->id));
-                }
-                continue;
-            }
-            appendChild(cid);
-        }
-        if (sub->actions().isEmpty()) {
-            sub->deleteLater();
-            return nullptr;
-        }
-        return sub;
-    };
-
     auto attachSubmenu = [&](StyledMenu *sub, const QString &id) {
         QAction *ma = menu->addMenu(sub);
         const AppMenu::Node *n = AppMenu::find(id);
@@ -570,30 +527,8 @@ QMenu *MainWindow::buildContextMenu()
         UiStyle::polishSubmenu(sub, /*rounded=*/true);
     };
 
-    // —— 顶层显示项：按 layout.order 全局顺序，选出一级显示节点：
-    //    effectiveParent 为 main / Section /（除 group_file 外的）Group 的非结构节点，
-    //    外加作为独立子菜单的 group_file。这样跨分组升降级、同卡拖排与旧版
-    //    promoted_actions 全部走同一条归一化布局。
-    struct TopEntry {
-        QString id;
-        bool borderlessPseudo = false;
-    };
-    QVector<TopEntry> topEntries;
-    const bool offerBorderless = m_pictureBorderless || canEnterPictureBorderless();
-    for (const QString &id : layout.order) {
-        const AppMenu::Node *n = AppMenu::find(id);
-        if (!n) {
-            continue;
-        }
-        if (AppMenu::insertBorderlessBefore(id, offerBorderless)) {
-            topEntries.append(TopEntry{ QString(), true });
-        }
-        if (AppMenu::isTopLevelEntry(*n, layout) && bodyVisible(id)) {
-            topEntries.append(TopEntry{ id, false });
-        }
-    }
-
-    // —— 顶层正文：按段插入分隔线，天然无相邻 / 前后多余分隔 ——
+    const auto entries = AppMenu::bodyEntries(cfg, layout, quickIds, liveNow,
+                                               m_pictureBorderless || canEnterPictureBorderless());
     bool haveBodyItem = false;
     QString lastSection;
     auto ensureSectionSeparator = [&](const QString &sec) {
@@ -606,38 +541,30 @@ QMenu *MainWindow::buildContextMenu()
             menu->addSeparator();
         }
     };
-    for (const TopEntry &entry : topEntries) {
-        if (entry.borderlessPseudo) {
-            const QString sec = QStringLiteral("group_common");
+    for (const auto &entry : entries) {
+        const QString &sec = entry.section;
+        if (!entry.node) {
             ensureSectionSeparator(sec);
             auto *action = cmd(menu, "square", m_pictureBorderless ? tr("退出无边框") : tr("无边框模式"),
                                QString(), [this]() { togglePictureBorderless(); }, false);
             menu->setHintId(action, "borderless");
-            haveBodyItem = true;
-            lastSection = sec;
-            continue;
-        }
-        const AppMenu::Node *n = AppMenu::find(entry.id);
-        if (!n) {
-            continue;
-        }
-        const QString sec = AppMenu::topLevelSection(*n, layout);
-        if (n->kind == AppMenu::Parent || entry.id == QLatin1String("group_file")) {
-            StyledMenu *sub = buildSubmenu(entry.id);
-            if (!sub) {
+        } else if (!entry.children.isEmpty()) {
+            auto *sub = newSub();
+            for (const auto *child : entry.children)
+                createAction(sub, QLatin1String(child->id));
+            if (sub->actions().isEmpty()) {
+                sub->deleteLater();
                 continue;
             }
             ensureSectionSeparator(sec);
-            attachSubmenu(sub, entry.id);
-            haveBodyItem = true;
-            lastSection = sec;
-            continue;
+            attachSubmenu(sub, QLatin1String(entry.node->id));
+        } else {
+            ensureSectionSeparator(sec);
+            if (!createAction(menu, QLatin1String(entry.node->id)))
+                continue;
         }
-        ensureSectionSeparator(sec);
-        if (createAction(menu, entry.id)) {
-            haveBodyItem = true;
-            lastSection = sec;
-        }
+        haveBodyItem = true;
+        lastSection = sec;
     }
 
     // 兜底清理：首尾与相邻多余分隔线（正常情况下构造阶段已保证不存在）。

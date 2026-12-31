@@ -335,6 +335,10 @@
             <translation>Abrir…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>Convertir imagen…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>Vista previa de impresión…</translation>
         </message>
@@ -6367,6 +6371,10 @@ Se restablecerán todas las páginas de inmediato. Esta acción no se puede desh
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>Abrir el cuadro de diálogo de impresión para elegir la impresora y las opciones de impresión.</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>Cambia el formato, el tamaño o la orientación de esta imagen. También puedes añadir otras imágenes.</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

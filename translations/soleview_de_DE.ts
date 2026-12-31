@@ -335,6 +335,10 @@
             <translation>Öffnen…</translation>
         </message>
             <message>
+            <source>图片转换…</source>
+            <translation>Bild konvertieren…</translation>
+        </message>
+        <message>
             <source>打印预览…</source>
             <translation>Druckvorschau…</translation>
         </message>
@@ -6367,6 +6371,10 @@ Alle Seiten werden sofort und unwiderruflich zurückgesetzt. Für diese Seite al
         <message>
             <source>打开打印对话框，选择打印机和打印选项</source>
             <translation>Druckdialog öffnen, um Drucker und Druckoptionen auszuwählen.</translation>
+        </message>
+        <message>
+            <source>转换当前图片的格式、尺寸或方向，也可以添加其他图片</source>
+            <translation>Format, Größe oder Ausrichtung des aktuellen Bildes ändern und weitere Bilder hinzufügen</translation>
         </message>
         <message>
             <source>先查看图片在纸张上的大小和位置</source>

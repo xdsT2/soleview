@@ -14,6 +14,8 @@ QHash<QString, QString> MainWindow::appMenuShortcutOverrides() const
     return {
         { QStringLiteral("open_image"), key(actOpen, Qt::Key_F2, QStringLiteral("F2")) },
         { QStringLiteral("delete_file"), key(actDelete) },
+        { QStringLiteral("print"), key(actPrint) },
+        { QStringLiteral("print_preview"), key(actPrintPreview) },
         { QStringLiteral("nav_next"), key(actNext, Qt::Key_Right, QStringLiteral("→")) },
         { QStringLiteral("nav_prev"), key(actPrev, Qt::Key_Left, QStringLiteral("←")) },
         { QStringLiteral("view_actual"), key(actActualSize) },

@@ -118,6 +118,11 @@ function(qv_try attempt)
 
     # 独立配置 + exe 同目录 DLL 优先，避免读取真实 config.ini 或串到别的 Qt。
     set(ENV{SOLEVIEW_CONFIG_PATH} "${_dir}/soleview-test.ini")
+    if(SOLEVIEW_CASE STREQUAL "ctxmenu_mouse_close_window")
+        # 沿用未改过菜单的旧配置，实测末尾两个动作中的「关闭窗口」。
+        # ctxmenu_mouse_quit 继续用全新配置验证新版正文最末一行。
+        file(WRITE "${_dir}/soleview-test.ini" "[config]\nlanguage=zh_CN\n")
+    endif()
     set(ENV{PATH} "${_exe_dir}${_path_sep}$ENV{PATH}")
     file(TO_NATIVE_PATH "${_dir}/shot.png" _shot_native)
 
@@ -254,6 +259,19 @@ function(qv_try attempt)
             file(SIZE "${_path}" _size)
             if(_size EQUAL 0)
                 set(_err "菜单结构报告为空 ${_path}")
+                break()
+            endif()
+        endforeach()
+    endif()
+
+    if(NOT _err AND SOLEVIEW_CASE STREQUAL "ctxmenu_default_grouping")
+        # 从实际 QMenu 取证。根级索引没有小数点，两个命令均应各出现一次且可用。
+        foreach(_id convert_image print)
+            file(STRINGS "${_dir}/Temp/ctxmenu-report.txt" _root_rows ENCODING UTF-8
+                 REGEX "^[0-9]+\t.*\tenabled=1\t.*\tid=${_id}$")
+            list(LENGTH _root_rows _count)
+            if(NOT _count EQUAL 1)
+                set(_err "expected one enabled root command: ${_id}, got ${_count}")
                 break()
             endif()
         endforeach()

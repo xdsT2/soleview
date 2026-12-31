@@ -882,21 +882,20 @@ void SettingsDialog::buildAppMenuSections(QWidget *page)
         });
     });
 
-    connect(reset, &QPushButton::clicked, this, [this, st, refreshQuick]() {
+    // 菜单重置、全部恢复默认和导入配置后，已打开的编辑器和预览同步回读。
+    m_reloadAppMenu = [this, st, refreshQuick]() {
+        st->layout = Config::instance().appMenuLayout();
+        st->rebuildOutline();
+        refreshQuick(-1);
+        st->refresh();
+        refreshAppMenuPreview(false);
+    };
+    connect(reset, &QPushButton::clicked, this, [this]() {
         if (!Config::instance().resetAppMenuVisibility()) {
             QMessageBox::warning(this, tr("查看器右键菜单"), tr("无法恢复默认菜单，配置未写入。"));
             return;
         }
-        // #110：恢复默认菜单同时清掉 layout_order / layout_parent / promoted_actions，
-        // 大纲按出厂顺序与层级重建，再刷新快捷区与右侧预览。
-        st->layout = Config::instance().appMenuLayout();
-        if (st->rebuildOutline)
-            st->rebuildOutline();
-        // 同一组复位也包含 config/appmenu/quick_actions：快捷区回到出厂五项
-        // （打开 / 复制 / 重命名 / 删除 / 设置），槽位条与预览同步刷新。
-        refreshQuick(-1);
-        st->refresh();
-        refreshAppMenuPreview(false);
+        m_reloadAppMenu();
     });
 
     struct KeyRelay : QObject {

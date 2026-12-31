@@ -20,6 +20,10 @@
 Config::Config(const QString &path)
     : m_settings(path.isEmpty() ? defaultConfigPath() : path, QSettings::IniFormat)
 {
+    // 必须在任何迁移写入之前判断。即使用户从没改过右键菜单，也保留原来的布局。
+    if (m_settings.allKeys().isEmpty() && m_settings.status() == QSettings::NoError)
+        seedDefaultMenu();
+
     const QString danger = QStringLiteral("config/appmenu/group_danger");
     const QString legacyDelete = QStringLiteral("config/appmenu/delete_file");
     if (!m_settings.contains(danger) && m_settings.contains(legacyDelete)) {
@@ -1025,9 +1029,8 @@ QString Config::appMenuLayoutParent() const
     return AppMenu::serializeLayoutParents(appMenuLayout());
 }
 
-bool Config::setAppMenuLayout(const AppMenu::Layout &layout)
+void Config::storeAppMenuLayout(const AppMenu::Layout &normalized)
 {
-    const AppMenu::Layout normalized = AppMenu::normalizeLayout(layout.order, layout.parents);
     m_settings.setValue(QStringLiteral("config/appmenu/layout_order"),
                         AppMenu::serializeLayoutOrder(normalized));
     m_settings.setValue(QStringLiteral("config/appmenu/layout_parent"),
@@ -1035,6 +1038,11 @@ bool Config::setAppMenuLayout(const AppMenu::Layout &layout)
     // 兼容面：把可提升且当前在一级主菜单的项同步回 promoted_actions。
     m_settings.setValue(QStringLiteral("config/appmenu/promoted_actions"),
                         AppMenu::promotedFromLayout(normalized).join(QLatin1Char(',')));
+}
+
+bool Config::setAppMenuLayout(const AppMenu::Layout &layout)
+{
+    storeAppMenuLayout(AppMenu::normalizeLayout(layout.order, layout.parents));
     m_settings.sync();
     return m_settings.status() == QSettings::NoError;
 }
@@ -1197,6 +1205,34 @@ bool Config::appMenuVisible(const QString &id, const AppMenu::Layout &layout) co
     return true;
 }
 
+void Config::seedDefaultMenu()
+{
+    storeAppMenuLayout(AppMenu::defaultBodyLayout());
+    for (const auto &entry : AppMenu::kBodyDefaults)
+        m_settings.setValue(QStringLiteral("config/appmenu/") + QLatin1String(entry.id), entry.visible);
+}
+
+void Config::resetUserPreferences()
+{
+    QSettings &s = m_settings;
+    s.beginGroup(QStringLiteral("config"));
+    // 保留运行期窗口几何、会话及一次性迁移标记，只重置用户设置项。
+    QList<QPair<QString, QVariant>> preserved;
+    for (const QString &k : s.allKeys()) {
+        if (k.startsWith(QLatin1String("win_"))
+            || k.startsWith(QLatin1String("session_"))
+            || k == QLatin1String("last_open_dir")
+            || k.endsWith(QLatin1String("_migrated"))) {
+            preserved.append({ k, s.value(k) });
+        }
+    }
+    s.remove(QStringLiteral(""));
+    for (const auto &kv : preserved)
+        s.setValue(kv.first, kv.second);
+    s.endGroup();
+    seedDefaultMenu();
+}
+
 bool Config::resetAppMenuVisibility()
 {
     if (m_settings.status() != QSettings::NoError) {
@@ -1209,15 +1245,18 @@ bool Config::resetAppMenuVisibility()
         previous.insert(key, m_settings.value(key));
     }
     m_settings.remove(QString());
-    m_settings.sync();
-    const bool saved = m_settings.status() == QSettings::NoError;
-    if (!saved) {
-        for (auto it = previous.cbegin(); it != previous.cend(); ++it) {
-            m_settings.setValue(it.key(), it.value());
-        }
-    }
     m_settings.endGroup();
-    return saved;
+    seedDefaultMenu();
+    m_settings.sync();
+    if (m_settings.status() == QSettings::NoError)
+        return true;
+
+    m_settings.beginGroup(group);
+    m_settings.remove(QString());
+    for (auto it = previous.cbegin(); it != previous.cend(); ++it)
+        m_settings.setValue(it.key(), it.value());
+    m_settings.endGroup();
+    return false;
 }
 
 void Config::repairCriticalMenuEntries()
