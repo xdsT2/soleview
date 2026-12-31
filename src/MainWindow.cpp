@@ -5000,10 +5000,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         const bool wasMissing = m_displayedFileMissing;
         m_displayedFileMissing = false;
         m_dir->applyEntries(idx.entries, newIndex);
-        m_browser->setFiles(files, newIndex);
-        if (m_overview) {
-            m_overview->setFiles(files, newIndex);
-        }
+        syncFileViews(files, newIndex);
         m_displayedIndex = newIndex;
         if (m_control) {
             m_control->setPage(pageForIndex(newIndex), int(files.size()));
@@ -5025,8 +5022,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         // #53：用后台扫描带回的 found 判断，不在 GUI 线程对 UNC 再 QFileInfo::exists。
         if (files.isEmpty()) {
             m_dir->applyEntries(idx.entries, -1);
-            m_browser->setFiles(files, -1);
-            if (m_overview) m_overview->setFiles(files, -1);
+            syncFileViews(files, -1);
             m_displayedIndex = -1;
             if (m_control) m_control->setPage(0, 0);
             updatePageCounter();
@@ -5034,8 +5030,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         }
         const int fallback = qBound(0, oldIndex, int(files.size()) - 1);
         m_dir->applyEntries(idx.entries, fallback);
-        m_browser->setFiles(files, fallback);
-        if (m_overview) m_overview->setFiles(files, fallback);
+        syncFileViews(files, fallback);
         m_displayedIndex = fallback;
         if (m_control) m_control->setPage(pageForIndex(fallback), int(files.size()));
         updatePageCounter();
@@ -5050,10 +5045,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
     // 用 applyEntries 而不是 setFilesAndIndex：组表必须跟列表一起换。否则删除当前图
     // 之后 m_entries 仍留着已删文件，切「显示原始数据」会把死路径翻回列表。
     m_dir->applyEntries(idx.entries, fallback);
-    m_browser->setFiles(files, fallback);
-    if (m_overview) {
-        m_overview->setFiles(files, fallback);
-    }
+    syncFileViews(files, fallback);
     m_displayedIndex = fallback;
     if (m_control) {
         m_control->setPage(files.isEmpty() ? 0 : pageForIndex(fallback), int(files.size()));
@@ -5087,10 +5079,7 @@ void MainWindow::onToggleGroupShowRaw(bool on)
     m_dir->setShowRaw(on);
     const int i = m_dir->index();
     const QString target = m_dir->displayPathAt(i);
-    m_browser->setFiles(m_dir->files(), i);
-    if (m_overview) {
-        m_overview->setFiles(m_dir->files(), i);
-    }
+    syncFileViews(m_dir->files(), i);
     if (m_control && i >= 0) {
         m_control->setPage(pageForIndex(i), m_dir->count());
     }
@@ -5127,10 +5116,7 @@ void MainWindow::rebuildDirectoryForGrouping()
         }
         const bool ok = m_dir->applyIndex(idx);
         const int i = m_dir->index();
-        m_browser->setFiles(m_dir->files(), i);
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), i);
-        }
+        syncFileViews(m_dir->files(), i);
         if (!ok) {
             return;
         }
@@ -6974,62 +6960,42 @@ void MainWindow::onSort(int mode)
 {
     m_dir->setSort(mode);
     Config::instance().settings().setValue(QStringLiteral("config/sort_mode"), mode);
-    if (m_currentPath.isEmpty() || !m_dir->isValid()) {
-        return;
-    }
-    // 包内条目：排序作用在中央目录条目上（QCollator 数字模式的自然排序），
-    // 重排后仍停在当前这张（派单 §五.1）
-    if (ArchiveStore::isEntryPath(m_currentPath)) {
-        const auto idx = DirectoryLoader::buildIndexArchive(
-            ArchiveStore::archivePathOf(m_currentPath),
-            ArchiveStore::entryNameOf(m_currentPath), m_dir->sort(),
-            m_dir->sortDescending());
-        if (m_dir->applyIndex(idx)) {
-            m_browser->setFiles(m_dir->files(), m_dir->index());
-            if (m_overview) {
-                m_overview->setFiles(m_dir->files(), m_dir->index());
-            }
-            jumpTo(m_currentPath);
-        }
-        return;
-    }
-    if (m_dir->open(m_currentPath)) {
-        m_browser->setFiles(m_dir->files(), m_dir->index());
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), m_dir->index());
-        }
-        jumpTo(m_currentPath);
-    }
+    refreshSortedDirectory();
 }
 
 void MainWindow::onSortDescending(bool on)
 {
     m_dir->setSortDescending(on);
     Config::instance().settings().setValue(QStringLiteral("config/sort_desc"), on);
-    if (m_currentPath.isEmpty() || !m_dir->isValid()) {
+    refreshSortedDirectory();
+}
+
+void MainWindow::syncFileViews(const QStringList &files, int index)
+{
+    m_browser->setFiles(files, index);
+    if (m_overview)
+        m_overview->setFiles(files, index);
+}
+
+void MainWindow::refreshSortedDirectory()
+{
+    if (m_currentPath.isEmpty() || !m_dir->isValid())
         return;
-    }
+
+    // 重建目录时用当前图片作锚点。压缩包仍使用中央目录条目的自然排序。
     if (ArchiveStore::isEntryPath(m_currentPath)) {
         const auto idx = DirectoryLoader::buildIndexArchive(
             ArchiveStore::archivePathOf(m_currentPath),
             ArchiveStore::entryNameOf(m_currentPath), m_dir->sort(),
             m_dir->sortDescending());
-        if (m_dir->applyIndex(idx)) {
-            m_browser->setFiles(m_dir->files(), m_dir->index());
-            if (m_overview) {
-                m_overview->setFiles(m_dir->files(), m_dir->index());
-            }
-            jumpTo(m_currentPath);
-        }
+        if (!m_dir->applyIndex(idx))
+            return;
+    } else if (!m_dir->open(m_currentPath)) {
         return;
     }
-    if (m_dir->open(m_currentPath)) {
-        m_browser->setFiles(m_dir->files(), m_dir->index());
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), m_dir->index());
-        }
-        jumpTo(m_currentPath);
-    }
+
+    syncFileViews(m_dir->files(), m_dir->index());
+    jumpTo(m_currentPath);
 }
 
 void MainWindow::setSlideshow(bool on)

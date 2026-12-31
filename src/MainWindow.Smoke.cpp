@@ -4,213 +4,116 @@
 
 #include "MainWindow.h"
 
-#include "ArchiveKinds.h"
-#include "CommandCatalog.h"
-#include "CompareWindow.h"
-#include "DecodeLimits.h"
-#include "DecodeService.h"
-#include "DirWatchPolicy.h"
-#include "DockLayout.h"
-#include "DialogShell.h"
-#include "FlipProbe.h"
-#include "ChromeLayoutMath.h"
-#include "ImagePerf.h"
+#include "ArchiveStore.h"
+#include "BatchConvertDialog.h"
+#include "Chrome.h"
+#include "Config.h"
+#include "ControlBar.h"
+#include "CtxMenu.h"
+#include "DirectoryLoader.h"
+#include "ExifParser.h"
+#include "FrameNavigator.h"
+#include "HdrPanel.h"
+#include "HudShell.h"
+#include "ImageCache.h"
+#include "ImageCanvas.h"
+#include "ITileSource.h"
 #include "LanguageRuntime.h"
-#include "NetworkIo.h"
-#include "PerfProbe.h"
+#include "LayerPanel.h"
+#include "LivePhotoChip.h"
+#include "LivePhotoExtension.h"
+#include "LivePhotoMetadata.h"
+#include "MenuHintProbe.h"
+#include "MetadataPanel.h"
+#include "OverviewPanel.h"
+#include "PanoChip.h"
+#include "PanoExtension.h"
+#include "PanoMetadata.h"
 #include "PhotoFolderPanel.h"
+#include "PrintPreviewDialog.h"
+#include "PsdLoader.h"
 #include "RenameDialog.h"
+#include "RotateLossless.h"
+#include "SettingsDialog.h"
+#include "StyledMenu.h"
+#include "SvgLoader.h"
+#include "Theme.h"
 #include "ThemeProbe.h"
+#include "ThumbnailBrowser.h"
 #include "UiFont.h"
-#include "UncDirectoryWatcher.h"
+#include "UiStyle.h"
+#include "ViewerPopup.h"
 
-#include <QFutureWatcher>
-#include <QtConcurrent/QtConcurrentRun>
-
+#include <QAbstractButton>
 #include <QAction>
-#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
-#include <QCloseEvent>
-#include <QColor>
-#include <QColorSpace>
-#include <QContextMenuEvent>
+#include <QComboBox>
+#include <QCoreApplication>
 #include <QCursor>
-#include <QDateTime>
-#include <QDesktopServices>
-#include <QThread>
-#include <QDragEnterEvent>
-#include <QDragMoveEvent>
-#include <QDropEvent>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
+#include <QElapsedTimer>
 #include <QEventLoop>
-#include <QEasingCurve>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QCoreApplication>
+#include <QFontInfo>
+#include <QFontMetrics>
+#include <QGlyphRun>
 #include <QGraphicsOpacityEffect>
-#include <QHBoxLayout>
-#include <QImage>
 #include <QImageReader>
-#include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
-#include <QListWidget>
 #include <QMenu>
-#include <QPointer>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
-#include <QPainter>
-#include <QSettings>
-#include <QPixmap>
-#include <QComboBox>
-#include <QDoubleSpinBox>
+#include <QPointer>
 #include <QPrintDialog>
-#include <QPrinter>
-#include "PrintLayout.h"
-#include "PrintRender.h"
-#include "PrintPreviewDialog.h"
-#include "ExifParser.h"
-#include <QProcess>
-#include <QStandardPaths>
-#include <QPropertyAnimation>
-#include <QAbstractButton>
 #include <QPushButton>
-#include <QRandomGenerator>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSlider>
-#include <QStackedWidget>
-#include <QSet>
-#include <QScreen>
-#include <QScopedValueRollback>
-#include <QWindow>
-#include <QStyleHints>
-#include <cmath>
-#include <QResizeEvent>
-#include <QShowEvent>
-#include <QTextStream>
-#include <QFontInfo>
-#include <QGlyphRun>
+#include <QStringConverter>
 #include <QTextLayout>
+#include <QTextStream>
+#include <QThread>
 #include <QTimer>
-#include <QToolTip>
-#include <QTransform>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
-#include "BatchConvertDialog.h"
-#include "Chrome.h"
-#include "HdrPanel.h"
-#include "HudShell.h"
-#include "CtxMenu.h"
-#include "MenuHintProbe.h"
-#include "StyledMenu.h"
-#include "ViewerPopup.h"
-#include "MenuIcons.h"
-#include "AppIcon.h"
-
+#include <cmath>
 #include <functional>
-#include "Config.h"
-#include "MemoryBudgetLedger.h"
-#include "PerfBudget.h"
-#include "DirectoryLoader.h"
-#include "PathNormalize.h"
-#include "FrameNavigator.h"
-#include "GammaDialog.h"
-#include "HeifLoader.h"
-#include "ImageCache.h"
-#include "ImageCanvas.h"
-#include "AsyncTrash.h"
-#include "PyramidEngine.h"
-#include "RegionProvider.h"
-#include "TileBuilder.h"
-#include "TileRowPump.h"
-#include "TileStore.h"
-#include "TileStoreSource.h"
-#include "WholeImageGuard.h"
-#include "MenuCatalog.h"
-#include "PsdLoader.h"
-#include "SvgLoader.h"
-#include "ExtraImageLoader.h"
-#include "LayerPanel.h"
-#include "ImageEffects.h"
-#include "MetadataPanel.h"
-#include "DisplayFrame.h"
-#include "RawImageLoader.h"
-#include "RotateLossless.h"
-#include "SaveMetadata.h"
-#include "SettingsDialog.h"
-#include "Theme.h"
-#include "ThumbnailBrowser.h"
-#include "OverviewPanel.h"
-#include "OpenPicker.h"
-#include "ArchiveStore.h"   // 压缩包（ZIP/CBZ）虚拟目录：打开/标题/包内解码
-#include "ZipArchive.h"
-#include "Wallpaper.h"
-// 360° 全景（派单 2026-11-20）：识别在主程序、渲染在独立组件进程。
-#include "PanoChip.h"
-#include "PanoExtension.h"
-#include "PanoMetadata.h"
-#include "LivePhotoChip.h"
-#include "LivePhotoExtension.h"
-#include "LivePhotoMetadata.h"
-#include "HdrExrDecode.h"
-
-// 版本号由 CMakeLists 的 project(VERSION ...) 注入（见 SOLEVIEW_VERSION），
-// 这里只做兜底，避免脱离 CMake 直接编译时报未定义。
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
-#endif
+#include <utility>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
-#define NOMINMAX   // Qt 的 os_defines.h 已经定义过，避免重定义告警
+#define NOMINMAX
 #endif
 #include <windows.h>
-#include <imm.h>
-#include <shlobj.h>
-#include <psapi.h>   // GetProcessMemoryInfo：archreport 的内存峰值取证
-namespace {
-inline qint64 processRssBytes()
-{
-    PROCESS_MEMORY_COUNTERS pmc{};
-    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
-        return static_cast<qint64>(pmc.WorkingSetSize);
-    }
-    return -1;
-}
-inline qint64 processCpuTime100ns()
-{
-    FILETIME created{}, exited{}, kernel{}, user{};
-    if (GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
-        const auto ft = [](const FILETIME &f) {
-            return (static_cast<qint64>(f.dwHighDateTime) << 32)
-                   | static_cast<qint64>(f.dwLowDateTime);
-        };
-        return ft(kernel) + ft(user);
-    }
-    return -1;
-}
-}
-#else
-namespace {
-inline qint64 processRssBytes() { return -1; }
-inline qint64 processCpuTime100ns() { return -1; }
-}
+#include <psapi.h>
 #endif
 
 namespace {
+static QAction *findMenuAction(QMenu *menu, const QString &id)
+{
+    for (QAction *action : menu->actions()) {
+        if (action->property(CtxMenu::kIdProp).toString() == id)
+            return action;
+        if (QMenu *sub = action->menu()) {
+            if (QAction *hit = findMenuAction(sub, id))
+                return hit;
+        }
+    }
+    return nullptr;
+}
+
 // 深度查找子菜单（右键菜单 2026-11-14 起为三层收纳结构，探针按动作指针或
 // 文案定位子菜单必须递归）；匹配函数命中即返回该 QMenu，找不到返回 nullptr。
 static QMenu *findSubmenuDeep(const QList<QAction *> &acts,
@@ -246,6 +149,12 @@ QList<QAction *> appMenuBodyActions(QMenu *m)
 // 冒烟自动化：单命令驱动（--smoke next10 等）。命令在首图就绪后由 main() 调度。
 void MainWindow::runSmokeCommand(const QString &cmd)
 {
+    const auto showProbeSettings = [this]() {
+        auto *dialog = new SettingsDialog(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->show();
+        return dialog;
+    };
     const QString c = cmd.trimmed();
     if (c == QLatin1String("next"))            onNext();
     else if (c == QLatin1String("prev"))       onPrev();
@@ -1762,9 +1671,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // perfbudget:<step>+<step>… —— #96 四档性能预算与缓存大小联动取证：
     // 实例化设置页，按 step 真实驱动下拉 / 数值框，逐行落盘到 SOLEVIEW_PROBE_OUT。
     else if (c.startsWith(QLatin1String("perfbudget:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probePerfBudget(c.mid(11).trimmed());
     }
     // ipdump[:<out>] —— 运行态 + ini 一次落盘（翻页前后各打一次，比较 lastfx）
@@ -1893,16 +1800,12 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     // —— 二级界面（截图冒烟用，非模态打开以便截到窗口本身）——
     else if (c == QLatin1String("settings")) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        showProbeSettings();
     }
     // settingsresize:<outDir> —— 拖动改尺寸成本 + 双击最大化/还原验收探针
     // （2026-12-14 撕裂治理）：逐档计时拖边重排、停手补全，再走 toggleMaximized。
     else if (c.startsWith(QLatin1String("settingsresize:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeResizeZoom(c.mid(15).trimmed());
     }
     // settingsctx:<leaf> —— 上下文菜单页开关联动探针：打开设置、切到上下文
@@ -1910,38 +1813,28 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 链路）。资源管理器右键验收用它驱动设置页开关。
     // #25 K5 验收：按生产拨动链路把 tile_store 设为 0/1，验证即时写盘 + 下次打开生效。
     else if (c.startsWith(QLatin1String("tilestoretoggle:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeTileStoreToggle(c.mid(16).trimmed() != QLatin1String("0"));
     }
     // #25 K5 验收：点击设置页「清除」，2.2s 后把占用文案写入探针文件。
     else if (c.startsWith(QLatin1String("tilestoreclear:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeTileStoreClear(c.mid(15));
     }
     else if (c.startsWith(QLatin1String("settingsctx:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeCtxToggle(c.mid(12));
     }
     // setio:<steps> —— 设置导出/导入验收探针（需求池 H1-3）：把原生文件对话框
     // 换成探针给的路径，其余链路与「导出设置 / 导入设置」两个按钮完全相同。
     else if (c.startsWith(QLatin1String("setio:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeSettingsIO(c.mid(6));
     }
     // etcprobe:<spec> —— 批次22 即时化验收：驱动 #84/#85/#86 开关真实点击，
     // dump 切换前后控件态/Config getter/QSettings 原始值到 Temp/etc-live-probe.txt。
     else if (c.startsWith(QLatin1String("etcprobe:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeEtcLive(c.mid(9));
     }
     // folderprobe:<root> —— 批次18「图片文件夹 1」行（#72/#73/#74）即时化验收：
@@ -1949,51 +1842,39 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 行内状态行 / 真实复制落点」dump 到 <root>/folder1-live-probe.txt 并抓截图。
     // root 传独立临时目录，样本图与落点都在里面，不碰用户图片目录。
     else if (c.startsWith(QLatin1String("folderprobe:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeFolderLive(c.mid(12).trimmed());
     }
     // langprobe:<root> —— 批次23 语言页三项（#87/#88/#89）即时化验收：逐档切换
     // 界面语言（含缺 .qm 回退）、打开语言文件夹三态、下载更多语言两态；外部打开
     // 走 QUIKVIEW_TEST_OPENURL 注入，不真拉起浏览器 / 文件管理器。
     else if (c.startsWith(QLatin1String("langprobe:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeLanguageLive(c.mid(10).trimmed());
     }
     // folderrestore:<root> —— 新进程按同一隔离 ini 重新打开设置页，dump 输入框回填值
     // 与配置原始值，证明「关闭重开 / 进程重启读回一致」。
     else if (c.startsWith(QLatin1String("folderrestore:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeFolderRestore(c.mid(14).trimmed());
     }
     // batch21probe:<mode>[:<arg>] —— 批次21 即时化验收（#81/#82/#83）：
     // 打开设置页走真实点击链路，切换后 dump 控件态/getter/落盘值/页面状态行/
     // 主窗口目录列表与上屏结果；截图落在 QUIKVIEW_B21_PROBE_DIR。
     else if (c.startsWith(QLatin1String("batch21probe:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeBatch21(c.mid(13));
     }
     // setcfglive:<cfgKey>=on|off —— 旋转后自动保存开关真实点击探针
     else if (c.startsWith(QLatin1String("setcfglive:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeCfgLive(c.mid(11));
     }
     // cfgclick:<页名>|<key>=<值>+… —— 九页逐项即时化取证（2026-11-22）：
     // 先按页签建页，再按绑定表定位开关/下拉走真实链路，逐项 dump 到
     // Temp/cfgclick-probe.txt（控件态 / ini 原始值 / present / 运行态 / 是否达目标态）。
     else if (c.startsWith(QLatin1String("cfgclick:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeCfgClick(c.mid(9));
     }
     // kblive:<action>+<step>…[|<输出路径>] —— 批次13 键盘页即时化验收（幻灯片启用 / 热键）：
@@ -2001,9 +1882,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 每步 dump 到 Temp/key-live-probe.txt（第 2 段可指定绝对路径）。
     else if (c.startsWith(QLatin1String("kblive:"))) {
         const QStringList parts = c.mid(7).split(QLatin1Char('|'));
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeKeyLive(parts.value(0).trimmed(), parts.value(1).trimmed());
     }
     // keypress:<键>[|<输出路径>] —— 批次13 真实按键取证：向本窗口投递原生
@@ -2074,9 +1953,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         const int eq = spec.indexOf(u'=');
         const QString key = eq < 0 ? spec.trimmed() : spec.left(eq).trimmed();
         const bool want = eq >= 0 && spec.mid(eq + 1).trimmed() == QLatin1String("on");
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeOneSwitch(key, want,
                             []() { return Config::instance().restoreLastFileOnStart(); },
                             QStringLiteral("Temp/restore-live-probe.txt"));
@@ -2085,9 +1962,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // （右键菜单派单 2026-11-14）：驱动「父关子灰 / 组关整树灰 / 父开全量 /
     // 恢复默认」等设置页状态，供截图与回归验证。
     else if (c.startsWith(QLatin1String("appmenu:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeAppMenuToggle(c.mid(8));
     }
     // 批次03 浏览页四项（缩放记忆 / 文件名浮层 / 动画帧号 / 悬浮提示）即时化验收：
@@ -2099,9 +1974,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
              || c.startsWith(QLatin1String("vievesc:"))
              || c.startsWith(QLatin1String("viewclose:"))
              || c.startsWith(QLatin1String("viewsave:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         QString spec;
         int mode = 0;
         if (c.startsWith(QLatin1String("viewcancel:"))) { mode = 1; spec = c.mid(11); }
@@ -2119,9 +1992,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
              || c.startsWith(QLatin1String("ipesc:"))
              || c.startsWith(QLatin1String("ipclose:"))
              || c.startsWith(QLatin1String("ipsave:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         QString spec;
         int mode = 0;
         if (c.startsWith(QLatin1String("ipcancel:"))) { mode = 1; spec = c.mid(9); }
@@ -2132,17 +2003,13 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         dlg->probeImageProcLive(spec.trimmed(), mode, mode == 4);
     }
     else if (c == QLatin1String("appmenureset")) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeAppMenuReset();
     }
     // ctxsettings:<out> —— 打开设置并切到上下文菜单页，把**整页内容**渲染落盘
     //（长图不受视口裁剪），验收完整开关列表 / 父关子灰显 / 恢复默认入口。
     else if (c.startsWith(QLatin1String("ctxsettings:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeAppMenuPageGrab(c.mid(12));
     }
     // #110 原型对照取证（settingsshots:<dir>|<W>x<H>）：13 页 × 深/浅各抓一张
@@ -2210,9 +2077,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // settingswheel:<dir> —— 设置正文留白滚轮验收（派单 2026-11-22）：宽窗 / 窄窗
     // 分别在卡片列、左留白、右留白注入真实滚轮刻度，dump 滚动位置、边界与截图。
     else if (c.startsWith(QLatin1String("settingswheel:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->probeWheelMargins(c.mid(14));
     }
     // ctxsub:<out>:<id> —— 按目录 id 抓取对应子菜单渲染图（grab，不经屏幕）；
@@ -2471,21 +2336,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
                     }
                 }
                 if (!hitQuick) {
-                    std::function<QAction *(QMenu *)> findById = [&](QMenu *m) -> QAction * {
-                        const QList<QAction *> acts = m->actions();
-                        for (QAction *a : acts) {
-                            if (a->property(CtxMenu::kIdProp).toString() == id) {
-                                return a;
-                            }
-                            if (QMenu *sub = a->menu()) {
-                                if (QAction *hit = findById(sub)) {
-                                    return hit;
-                                }
-                            }
-                        }
-                        return nullptr;
-                    };
-                    if (QAction *a = findById(menu)) {
+                    if (QAction *a = findMenuAction(menu, id)) {
                         menu->setActiveAction(a);
                     }
                 }
@@ -2517,21 +2368,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         auto *menu = qobject_cast<CtxMenu *>(buildContextMenu());
         menu->popup(mapToGlobal(QPoint(width() / 2 - 120, height() / 3)));
         QTimer::singleShot(300, menu, [this, menu, id]() {
-            std::function<QAction *(QMenu *)> findById = [&](QMenu *m) -> QAction * {
-                const QList<QAction *> acts = m->actions();
-                for (QAction *a : acts) {
-                    if (a->property(CtxMenu::kIdProp).toString() == id) {
-                        return a;
-                    }
-                    if (QMenu *sub = a->menu()) {
-                        if (QAction *hit = findById(sub)) {
-                            return hit;
-                        }
-                    }
-                }
-                return nullptr;
-            };
-            QAction *target = findById(menu);
+            QAction *target = findMenuAction(menu, id);
             const QRect row = target ? menu->actionGeometry(target) : QRect();
             const QPoint c = row.center();
             const int menuH = menu->height();
@@ -2821,9 +2658,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 展开期间主窗口顶栏必须保持隐藏。
     else if (c.startsWith(QLatin1String("settingscombo:"))) {
         const QStringList a = c.mid(14).split(QLatin1Char(':'));
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         // 与 settingspage / switchprobe 一致：未激活的对话框上 showPopup()，
         // 弹层会因父窗口非激活被 Qt 立即收起，探针读到 popup=0。
         dlg->raise();
@@ -2832,9 +2667,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     }
     // settingspage:<id|index> 与 settingsgeo / settingscombo 使用同一份页面登记表。
     else if (c.startsWith(QLatin1String("settingspage:"))) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->raise();
         dlg->activateWindow();
         dlg->probePageAtSize(dlg->probePageIndex(c.mid(13)), 0, 0);
@@ -2843,9 +2676,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 点开关 / 整行点击 / 空格 / 父关子灰自检、焦点环与两页整窗截图。
     else if (c.startsWith(QLatin1String("switchprobe:"))) {
         const QStringList a = c.mid(12).split(u':');
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->raise();
         dlg->activateWindow();
         int w = 0;
@@ -2860,9 +2691,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // settingsgeo:<page>:<W>x<H> —— 最小窗口验收：把设置窗摆到指定尺寸再切页。
     else if (c.startsWith(QLatin1String("settingsgeo:"))) {
         const QStringList a = c.mid(12).split(u':');
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->raise();
         dlg->activateWindow();
         const QStringList sz = a.value(1).split(u'x');
@@ -2919,9 +2748,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     // 取证用，M-05 交付前删除。输出追加到 Temp/keyboard-layout-20261105/geom.txt，
     // 每行带 dpr 与窗口尺寸，便于 100%/125% 两档对比。
     else if (c == QLatin1String("keygeom")) {
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         QTimer::singleShot(1500, dlg, [dlg]() {
             // 语言无关：键盘页固定为第 5 个 checkable 导航项（原按「键盘」文案定位）。
             const auto btns = dlg->findChildren<QPushButton *>(QStringLiteral("navItem"));
@@ -3071,26 +2898,20 @@ void MainWindow::runSmokeCommand(const QString &cmd)
     else if (c == QLatin1String("keyconflict")) {
         // 把「删除」行热键改成 Ctrl+P（撞固定动作「打印」）走真实保存链路：
         // 应弹占用提示、冲突行高亮、config 不落盘。证据截图落 Temp/keys-conflict-*.png。
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         QTimer::singleShot(400, dlg, [dlg]() { dlg->probeKeyConflict(); });
     }
     else if (c == QLatin1String("keyreset")) {
         // footer「恢复默认」全链路（确认框自动答「是」）→ 14 项回出厂键位；
         // 之后 report 的 keys= 字段应回到出厂值。
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         connect(dlg, &QObject::destroyed, this, [this]() { applyShortcutConfig(); });
         QTimer::singleShot(400, dlg, [dlg]() { dlg->probeResetDefaults(); });
     }
     else if (c.startsWith(QLatin1String("pagereset:"))) {
         // 页级「恢复本页默认」全链路（切页 → 点按钮 → 确认框自动答「是」），
         // 用于取证「只删本页键、其它页不动」。参数为页序号。
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         const int page = dlg->probePageIndex(c.mid(10));
         QTimer::singleShot(400, dlg, [dlg, page]() { dlg->probeResetPage(page); });
     }
@@ -3121,9 +2942,7 @@ void MainWindow::runSmokeCommand(const QString &cmd)
         QString out = QStringLiteral("Temp/saveprompt.txt");
         if (c.startsWith(QLatin1String("saveprompt:")))
             out = c.mid(11).trimmed();
-        auto *dlg = new SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->show();
+        auto *dlg = showProbeSettings();
         dlg->raise();
         dlg->activateWindow();
         QTimer::singleShot(700, dlg, [dlg, out]() { dlg->probeSavePrompt(out); });
