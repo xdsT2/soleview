@@ -2,13 +2,9 @@
 
 [← 返回 README](../README.md)
 
-> 本页图集基于 **SoleView 0.9.3** 界面（2026-12-17 重拍，tag `v0.9.3`），展示 Apple HIG 重构后的设置中心、主窗口顶底栏与 HUD / 菜单。
+> 第 7、10 节展示 **SoleView 1.0.0**（2027-01-01）的默认右键菜单和设置预览。其余截图保留自 0.9.3（2026-12-17）。所有截图均由 SoleView 自身渲染。
 
-以下截图全部由 **SoleView 自身渲染**（`--screenshot` 走 Qt 内部绘制，不是系统抓屏），
-所以不受显示器 DPI 缩放影响，和你在屏幕上看到的一致。
-
-Every screenshot below is rendered by SoleView itself (`--screenshot`, Qt's own painting),
-not captured from the screen — so it is DPI-independent and matches what you actually see.
+Sections 7 and 10 show the default menu and its settings in SoleView 1.0.0. The other screenshots show 0.9.3. SoleView rendered all images directly.
 
 ---
 
@@ -84,14 +80,14 @@ Display only — the file on disk is untouched.
 
 ## 7. 右键菜单 · Context menu
 
-顶部是快捷操作条，下面按「打开与定位 / 常用动作 / 任务菜单 / 危险操作 / 应用」分组，每项带快捷键；
-哪一组不要，可以在设置页里单独关掉，关闭的分组不会留下空行。
+普通图片的默认菜单保留五个快捷按钮，下方有 13 项。可以直接另存或转换当前图片，也可以从「打印与预览」选择操作。升级会保留原有布局。
 
-A quick-action bar on top, then five groups — open & locate, everyday actions, task menu, dangerous
-operations, app. Each item shows its shortcut. Any group can be switched off in settings, and a closed
-group leaves no empty divider behind.
+For a regular image, the default menu has five quick actions and 13 entries. Save or convert the current image directly, or open the print and preview submenu. Upgrading preserves your existing layout.
 
-![右键菜单](screenshots/07-context-menu.webp)
+![SoleView 1.0.0 默认右键菜单](screenshots/07-context-menu-1.0.0.png)
+
+[查看 0.9.3 的菜单截图](screenshots/07-context-menu.webp)
+
 
 ---
 
@@ -120,14 +116,14 @@ right-click menu, Windows integration, extensions, and About.
 
 ## 10. 查看器右键菜单（设置页） · Viewer context menu settings
 
-0.5.3 新增的独立设置页：左侧是可折叠的菜单大纲（打开定位、常用、任务菜单、危险操作、应用五组各有总开关），
-右侧是实时预览。顶部搜索框能按菜单项名定位，改动即时写进预览和外层右键菜单。
+在「设置 → 查看器右键菜单」中调整顶部快捷按钮和菜单顺序。点击右侧预览可以展开子菜单或定位到对应的设置。选择「恢复默认菜单」会重置自定义顺序、开关和顶部快捷按钮。
 
-The settings page added in 0.5.3: a collapsible outline on the left (five groups, each with a master
-switch), a live preview on the right. The search box jumps to a menu item by name, and edits apply
-to the preview and the real context menu immediately.
+Reorder commands and choose quick actions in the context menu settings. Click the preview to expand a submenu or locate its settings. Restoring the default menu resets the order, visibility and quick actions.
 
-![查看器右键菜单设置页](screenshots/10-context-menu-settings.webp)
+![SoleView 1.0.0 查看器右键菜单设置](../website/assets/img/v1.0.0/menu-settings.png)
+
+[查看 0.9.3 的设置截图](screenshots/10-context-menu-settings.webp)
+
 
 ---
 

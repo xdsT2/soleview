@@ -1,6 +1,6 @@
 # SoleView 架构
 
-> 当前版本 **0.9.8**（2026-12-30，tag `v0.9.8`）。全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
+> 当前版本 **1.0.0**（2027-01-01，tag `v1.0.0`）。全项目自 `0.6.2` 起已由 QuikView 统一更名为 SoleView。`0.5.1` 并入 `0.5.2`，`0.6.2` 并入 `0.7.0`，`0.9.0.1` beta 并入 `0.9.1`。本文按 `src/` 实际代码写，改动后请同步。
 > 视觉与交互规范另见 [docs/design/SOLEVIEW-DESIGN.md](docs/design/SOLEVIEW-DESIGN.md)；图像与瓦片管线现状核查见 [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md)。
 
 ## 打开图片和首次绘制

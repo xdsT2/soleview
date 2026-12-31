@@ -333,10 +333,10 @@
     { file: "04-spread.webp", title: "双页阅览", desc: "画册、漫画相邻两页并排查看", cat: "view" },
     { file: "05-zoom.webp", title: "1:1 看像素", desc: "滚轮缩放、拖拽平移，原图细节不抹平", cat: "view" },
     { file: "06-effects.webp", title: "图像效果", desc: "反色 / Gamma / 旋转 / 插值算法切换", cat: "tools" },
-    { file: "07-context-menu.webp", title: "右键菜单", desc: "Apple HIG 圆角毛玻璃，快捷区 + 分组 + 二级菜单 5px 贴合", cat: "settings" },
+    { file: "07-context-menu.webp", title: "右键菜单 · 0.9.3", desc: "升级到 1.0.0 时会保留原有布局", cat: "settings" },
     { file: "08-convert.webp", title: "批量转换", desc: "PNG / JPEG / BMP / WebP / TIFF 与裁剪缩放", cat: "tools" },
     { file: "09-settings.webp", title: "Apple HIG 设置", desc: "13 页分组卡片、统一蓝开关、搜索高亮与毛玻璃弹层", cat: "settings" },
-    { file: "10-context-menu-settings.webp", title: "查看器右键菜单", desc: "自由布局、顶部快捷区与右侧实时预览", cat: "settings" },
+    { file: "10-context-menu-settings.webp", title: "查看器右键菜单 · 0.9.3", desc: "自由布局、顶部快捷区与右侧实时预览", cat: "settings" },
     { file: "11-start.webp", title: "启动画面", desc: "拖入图片，或点「打开」调用原生对话框选图 / 文件夹", cat: "view" },
     { file: "12-overview.webp", title: "图片总览", desc: "自适应列数网格，支持五档缩略图缩放与缓存", cat: "view" },
     { file: "13-svg.webp", title: "SVG 矢量查看", desc: "直接打开并栅格化渲染 SVG 矢量图", cat: "view" },
@@ -530,6 +530,39 @@
   var changelogMoreBtn = document.getElementById("changelog-more-btn");
 
   var FALLBACK_RELEASES = [
+    {
+      tag: "v1.0.0",
+      version: "1.0.0",
+      title: "SoleView 1.0.0",
+      subtitle: "右键菜单更简洁，设置窗口更好用",
+      date: "2027-01-01",
+      url: REPO_URL + "/releases/tag/v1.0.0",
+      prerelease: false,
+      unreleased: false,
+      assets: [
+        { name: "SoleView-1.0.0-setup.exe", size: 28108045, url: REPO_URL + "/releases/download/v1.0.0/SoleView-1.0.0-setup.exe" },
+        { name: "soleview-1.0.0-win64.zip", size: 38971585, url: REPO_URL + "/releases/download/v1.0.0/soleview-1.0.0-win64.zip" },
+        { name: "soleview-live-1.0.0.zip", size: 219097, url: REPO_URL + "/releases/download/v1.0.0/soleview-live-1.0.0.zip" },
+        { name: "soleview-pano-1.0.0.zip", size: 192604, url: REPO_URL + "/releases/download/v1.0.0/soleview-pano-1.0.0.zip" },
+        { name: "SHA256SUMS.txt", size: 362, url: REPO_URL + "/releases/download/v1.0.0/SHA256SUMS.txt" }
+      ],
+      markdown: [
+        "> 升级后，你原来的右键菜单会保留。想试试新布局，请打开「设置 → 查看器右键菜单 → 恢复默认菜单」。这会重置菜单的顺序、开关和顶部快捷按钮。",
+        "",
+        "### 看图时的右键菜单",
+        "",
+        "- 新配置保留「打开、复制、重命名、删除、设置」五个快捷按钮。查看普通本地图片时，下方默认显示 13 项，「退出」单独放在最下方。",
+        "- 「另存为」和「图片转换」可以直接点。选择「图片转换」时，先把当前图片放入列表，还可以继续添加其他图片。",
+        "- 「复制更多」收纳路径、可见画面和 EXIF 等复制操作。「打印与预览」放在一起，「浏览与排序」集中调整翻图和排列方式。打开 GIF 动图、实况照片和全景照片时，还会按内容显示相应入口。",
+        "- 修复鼠标经过两行交界处时同时高亮的问题。右键菜单、右上角菜单和顶栏下拉菜单改用中性灰悬停，按下时颜色略有变化。在同一行内移动鼠标时减少重复绘制。",
+        "",
+        "### 设置窗口",
+        "",
+        "- 调整窗口大小时减少闪烁。双击窗口上边缘或下边缘可以纵向铺满工作区，再次双击恢复原高度。",
+        "- 修复展开「文件操作」后滚动条遮住右侧开关的问题。「播放实况 / 逐帧选存」在宽度足够时保持单行，底栏候选按钮也会跟随窗口宽度重新排列。",
+        "- 右键菜单设置页会显示快捷按钮数和正文行数。预览中可以直接点开子菜单，核对顺序、勾选状态与快捷键。"
+      ].join("\n")
+    },
     {
       tag: "v0.9.8",
       version: "0.9.8",
