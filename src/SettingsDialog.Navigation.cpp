@@ -15,6 +15,22 @@
 
 #include <utility>
 
+namespace {
+// 短页保留与长页相同的正文宽度，系统主题即使绘制禁用滑块也不会留下一条灰边。
+class PageScrollBar final : public QScrollBar
+{
+public:
+    using QScrollBar::QScrollBar;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        if (maximum() > minimum())
+            QScrollBar::paintEvent(event);
+    }
+};
+} // namespace
+
 // 按显示顺序登记。名称用于 --smoke 和测试，不随翻译变化。
 // 只有通用页立即建内容，其余页在首次进入或搜索时调用登记的构建函数。
 void SettingsDialog::registerPages()
@@ -63,18 +79,10 @@ QWidget *SettingsDialog::addPage(const char *id, const QString &title, NavGlyph 
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    // 稳定滚动条占位：竖向滚动条常驻（不需要时 handle 透明），长页与短页切换
-    // 时内容列可用宽度一致，等效 CSS scrollbar-gutter: stable，不产生横向跳动。
     const bool outline = index == m_appMenuPageIndex;
+    if (!outline)
+        scroll->setVerticalScrollBar(new PageScrollBar(Qt::Vertical, scroll));
     scroll->setVerticalScrollBarPolicy(outline ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAlwaysOn);
-    auto *verticalBar = scroll->verticalScrollBar();
-    const auto updateScrollBar = [verticalBar](int minimum, int maximum) {
-        const bool hasRange = maximum > minimum;
-        if (verticalBar->isEnabled() != hasRange)
-            verticalBar->setEnabled(hasRange);
-    };
-    connect(verticalBar, &QScrollBar::rangeChanged, scroll, updateScrollBar);
-    updateScrollBar(verticalBar->minimum(), verticalBar->maximum());
 
     // #110 原型：滚动区铺满正文（滚动条贴正文右缘，等效 scrollbar-gutter: stable），
     // 内容列是滚动区里的一个居中限宽 widget——构建器拿到的是内容列，不是宿主。

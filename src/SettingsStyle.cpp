@@ -296,8 +296,7 @@ QScrollArea#appMenuScroll QScrollBar::handle:vertical {
     background: @OutlineDisabled@; border-radius: 2px; margin: 0 3px;
 }
 QScrollArea#appMenuScroll QScrollBar::handle:vertical:disabled { background: transparent; }
-/* 稳定滚动条占位：#110 起每页滚动条常驻（见 addPage），内容不满一屏时把
-   handle 画成全透明，只保留占位宽度，不出现一条灰条压着右边缘。 */
+/* 页面滚动条保留固定宽度。无可滚动内容时由 PageScrollBar 跳过绘制。 */
 QScrollArea QScrollBar:vertical { background: transparent; width: 6px; margin: 2px 0; }
 QScrollArea QScrollBar::handle:vertical { background: @GenCardLine@; border-radius: 3px;
     min-height: 28px; }

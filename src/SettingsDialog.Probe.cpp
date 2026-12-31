@@ -1187,7 +1187,7 @@ void SettingsDialog::probeSwitchAcceptance(const QString &outDir, int w, int h)
 // ---------------------------------------------------------------------------
 // probeResizeZoom：拖动改尺寸的成本 + 双击最大化/还原验收（2026-12-14 撕裂治理）。
 // 1) 置 m_liveResize（等价 WM_ENTERSIZEMOVE）后连续变宽，逐档计时：只走廉价外壳重排；
-// 2) 停手走一次 finishResize，计时（档位 / 大纲列宽 / 滚动锚点都在这一次）；
+// 2) 停手走一次 finishResize，检查紧凑模式和滚动锚点；
 // 3) 走真实 toggleMaximized()（双击顶栏 / 底栏同一条路径），记录几何与最大化态并截图。
 // 输出：<outDir>/resize-probe.txt + maximized.png + restored.png
 // ---------------------------------------------------------------------------
@@ -1220,7 +1220,7 @@ void SettingsDialog::probeResizeZoom(const QString &outDir)
         QElapsedTimer t;
         t.start();
         resize(w, 784);
-        // 让 16ms 合并定时器与布局跑完，这一段就是用户拖动时每一档的实际开销
+        // 让当前尺寸的布局与重绘事件跑完
         QApplication::processEvents(QEventLoop::AllEvents, 20);
         const qint64 ms = t.elapsed();
         totalMs += ms;

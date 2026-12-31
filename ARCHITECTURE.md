@@ -31,9 +31,9 @@
 | Windows 集成、扩展、关于 | [WindowsPage](src/SettingsDialog.WindowsPage.cpp)、[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp)、[AboutPage](src/SettingsDialog.AboutPage.cpp) | `settings-navigation.widgets` |
 | 全景与实况组件的来源、安装、卸载 | [ExtensionPackage](src/ExtensionPackage.cpp) 选源，[ExtensionInstaller](src/ExtensionInstaller.cpp) 校验和安装。[ExtensionsPage](src/SettingsDialog.ExtensionsPage.cpp) 为每个组件绑定独立按钮和进度 | `extension-sources.smoke`、`settings-navigation.widgets` |
 | 恢复本页默认、全部重置、导入导出 | [Reset](src/SettingsDialog.Reset.cpp)、[Transfer](src/SettingsDialog.Transfer.cpp)。普通绑定自动归集键，专用控件在所属页调用 `registerPageKey`。本页重置只更新本页的取消回滚值，保留其他页的热键草稿 | `settings-reset.pages` |
-| 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h)、[DockLabels.h](src/DockLabels.h)。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
+| 设置页布局、底栏样式和按钮文案 | [DockPage](src/SettingsDialog.DockPage.cpp)、[DockStyleCard.h](src/DockStyleCard.h) 的 `heightForWidth` 按实际文案计算卡片高度，[DockLabels.h](src/DockLabels.h) 提供按钮文案。编辑状态、键盘操作和撤销栈归 [DockEditor](src/DockEditor.cpp) | `dock-editor.settings` |
 | 可以放在哪里、固定项、重复与移除 | [DockEdit](src/DockEdit.cpp) 计算结果，[DockLayout](src/DockLayout.cpp) 处理已存顺序及兼容 | `dock-edit.pure`、`docklayout.pure` |
-| 拖动反馈、边缘滚动、候选按钮 | [DockDragController](src/DockDragController.cpp)、[DockPreviewBar](src/DockPreviewBar.cpp)、[DockPalette](src/DockPalette.cpp)。底栏和右键菜单共用 [SettingsDrag.h](src/SettingsDrag.h) 的起拖与取消逻辑 | `dock-editor.widgets`、`ctxmenu-drag.widgets` |
+| 拖动反馈、边缘滚动、候选按钮 | [DockDragController](src/DockDragController.cpp)、[DockPreviewBar](src/DockPreviewBar.cpp)、[DockPalette](src/DockPalette.cpp) 的 `arrangeButtons` 按可用宽度和最长标签排布候选。底栏和右键菜单共用 [SettingsDrag.h](src/SettingsDrag.h) 的起拖与取消逻辑 | `dock-editor.widgets`、`ctxmenu-drag.widgets` |
 | 查看器底栏排布、绘制、点击 | [布局](src/ControlBar.Layout.cpp)、[度量](src/ControlBarMetrics.h)、[绘制](src/ControlBar.Paint.cpp)、[交互](src/ControlBar.cpp)。绘制和命中使用同一份几何结果 | `docklayout.pure`、`dock-savepending.pure` |
 | 变窄后收入「更多」的项目和弹窗焦点 | [MainWindow.DockMenu.cpp](src/MainWindow.DockMenu.cpp) 按当前溢出列表生成 | `dock-more.popup` |
 

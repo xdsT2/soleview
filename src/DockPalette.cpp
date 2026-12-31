@@ -12,6 +12,9 @@
 #include <QToolButton>
 
 namespace {
+constexpr int kMaxColumns = 4;
+constexpr int kTilePadding = 30; // 左右边距、图文间距和焦点框
+
 class Tile final : public QToolButton
 {
 public:
@@ -37,7 +40,7 @@ protected:
         QStylePainter painter(this);
         QStyleOptionToolButton option;
         initStyleOption(&option);
-        const int available = width() - option.iconSize.width() - 30;
+        const int available = width() - option.iconSize.width() - kTilePadding;
         option.text = option.fontMetrics.elidedText(text(), Qt::ElideRight, qMax(0, available));
         painter.drawComplexControl(QStyle::CC_ToolButton, option);
     }
@@ -113,8 +116,6 @@ DockPalette::DockPalette(QWidget *parent) : QWidget(parent)
 
     m_grid = new QGridLayout;
     m_grid->setSpacing(6);
-    for (int col = 0; col < 4; ++col)
-        m_grid->setColumnStretch(col, 1);
     layout->addLayout(m_grid);
     for (const QString &key : DockLayout::availablePalette({}))
         m_buttons.append(createButton(key));
@@ -150,13 +151,38 @@ void DockPalette::refreshIcons()
 
 void DockPalette::setOrder(const QStringList &order)
 {
+    for (auto *button : m_buttons)
+        button->setVisible(!order.contains(button->property("dockKey").toString()));
+    arrangeButtons(true);
+}
+
+void DockPalette::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    arrangeButtons(false);
+}
+
+void DockPalette::arrangeButtons(bool orderChanged)
+{
+    // 同一语言按最长按钮决定列数。拖入或移出单个按钮时保持其余落点稳定。
+    int tileWidth = 1;
+    for (auto *button : m_buttons) {
+        const int label = button->fontMetrics().horizontalAdvance(button->text());
+        tileWidth = qMax(tileWidth, label + button->iconSize().width() + kTilePadding);
+    }
+    const int gap = m_grid->horizontalSpacing();
+    const int available = (contentsRect() - layout()->contentsMargins()).width();
+    const int columns = qBound(1, (available + gap) / (tileWidth + gap), kMaxColumns);
+    if (!orderChanged && m_columns == columns)
+        return;
+    m_columns = columns;
+    for (int col = 0; col < kMaxColumns; ++col)
+        m_grid->setColumnStretch(col, col < columns ? 1 : 0);
     int index = 0;
     for (auto *button : m_buttons) {
         m_grid->removeWidget(button);
-        const bool visible = !order.contains(button->property("dockKey").toString());
-        button->setVisible(visible);
-        if (visible) {
-            m_grid->addWidget(button, index / 4, index % 4);
+        if (!button->isHidden()) {
+            m_grid->addWidget(button, index / columns, index % columns);
             ++index;
         }
     }

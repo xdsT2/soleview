@@ -20,14 +20,22 @@ public:
         setCheckable(true);
         setAutoExclusive(true);
         setFocusPolicy(Qt::StrongFocus);
-        // 120px 按中文单行说明定高；英文说明会折成两行（如 "long track and
-        // large thumb"），底部降部会被卡片边框裁掉。增高 12px 给两行留呼吸位。
-        setMinimumSize(150, 132);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMinimumSize(kMinWidth, kMinHeight);
+        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
         setAttribute(Qt::WA_Hover);
     }
 
-    QSize sizeHint() const override { return { 150, 132 }; }
+    QSize sizeHint() const override { return { kMinWidth, kMinHeight }; }
+
+    int heightForWidth(int width) const override
+    {
+        const QFontMetricsF fm(descriptionFont(), this);
+        const QRectF available(0, 0, qMax(1, width - 2 * kPad), QWIDGETSIZE_MAX);
+        const int descriptionHeight = qCeil(fm.boundingRect(available, kWrap, desc).height());
+        return qMax(kMinHeight, kDescriptionY + descriptionHeight + kPad);
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -58,30 +66,24 @@ protected:
             p.drawRoundedRect(r.adjusted(3, 3, -3, -3), 8, 8);
         }
         // 上半：底栏缩略示意图（原型内缩 11，示意高度 62）
-        const QRectF glyph(rect().left() + 11, 11, rect().width() - 22, 62);
+        const QRectF glyph(kPad, kPad, width() - 2 * kPad, kGlyphH);
         drawGlyph(p, glyph);
 
         // 下半：标题（12.5/600）+ 说明（11/次要色）
         const QColor ink = UiStyle::apple::textColor();
         const QColor muted = UiStyle::apple::mutedColor();
-        const QRectF textRect(rect().left() + 11, glyph.bottom() + 8,
-                               rect().width() - 22, rect().bottom() - glyph.bottom() - 11);
         QFont f = font();
         f.setPixelSize(13);
         f.setWeight(QFont::DemiBold);
         p.setFont(f);
         p.setPen(ink);
-        const QRectF titleRect = QRectF(textRect.left(), textRect.top(),
-                                        textRect.width(), 18);
+        const QRectF titleRect(kPad, kTitleY, width() - 2 * kPad, kTitleH);
         p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
                    p.fontMetrics().elidedText(title, Qt::ElideRight, int(titleRect.width())));
-        f.setPixelSize(11);
-        f.setWeight(QFont::Normal);
-        p.setFont(f);
+        p.setFont(descriptionFont());
         p.setPen(muted);
-        const QRectF descRect = QRectF(textRect.left(), titleRect.bottom() + 2,
-                                       textRect.width(), textRect.bottom() - titleRect.bottom() - 2);
-        p.drawText(descRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, desc);
+        const QRectF descRect(kPad, kDescriptionY, titleRect.width(), height() - kDescriptionY);
+        p.drawText(descRect, kWrap, desc);
 
         // 选中勾选徽标（右上圆形底 + 白色对勾）
         if (isChecked()) {
@@ -110,6 +112,23 @@ protected:
     }
 
 private:
+    static constexpr int kMinWidth = 150;
+    static constexpr int kMinHeight = 132;
+    static constexpr int kPad = 11;
+    static constexpr int kGlyphH = 62;
+    static constexpr int kTitleY = kPad + kGlyphH + 8;
+    static constexpr int kTitleH = 18;
+    static constexpr int kDescriptionY = kTitleY + kTitleH + 2;
+    static constexpr int kWrap = Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap;
+
+    QFont descriptionFont() const
+    {
+        QFont f = font();
+        f.setPixelSize(11);
+        f.setWeight(QFont::Normal);
+        return f;
+    }
+
     void drawGlyph(QPainter &p, const QRectF &area) const
     {
         // The style cards show both the image canvas and its control bar.
