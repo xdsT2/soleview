@@ -10,7 +10,7 @@ SoleView is an open-source Windows image viewer with folder navigation, two-page
 > **Windows x64 downloads** · Choose the installer or portable ZIP from the [latest release](https://github.com/xdsT2/soleview/releases/latest). Extract and run the portable version without installing Qt.
 > **Website**: [https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ Group**: `1134122173`
 
-> **0.9.8** improves borderless zoom and navigation with the arrow keys, redesigns print preview and batch conversion, and lets you convert multiple selected images from File Explorer. Pre-release notifications are off by default. See the [changelog](CHANGELOG.md) and [v0.9.8 release notes](https://github.com/xdsT2/soleview/releases/tag/v0.9.8).
+> **1.0.0** streamlines the default context menu and preserves your existing layout. Double-click the top or bottom edge of the Settings window to expand it vertically or restore its previous height. See the [changelog](CHANGELOG.md) and [v1.0.0 release notes](https://github.com/xdsT2/soleview/releases/tag/v1.0.0).
 
 ![SoleView main window: top strip and bottom control capsule floating over the photo](docs/screenshots/01-main.webp)
 
@@ -35,9 +35,9 @@ full size.
 | **Thumbnail browser**<br>Bottom filmstrip with on-demand previews | **Image info**<br>EXIF / GPS / histogram on `Tab` |
 | [![Double-page spread](docs/screenshots/04-spread.webp)](docs/SCREENSHOTS.md) | [![Image effects](docs/screenshots/06-effects.webp)](docs/SCREENSHOTS.md) |
 | **Double-page spread**<br>Photo books and comics side by side | **Image effects**<br>Invert / gamma / rotate / resampling |
-| [![Context menu](docs/screenshots/07-context-menu.webp)](docs/SCREENSHOTS.md) | [![Settings](docs/screenshots/09-settings.webp)](docs/SCREENSHOTS.md) |
+| [![Previous context menu (0.9.3)](docs/screenshots/07-context-menu.webp)](docs/SCREENSHOTS.md) | [![Settings](docs/screenshots/09-settings.webp)](docs/SCREENSHOTS.md) |
 | **Context menu**<br>Grouped, with shortcuts | **Settings**<br>Consistent layout in light and dark themes |
-| [![Viewer context menu settings](docs/screenshots/10-context-menu-settings.webp)](docs/SCREENSHOTS.md) | [![Start screen](docs/screenshots/11-start.webp)](docs/SCREENSHOTS.md) |
+| [![Viewer context menu settings](website/assets/img/v1.0.0/menu-settings.png)](docs/SCREENSHOTS.md) | [![Start screen](docs/screenshots/11-start.webp)](docs/SCREENSHOTS.md) |
 | **Viewer context menu**<br>Outline plus live preview | **Start screen**<br>Drop a file, pick one, open a folder |
 
 **[All 11 screenshots (with captions) →](docs/SCREENSHOTS.md)**

@@ -10,7 +10,7 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 > **Windows x64 下载** · 到[最新发布页](https://github.com/xdsT2/soleview/releases/latest)选择安装版或便携 ZIP。便携版解压即可运行，无需另装 Qt。
 > **官方网站**：[https://xdst2.github.io/soleview/](https://xdst2.github.io/soleview/) · **QQ 交流群**：`1134122173`
 
-> **0.9.8** 改进无边框缩放和长按翻图，重新设计打印预览与图片转换。启用资源管理器集成后，可以直接右键转换多张图片。预发布通知默认关闭。详见[更新日志](CHANGELOG.md)与 [v0.9.8 发布说明](https://github.com/xdsT2/soleview/releases/tag/v0.9.8)。
+> **1.0.0** 精简了默认右键菜单，保留已有菜单布局。双击设置窗口的上边缘或下边缘，可以在原高度与工作区高度之间切换。详见[更新日志](CHANGELOG.md)与 [v1.0.0 发布说明](https://github.com/xdsT2/soleview/releases/tag/v1.0.0)。
 
 ![SoleView 主窗口：顶部栏与底部控制胶囊浮在照片上](docs/screenshots/01-main.webp)
 
@@ -29,9 +29,9 @@ SoleView 是一款开源的 Windows 看图器，支持目录翻页、双页阅�
 | **缩略图浏览**<br>底部横排，按需异步生成 | **图片信息**<br>EXIF / GPS / 直方图，`Tab` 呼出 |
 | [![双页阅览](docs/screenshots/04-spread.webp)](docs/SCREENSHOTS.md) | [![图像效果](docs/screenshots/06-effects.webp)](docs/SCREENSHOTS.md) |
 | **双页阅览**<br>画册、漫画并排看 | **图像效果**<br>反色 / Gamma / 旋转 / 插值 |
-| [![右键菜单](docs/screenshots/07-context-menu.webp)](docs/SCREENSHOTS.md) | [![设置](docs/screenshots/09-settings.webp)](docs/SCREENSHOTS.md) |
+| [![保留原布局的右键菜单（0.9.3）](docs/screenshots/07-context-menu.webp)](docs/SCREENSHOTS.md) | [![设置](docs/screenshots/09-settings.webp)](docs/SCREENSHOTS.md) |
 | **右键菜单**<br>按功能分组，标快捷键 | **设置**<br>统一布局，支持深浅主题 |
-| [![查看器右键菜单设置页](docs/screenshots/10-context-menu-settings.webp)](docs/SCREENSHOTS.md) | [![启动画面](docs/screenshots/11-start.webp)](docs/SCREENSHOTS.md) |
+| [![查看器右键菜单设置页](website/assets/img/v1.0.0/menu-settings.png)](docs/SCREENSHOTS.md) | [![启动画面](docs/screenshots/11-start.webp)](docs/SCREENSHOTS.md) |
 | **查看器右键菜单**<br>大纲 + 实时预览 | **启动画面**<br>拖入、选图或整夹打开 |
 
 **[全部 11 张截图（含说明）→](docs/SCREENSHOTS.md)**
