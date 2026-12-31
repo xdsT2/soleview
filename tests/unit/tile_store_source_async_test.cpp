@@ -12,11 +12,9 @@
 #include "TileBuilder.h"
 #include "TileStore.h"
 #include "TileStoreSource.h"
+#include "TileStoreFixtures.h"
 
 #include <QCoreApplication>
-#include <QElapsedTimer>
-#include <QEventLoop>
-#include <QFile>
 #include <QFileInfo>
 #include <QFuture>
 #include <QGuiApplication>
@@ -26,7 +24,6 @@
 
 #include <atomic>
 #include <cstdio>
-#include <functional>
 #include <memory>
 #include <vector>
 
@@ -42,27 +39,9 @@ static int g_failures = 0;
 
 namespace {
 
-bool waitUntil(const std::function<bool()> &pred, int timeoutMs = 8000)
-{
-    QElapsedTimer clock;
-    clock.start();
-    while (!pred()) {
-        if (clock.elapsed() > timeoutMs) {
-            return false;
-        }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        QThread::msleep(1);
-    }
-    return true;
-}
-
-// 本源的已落盘读盘队列排空（待读 + 在飞都为 0）。
-bool waitIdle(const std::shared_ptr<TileStoreSource> &src, int timeoutMs = 8000)
-{
-    return waitUntil([&]() {
-        return src->pendingDiskReads() == 0 && src->inflightDiskReads() == 0;
-    }, timeoutMs);
-}
+using TileFixture::corruptTile;
+using TileFixture::drainDiskReads;
+using TileFixture::waitUntil;
 
 // 把 Heavy 车道名额全部占满并挂住：读盘作业只能停在 DecodeService 内部待派队列，
 // 本源侧「在飞 / 待读」计数在任何核数下都完全确定（不受机器快慢影响）。
@@ -170,7 +149,7 @@ void testMissThenHit(const Fixture &fx)
     CHECK(src->cachedTile(0, 0, 0).isNull());
     CHECK(src->pendingDiskReads() + src->inflightDiskReads() == 1);
 
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(waitUntil([&]() { return ready == 1; }));
     CHECK(readyLevel == 0);
 
@@ -241,7 +220,7 @@ void testConcurrentDedupLifo(const Fixture &fx)
 
     // 放行车道：全部读完且每块恰好一次。
     block.drainAll();
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(waitUntil([&]() { return ready == kCols * kRows; }));
     CHECK(ready == kCols * kRows);   // 20 块 = 20 次 tileReady，无重复
     CHECK(src->consecutiveBadBlocks() == 0);
@@ -351,29 +330,9 @@ void testStaleResultsDiscarded(const Fixture &fx)
 // ——————————————————————————————————————————————————————————————
 void testBadBlocksAndConfirm(const Fixture &fx)
 {
-    // #91-c：两块同处行带包 L0/0.svp，只在各自 blob 末尾两字节写坏（每块独立 CRC）。
-    const auto tamper = [](const TileStore::Key &key, int level, int tx, int ty) {
-        qint64 off = 0;
-        qint32 len = 0;
-        if (!TileStore::tileBlobRange(key, level, tx, ty, &off, &len) || len < 2) {
-            return false;
-        }
-        QFile f(TileStore::bandPath(key, level, ty));
-        if (!f.open(QIODevice::ReadWrite)) {
-            return false;
-        }
-        char c = 0;
-        f.seek(off + len - 2);
-        if (f.getChar(&c) != 1) {
-            return false;
-        }
-        f.seek(off + len - 2);
-        const bool ok = f.putChar(char(c ^ 0x5A)) == 1;
-        f.close();
-        return ok;
-    };
-    CHECK(tamper(fx.key, 0, 1, 0));
-    CHECK(tamper(fx.key, 0, 2, 0));
+    // #91-c：两块同处行带包 L0/0.svp，只改各自 blob 的倒数第二个字节（每块独立 CRC）。
+    CHECK(corruptTile(fx.key, 0, 1, 0));
+    CHECK(corruptTile(fx.key, 0, 2, 0));
     QString badErr;
     CHECK(TileStore::readTile(fx.manifest, 0, 1, 0, &badErr).isNull());
     CHECK(!badErr.isEmpty());
@@ -394,19 +353,19 @@ void testBadBlocksAndConfirm(const Fixture &fx)
 
     // 先拿一块好块进内存：失效后它必须照常服务（A8 回退语义不变）。
     CHECK(src->cachedTile(0, 0, 0).isNull());
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(!src->cachedTile(0, 0, 0).isNull());
 
     // 第 1 个坏块：只记账，不请求失效。
     CHECK(src->cachedTile(0, 1, 0).isNull());
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(corrupted == 0);
     CHECK(src->consecutiveBadBlocks() == 1);
     CHECK(src->failureCount(0, 1, 0) == 1);
 
     // 第 2 个不同坏块：阈值到达，只请求一次整代失效。
     CHECK(src->cachedTile(0, 2, 0).isNull());
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(corrupted == 1);
     CHECK(src->invalidationRequested());
     CHECK(failed >= 1);   // A8 状态栏提示路径仍在
@@ -446,7 +405,7 @@ void testLedger(const Fixture &fx)
             const int tx = i % 5;
             const int ty = i / 5;
             CHECK(src->cachedTile(0, tx, ty).isNull());
-            CHECK(waitIdle(src));
+            CHECK(drainDiskReads(src));
             CHECK(src->cacheBytes() > 0);
             CHECK(src->cacheBytes() <= limit);                       // 淘汰生效
             CHECK(ledger.tileBytes() >= 0);                          // 绝不下溢成负
@@ -505,7 +464,7 @@ void testProvisionalAdopt(const Fixture &fx)
     CHECK(src->adoptBuiltManifest(fx.manifest));
     CHECK(!src->isOnDemandLevel(0));
     CHECK(src->cachedTile(0, 0, 0).isNull());   // 转后台异步读盘
-    CHECK(waitIdle(src));
+    CHECK(drainDiskReads(src));
     CHECK(!src->cachedTile(0, 0, 0).isNull());
     // 闸门只降不升：已放行过的源绝不能再被换清单。
     CHECK(!src->adoptBuiltManifest(fx.manifest));

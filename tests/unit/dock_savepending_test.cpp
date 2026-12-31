@@ -12,11 +12,11 @@
 //   3. 有滑条时轨道 ≥ 48；pending 不把宽档滑条压短（与同档 clean 态轨道等长）；
 //   4. 非 pending 态岛上不出现 SaveLossless；
 //   5. 缩放胶囊 52×30、页码胶囊 41×30 不因新按钮变形。
-#include "Chrome.h"
+#include "ControlBar.h"
+#include "DockLayoutProbe.h"
 
 #include <QApplication>
 #include <QRect>
-#include <QRegularExpression>
 #include <QString>
 #include <QVector>
 
@@ -34,43 +34,10 @@ static int g_failures = 0;
 
 using Style = Chrome::ControlBar::Style;
 
-// 岛上条目枚举序（与 ControlBar::Action 一一对应）。
-enum IslandAction {
-    ActOpen = 1, ActList = 2, ActGroupBy = 3, ActOverview = 4,
-    ActZoomOut = 5, ActZoomValue = 6, ActZoomIn = 7, ActRotate = 8,
-    ActSaveLossless = 9, ActFullscreen = 10, ActPrev = 11, ActSlider = 12,
-    ActPageValue = 13, ActNext = 14, ActLock = 15, ActMore = 16,
-};
+using namespace DockProbe;
 
 // MainWindow「更多」菜单里无损保存的菜单编号（hidden.contains(13) 兜底分支）。
 constexpr int kSaveMenuHiddenId = 13;
-
-struct Item {
-    int act = 0;
-    QRect rect;
-};
-
-static QVector<Item> parseItems(const QString &dump)
-{
-    QVector<Item> out;
-    QRegularExpression re(QStringLiteral(R"((\d+):(-?\d+),(-?\d+),(-?\d+),(-?\d+))"));
-    auto it = re.globalMatch(dump);
-    while (it.hasNext()) {
-        const auto m = it.next();
-        out.push_back({m.captured(1).toInt(),
-                       QRect(m.captured(2).toInt(), m.captured(3).toInt(),
-                             m.captured(4).toInt(), m.captured(5).toInt())});
-    }
-    return out;
-}
-
-static const Item *findItem(const QVector<Item> &items, int act)
-{
-    for (const Item &it : items) {
-        if (it.act == act) { return &it; }
-    }
-    return nullptr;
-}
 
 // 两矩形是否有正面积重叠（仅共边不算重叠）。
 static bool areaOverlap(const QRect &a, const QRect &b)
