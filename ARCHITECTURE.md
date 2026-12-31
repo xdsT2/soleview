@@ -164,7 +164,7 @@
 | `shared/` | 跨目标共享头（`sole_config_keys.h`），统一主程序与辅助工具配置键口径 |
 | `tests/` | 纯逻辑单元测试与契约/集成测试套件（共 62 个 `.cpp` 测试/工具源码与 6 个 `.cmake` 脚本［新增 `tests/zoom_assert.cmake`］，对应 61 个测试/基准可执行目标，Windows 下共注册 89 条 CTest 用例：60 条纯逻辑/离屏单测 + 4 条脚本端到端回归［含 `zoom-assert.smoke`］+ 25 条 `chrome_popup.*` 显隐回归） |
 | `shell/` | 早期壳扩展实现（缩略图 + 预览窗格），保留备查，不再是主交付物 |
-| `packaging/` | NSIS 安装包脚本（`soleview.nsi`） |
+| `packaging/` | [NSIS 安装脚本](packaging/soleview.nsi) 按安装模式选择组件。[SetupAssociations.nsh](packaging/SetupAssociations.nsh) 提供注册候选与卸载共用的格式清单 |
 | `translations/` | 8 个 `.ts` 翻译文件（繁中、英、日、韩、法、德、西、俄；简体中文内建，共 9 种界面语言） |
 | `resources/` | 图标与界面皮肤，来源记录见 `PROVENANCE.json` |
 | `tools/` | 皮肤生成器（`03_gen_skin.py`）与打包脚本 |
