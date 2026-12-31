@@ -181,6 +181,34 @@ function(soleview_enable_rar target)
     endif()
 endfunction()
 
+# pkg-config 的编解码库与 HAS_* 必须成对出现。只启用调用方列出的库，
+# 维持链接顺序，保留主程序对 JPEG / TIFF 的单独必选检查。
+set(SOLEVIEW_EXTRA_CODECS LIBRAW LIBHEIF LIBWEBPDEMUX LIBOPENJP2 LIBJXL OPENEXR)
+function(soleview_link_codecs target)
+    foreach(codec IN LISTS ARGN)
+        if(${codec}_FOUND)
+            target_link_libraries(${target} PRIVATE PkgConfig::${codec})
+            target_compile_definitions(${target} PRIVATE HAS_${codec}=1)
+        endif()
+    endforeach()
+endfunction()
+
+# PNG 优先选择静态库，保持配置阶段选定的头文件、宏与链接库一致。
+function(soleview_enable_png target)
+    if(LIBPNG_FOUND)
+        target_include_directories(${target} PRIVATE ${LIBPNG_INCLUDE_DIRS})
+        target_compile_definitions(${target} PRIVATE ${SOLEVIEW_PNG_DEFS})
+        target_link_libraries(${target} PRIVATE ${SOLEVIEW_PNG_LIBS})
+    endif()
+endfunction()
+
+function(soleview_enable_ultrahdr target)
+    if(SOLEVIEW_UHDR_AVAILABLE)
+        target_link_libraries(${target} PRIVATE uhdr_static)
+        target_compile_definitions(${target} PRIVATE HAS_LIBULTRAHDR=1)
+    endif()
+endfunction()
+
 # 主程序与三组底栏测试共用这组对象，避免重复编译主窗口控件和绘制代码。
 add_library(soleview-chrome OBJECT
     src/Chrome.cpp src/Chrome.h
@@ -503,11 +531,7 @@ qt_add_translations(soleview
 )
 
 target_include_directories(soleview PRIVATE third_party/psd_sdk)
-if(LIBPNG_FOUND)
-    target_include_directories(soleview PRIVATE ${LIBPNG_INCLUDE_DIRS})
-    target_compile_definitions(soleview PRIVATE ${SOLEVIEW_PNG_DEFS})
-    target_link_libraries(soleview PRIVATE ${SOLEVIEW_PNG_LIBS})
-endif()
+soleview_enable_png(soleview)
 
 target_link_libraries(soleview PRIVATE
     soleview-chrome
@@ -550,40 +574,9 @@ if(WIN32)
     )
 endif()
 
-if(LIBRAW_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::LIBRAW)
-    target_compile_definitions(soleview PRIVATE HAS_LIBRAW=1)
-endif()
+soleview_link_codecs(soleview ${SOLEVIEW_EXTRA_CODECS})
 
-if(LIBHEIF_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::LIBHEIF)
-    target_compile_definitions(soleview PRIVATE HAS_LIBHEIF=1)
-endif()
-
-if(LIBWEBPDEMUX_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::LIBWEBPDEMUX)
-    target_compile_definitions(soleview PRIVATE HAS_LIBWEBPDEMUX=1)
-endif()
-
-if(LIBOPENJP2_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::LIBOPENJP2)
-    target_compile_definitions(soleview PRIVATE HAS_LIBOPENJP2=1)
-endif()
-
-if(LIBJXL_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::LIBJXL)
-    target_compile_definitions(soleview PRIVATE HAS_LIBJXL=1)
-endif()
-
-if(OPENEXR_FOUND)
-    target_link_libraries(soleview PRIVATE PkgConfig::OPENEXR)
-    target_compile_definitions(soleview PRIVATE HAS_OPENEXR=1)
-endif()
-
-if(SOLEVIEW_UHDR_AVAILABLE)
-    target_link_libraries(soleview PRIVATE uhdr_static)
-    target_compile_definitions(soleview PRIVATE HAS_LIBULTRAHDR=1)
-endif()
+soleview_enable_ultrahdr(soleview)
 
 if(LIBTIFF_FOUND)
     target_link_libraries(soleview PRIVATE PkgConfig::LIBTIFF)
@@ -721,10 +714,7 @@ target_include_directories(soleview-pano PRIVATE src)
 target_compile_definitions(soleview-pano PRIVATE
     SOLEVIEW_PANO_VERSION="${PROJECT_VERSION}")
 target_link_libraries(soleview-pano PRIVATE Qt6::Widgets Qt6::Network)
-if(OPENEXR_FOUND)
-    target_link_libraries(soleview-pano PRIVATE PkgConfig::OPENEXR)
-    target_compile_definitions(soleview-pano PRIVATE HAS_OPENEXR=1)
-endif()
+soleview_link_codecs(soleview-pano OPENEXR)
 set_target_properties(soleview-pano PROPERTIES
     OUTPUT_NAME "soleview-pano"
     WIN32_EXECUTABLE TRUE
@@ -796,6 +786,12 @@ soleview_reset_integrity_label(soleview-live)
 # dock / top / popup 等状态字段（不靠截图判定）。用例间工作目录、临时配置互相隔离。
 include(CTest)
 if(BUILD_TESTING)
+    function(soleview_test_windows_imaging target)
+        if(WIN32)
+            target_link_libraries(${target} PRIVATE windowscodecs gdiplus)
+        endif()
+    endfunction()
+
     # OpenPicker 纯函数无窗口单测（筛选表构造 / 文件夹目标解析），不弹原生框。
     add_executable(soleview-openpicker-test tests/unit/openpicker_test.cpp src/OpenPicker.cpp)
     target_include_directories(soleview-openpicker-test PRIVATE src)
@@ -944,21 +940,12 @@ if(BUILD_TESTING)
         src/TileRowPump.cpp)
     target_include_directories(soleview-pngfacts-test PRIVATE src)
     target_link_libraries(soleview-pngfacts-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-pngfacts-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-pngfacts-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-pngfacts-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-pngfacts-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-pngfacts-test PRIVATE HAS_LIBJPEG=1)
-    endif()
+    soleview_enable_png(soleview-pngfacts-test)
+    soleview_link_codecs(soleview-pngfacts-test LIBJPEG)
     add_test(NAME pngfacts.pure COMMAND soleview-pngfacts-test)
     soleview_reset_integrity_label(soleview-pngfacts-test)
 
-    # #25 K2b：流式建层端到端（小图），依赖 RegionProvider + TileStore + 账本。
-    add_executable(soleview-tilebuild-test
-        tests/unit/tile_builder_test.cpp
+    set(SOLEVIEW_TILE_STORE_TEST_SOURCES
         src/ITileSource.h
         src/TileStoreSource.cpp
         src/TileStoreSource.h
@@ -967,44 +954,28 @@ if(BUILD_TESTING)
         src/RegionProvider.cpp
         src/TileRowPump.cpp
         src/MemoryBudgetLedger.cpp
-        src/DecodeService.cpp)
+        src/DecodeService.cpp
+    )
+
+    # #25 K2b：流式建层端到端（小图），依赖 RegionProvider + TileStore + 账本。
+    add_executable(soleview-tilebuild-test
+        tests/unit/tile_builder_test.cpp
+        ${SOLEVIEW_TILE_STORE_TEST_SOURCES})
     target_include_directories(soleview-tilebuild-test PRIVATE src)
     target_link_libraries(soleview-tilebuild-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-tilebuild-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-tilebuild-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-tilebuild-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-tilebuild-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-tilebuild-test PRIVATE HAS_LIBJPEG=1)
-    endif()
+    soleview_enable_png(soleview-tilebuild-test)
+    soleview_link_codecs(soleview-tilebuild-test LIBJPEG)
     add_test(NAME tilebuild.pure COMMAND soleview-tilebuild-test)
     soleview_reset_integrity_label(soleview-tilebuild-test)
 
     # #92：TileStoreSource 已落盘层读盘迁后台异步并发队列（GUI 线程零同步读盘）。
     add_executable(soleview-tilestore-async-test
         tests/unit/tile_store_source_async_test.cpp
-        src/ITileSource.h
-        src/TileStoreSource.cpp
-        src/TileStoreSource.h
-        src/TileBuilder.cpp
-        src/TileStore.cpp
-        src/RegionProvider.cpp
-        src/TileRowPump.cpp
-        src/MemoryBudgetLedger.cpp
-        src/DecodeService.cpp)
+        ${SOLEVIEW_TILE_STORE_TEST_SOURCES})
     target_include_directories(soleview-tilestore-async-test PRIVATE src)
     target_link_libraries(soleview-tilestore-async-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-tilestore-async-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-tilestore-async-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-tilestore-async-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-tilestore-async-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-tilestore-async-test PRIVATE HAS_LIBJPEG=1)
-    endif()
+    soleview_enable_png(soleview-tilestore-async-test)
+    soleview_link_codecs(soleview-tilestore-async-test LIBJPEG)
     add_test(NAME tilestore-async.pure COMMAND soleview-tilestore-async-test)
     soleview_reset_integrity_label(soleview-tilestore-async-test)
 
@@ -1022,15 +993,8 @@ if(BUILD_TESTING)
         src/ToneMap.cpp)
     target_include_directories(soleview-tilerowpump-test PRIVATE src)
     target_link_libraries(soleview-tilerowpump-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-tilerowpump-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-tilerowpump-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-tilerowpump-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-tilerowpump-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-tilerowpump-test PRIVATE HAS_LIBJPEG=1)
-    endif()
+    soleview_enable_png(soleview-tilerowpump-test)
+    soleview_link_codecs(soleview-tilerowpump-test LIBJPEG)
     add_test(NAME tilerowpump.pure COMMAND soleview-tilerowpump-test)
     soleview_reset_integrity_label(soleview-tilerowpump-test)
 
@@ -1054,19 +1018,8 @@ if(BUILD_TESTING)
         src/ToneMap.cpp)
     target_include_directories(soleview-tiffstriptile-test PRIVATE src)
     target_link_libraries(soleview-tiffstriptile-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-tiffstriptile-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-tiffstriptile-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-tiffstriptile-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-tiffstriptile-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-tiffstriptile-test PRIVATE HAS_LIBJPEG=1)
-    endif()
-    if(LIBTIFF_FOUND)
-        target_link_libraries(soleview-tiffstriptile-test PRIVATE PkgConfig::LIBTIFF)
-        target_compile_definitions(soleview-tiffstriptile-test PRIVATE HAS_LIBTIFF=1)
-    endif()
+    soleview_enable_png(soleview-tiffstriptile-test)
+    soleview_link_codecs(soleview-tiffstriptile-test LIBJPEG LIBTIFF)
     add_test(NAME tiffstriptile.pure COMMAND soleview-tiffstriptile-test)
     soleview_reset_integrity_label(soleview-tiffstriptile-test)
 
@@ -1087,19 +1040,8 @@ if(BUILD_TESTING)
         src/ToneMap.cpp)
     target_include_directories(soleview-tiled-parallel-test PRIVATE src)
     target_link_libraries(soleview-tiled-parallel-test PRIVATE Qt6::Gui Qt6::Concurrent Qt6::Network)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-tiled-parallel-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-tiled-parallel-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-tiled-parallel-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-tiled-parallel-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-tiled-parallel-test PRIVATE HAS_LIBJPEG=1)
-    endif()
-    if(LIBTIFF_FOUND)
-        target_link_libraries(soleview-tiled-parallel-test PRIVATE PkgConfig::LIBTIFF)
-        target_compile_definitions(soleview-tiled-parallel-test PRIVATE HAS_LIBTIFF=1)
-    endif()
+    soleview_enable_png(soleview-tiled-parallel-test)
+    soleview_link_codecs(soleview-tiled-parallel-test LIBJPEG LIBTIFF)
     add_test(NAME tiled-parallel.pure COMMAND soleview-tiled-parallel-test)
     soleview_reset_integrity_label(soleview-tiled-parallel-test)
 
@@ -1237,10 +1179,7 @@ if(BUILD_TESTING)
         src/HdrPreview.cpp)
     target_include_directories(soleview-hdr-chunk-test PRIVATE src)
     target_link_libraries(soleview-hdr-chunk-test PRIVATE Qt6::Gui)
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-hdr-chunk-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-hdr-chunk-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_link_codecs(soleview-hdr-chunk-test OPENEXR)
     add_test(NAME hdr-chunk.pure COMMAND soleview-hdr-chunk-test
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/format-samples/sample.exr")
     soleview_reset_integrity_label(soleview-hdr-chunk-test)
@@ -1252,10 +1191,7 @@ if(BUILD_TESTING)
         src/HdrPreview.cpp)
     target_include_directories(soleview-ultrahdr-test PRIVATE src)
     target_link_libraries(soleview-ultrahdr-test PRIVATE Qt6::Gui)
-    if(SOLEVIEW_UHDR_AVAILABLE)
-        target_link_libraries(soleview-ultrahdr-test PRIVATE uhdr_static)
-        target_compile_definitions(soleview-ultrahdr-test PRIVATE HAS_LIBULTRAHDR=1)
-    endif()
+    soleview_enable_ultrahdr(soleview-ultrahdr-test)
     add_test(NAME ultrahdr.pure COMMAND soleview-ultrahdr-test)
     soleview_reset_integrity_label(soleview-ultrahdr-test)
 
@@ -1490,9 +1426,8 @@ if(BUILD_TESTING)
     add_test(NAME rotate-save-migration.pure COMMAND soleview-rotate-save-migration-test)
     soleview_reset_integrity_label(soleview-rotate-save-migration-test)
 
-    add_executable(soleview-rotate-lossless-test
-        tests/unit/rotate_lossless_test.cpp
-        src/PathNormalize.cpp
+    # 目录、格式和缓存测试编译同一组源码，编译定义仍由每个目标独立选择。
+    set(SOLEVIEW_DIRECTORY_TEST_SOURCES
         src/DirectoryLoader.cpp
         src/ArchiveStore.cpp
         src/ZipArchive.cpp
@@ -1512,11 +1447,15 @@ if(BUILD_TESTING)
         src/Config.cpp
         src/DockLayout.cpp
     )
+
+    add_executable(soleview-rotate-lossless-test
+        tests/unit/rotate_lossless_test.cpp
+        src/PathNormalize.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
+    )
     target_include_directories(soleview-rotate-lossless-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-rotate-lossless-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-rotate-lossless-test PRIVATE windowscodecs gdiplus)
-    endif()
+    soleview_test_windows_imaging(soleview-rotate-lossless-test)
     add_test(NAME rotate-lossless.pure COMMAND soleview-rotate-lossless-test)
     soleview_reset_integrity_label(soleview-rotate-lossless-test)
     soleview_enable_rar(soleview-rotate-lossless-test)
@@ -1570,65 +1509,21 @@ if(BUILD_TESTING)
         src/PsdLoader.cpp)
     target_include_directories(soleview-psd-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-psd-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-psd-test PRIVATE windowscodecs gdiplus)
-    endif()
+    soleview_test_windows_imaging(soleview-psd-test)
     add_test(NAME psd.pure COMMAND soleview-psd-test)
     soleview_reset_integrity_label(soleview-psd-test)
 
     add_executable(soleview-formats-test
         tests/unit/extra_formats_test.cpp
         src/PathNormalize.cpp
-        src/DirectoryLoader.cpp
-        src/ArchiveStore.cpp
-        src/ZipArchive.cpp
-        src/PsdLoader.cpp
-        src/SvgLoader.cpp
-        src/RawImageLoader.cpp
-        src/HeifLoader.cpp
-        src/ExtraImageLoader.cpp
-        src/LivePhotoMetadata.cpp
-        src/LivePhotoMetadata.h
-        src/HdrPreview.cpp
-        src/HdrExrDecode.cpp
-        src/FrameNavigator.cpp
-        src/RawJpgGroup.cpp
-        src/RotateLossless.cpp
-        src/ToneMap.cpp
-        src/Config.cpp
-        src/DockLayout.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
     )
     target_include_directories(soleview-formats-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_compile_definitions(soleview-formats-test PRIVATE
         SOLEVIEW_FORMAT_SAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/format-samples")
     target_link_libraries(soleview-formats-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-formats-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBRAW_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::LIBRAW)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_LIBRAW=1)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBWEBPDEMUX_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::LIBWEBPDEMUX)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_LIBWEBPDEMUX=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-formats-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-formats-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-formats-test)
+    soleview_link_codecs(soleview-formats-test ${SOLEVIEW_EXTRA_CODECS})
     add_test(NAME formats.pure COMMAND soleview-formats-test)
     soleview_reset_integrity_label(soleview-formats-test)
     soleview_enable_rar(soleview-formats-test)
@@ -1655,21 +1550,8 @@ if(BUILD_TESTING)
     )
     target_include_directories(soleview-livephoto-meta-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-livephoto-meta-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-livephoto-meta-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-livephoto-meta-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-livephoto-meta-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-livephoto-meta-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-livephoto-meta-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-livephoto-meta-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-livephoto-meta-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-livephoto-meta-test)
+    soleview_link_codecs(soleview-livephoto-meta-test LIBHEIF LIBJXL OPENEXR)
     add_test(NAME livephoto-meta.pure COMMAND soleview-livephoto-meta-test)
     soleview_reset_integrity_label(soleview-livephoto-meta-test)
 
@@ -1737,56 +1619,14 @@ if(BUILD_TESTING)
         src/ExifParser.cpp
         src/DisplayFrame.cpp
         src/PathNormalize.cpp
-        src/DirectoryLoader.cpp
-        src/ArchiveStore.cpp
-        src/ZipArchive.cpp
-        src/PsdLoader.cpp
-        src/SvgLoader.cpp
-        src/RawImageLoader.cpp
-        src/HeifLoader.cpp
-        src/ExtraImageLoader.cpp
-        src/LivePhotoMetadata.cpp
-        src/LivePhotoMetadata.h
-        src/HdrPreview.cpp
-        src/HdrExrDecode.cpp
-        src/FrameNavigator.cpp
-        src/RawJpgGroup.cpp
-        src/RotateLossless.cpp
-        src/ToneMap.cpp
-        src/Config.cpp
-        src/DockLayout.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
     )
     target_include_directories(soleview-display-frame-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_compile_definitions(soleview-display-frame-test PRIVATE
         SOLEVIEW_FORMAT_SAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/format-samples")
     target_link_libraries(soleview-display-frame-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-display-frame-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBRAW_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::LIBRAW)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_LIBRAW=1)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBWEBPDEMUX_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::LIBWEBPDEMUX)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_LIBWEBPDEMUX=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-display-frame-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-display-frame-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-display-frame-test)
+    soleview_link_codecs(soleview-display-frame-test ${SOLEVIEW_EXTRA_CODECS})
     add_test(NAME display-frame.pure COMMAND soleview-display-frame-test)
     soleview_enable_rar(soleview-display-frame-test)
 
@@ -1798,54 +1638,12 @@ if(BUILD_TESTING)
         src/PathNormalize.cpp
         src/ExifParser.cpp
         src/DisplayFrame.cpp
-        src/DirectoryLoader.cpp
-        src/ArchiveStore.cpp
-        src/ZipArchive.cpp
-        src/PsdLoader.cpp
-        src/SvgLoader.cpp
-        src/RawImageLoader.cpp
-        src/HeifLoader.cpp
-        src/ExtraImageLoader.cpp
-        src/LivePhotoMetadata.cpp
-        src/LivePhotoMetadata.h
-        src/HdrPreview.cpp
-        src/HdrExrDecode.cpp
-        src/FrameNavigator.cpp
-        src/RawJpgGroup.cpp
-        src/RotateLossless.cpp
-        src/ToneMap.cpp
-        src/Config.cpp
-        src/DockLayout.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
     )
     target_include_directories(soleview-shortpath-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-shortpath-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-shortpath-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBRAW_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::LIBRAW)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_LIBRAW=1)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBWEBPDEMUX_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::LIBWEBPDEMUX)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_LIBWEBPDEMUX=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-shortpath-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-shortpath-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-shortpath-test)
+    soleview_link_codecs(soleview-shortpath-test ${SOLEVIEW_EXTRA_CODECS})
     add_test(NAME shortpath.pure COMMAND soleview-shortpath-test)
     soleview_enable_rar(soleview-shortpath-test)
     soleview_reset_integrity_label(soleview-shortpath-test)
@@ -1903,10 +1701,7 @@ if(BUILD_TESTING)
     target_compile_definitions(soleview-heif-icc-test PRIVATE
         SOLEVIEW_HEIF_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/heif")
     target_link_libraries(soleview-heif-icc-test PRIVATE Qt6::Gui)
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-heif-icc-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-heif-icc-test PRIVATE HAS_LIBHEIF=1)
-    endif()
+    soleview_link_codecs(soleview-heif-icc-test LIBHEIF)
     add_test(NAME heif-icc.pure COMMAND soleview-heif-icc-test)
     soleview_reset_integrity_label(soleview-heif-icc-test)
     # BUG-20261129-08：JXL 解码回填颜色描述（内嵌 ICC 优先，nclx 兜底）。
@@ -1931,25 +1726,8 @@ if(BUILD_TESTING)
     target_compile_definitions(soleview-jxl-icc-test PRIVATE
         SOLEVIEW_JXL_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/jxl")
     target_link_libraries(soleview-jxl-icc-test PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-jxl-icc-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-jxl-icc-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-jxl-icc-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-jxl-icc-test PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-jxl-icc-test PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-jxl-icc-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-jxl-icc-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-jxl-icc-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-jxl-icc-test PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-jxl-icc-test)
+    soleview_link_codecs(soleview-jxl-icc-test LIBHEIF LIBOPENJP2 LIBJXL OPENEXR)
     add_test(NAME jxl-icc.pure COMMAND soleview-jxl-icc-test)
     soleview_reset_integrity_label(soleview-jxl-icc-test)
     # ImageCache 行为测试（issue #39）：缓存失效 / 旧结果丢弃 / 异步交付 / 淘汰边界。
@@ -1962,24 +1740,7 @@ if(BUILD_TESTING)
         src/ExifParser.cpp
         src/DisplayFrame.cpp
         src/PathNormalize.cpp
-        src/DirectoryLoader.cpp
-        src/ArchiveStore.cpp
-        src/ZipArchive.cpp
-        src/PsdLoader.cpp
-        src/SvgLoader.cpp
-        src/RawImageLoader.cpp
-        src/HeifLoader.cpp
-        src/ExtraImageLoader.cpp
-        src/LivePhotoMetadata.cpp
-        src/LivePhotoMetadata.h
-        src/HdrPreview.cpp
-        src/HdrExrDecode.cpp
-        src/FrameNavigator.cpp
-        src/RawJpgGroup.cpp
-        src/RotateLossless.cpp
-        src/ToneMap.cpp
-        src/Config.cpp
-        src/DockLayout.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
         # ImageCache 引用 RegionProvider（#73），测试目标同样要编进来
         src/RegionProvider.cpp
         src/RegionProvider.h
@@ -1995,50 +1756,11 @@ if(BUILD_TESTING)
     )
     target_include_directories(soleview-imagecache-test PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-imagecache-test PRIVATE soleview-overview soleview-image-cache Qt6::Widgets Qt6::Concurrent Qt6::Svg Psd)
-    if(LIBPNG_FOUND)
-        target_include_directories(soleview-imagecache-test PRIVATE ${LIBPNG_INCLUDE_DIRS})
-        target_compile_definitions(soleview-imagecache-test PRIVATE ${SOLEVIEW_PNG_DEFS})
-        target_link_libraries(soleview-imagecache-test PRIVATE ${SOLEVIEW_PNG_LIBS})
-    endif()
-    if(LIBJPEG_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBJPEG)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBJPEG=1)
-    endif()
-    if(LIBTIFF_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBTIFF)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBTIFF=1)
-    endif()
-    if(WIN32)
-        target_link_libraries(soleview-imagecache-test PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBRAW_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBRAW)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBRAW=1)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBWEBPDEMUX_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBWEBPDEMUX)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBWEBPDEMUX=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-imagecache-test PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_OPENEXR=1)
-    endif()
-    if(SOLEVIEW_UHDR_AVAILABLE)
-        target_link_libraries(soleview-imagecache-test PRIVATE uhdr_static)
-        target_compile_definitions(soleview-imagecache-test PRIVATE HAS_LIBULTRAHDR=1)
-    endif()
+    soleview_enable_png(soleview-imagecache-test)
+    soleview_link_codecs(soleview-imagecache-test LIBJPEG LIBTIFF)
+    soleview_test_windows_imaging(soleview-imagecache-test)
+    soleview_link_codecs(soleview-imagecache-test ${SOLEVIEW_EXTRA_CODECS})
+    soleview_enable_ultrahdr(soleview-imagecache-test)
     add_test(NAME imagecache.pure COMMAND soleview-imagecache-test)
     add_test(NAME open-pipeline.pure COMMAND soleview-imagecache-test --open-pipeline)
     add_test(NAME overview-probe.widgets COMMAND soleview-imagecache-test --overview-probe)
@@ -2061,54 +1783,12 @@ if(BUILD_TESTING)
         src/ExifParser.cpp
         src/DisplayFrame.cpp
         src/PathNormalize.cpp
-        src/DirectoryLoader.cpp
-        src/ArchiveStore.cpp
-        src/ZipArchive.cpp
-        src/PsdLoader.cpp
-        src/SvgLoader.cpp
-        src/RawImageLoader.cpp
-        src/HeifLoader.cpp
-        src/ExtraImageLoader.cpp
-        src/LivePhotoMetadata.cpp
-        src/LivePhotoMetadata.h
-        src/HdrPreview.cpp
-        src/HdrExrDecode.cpp
-        src/FrameNavigator.cpp
-        src/RawJpgGroup.cpp
-        src/RotateLossless.cpp
-        src/ToneMap.cpp
-        src/Config.cpp
-        src/DockLayout.cpp
+        ${SOLEVIEW_DIRECTORY_TEST_SOURCES}
     )
     target_include_directories(soleview-display-bench PRIVATE src third_party/psd_sdk ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_link_libraries(soleview-display-bench PRIVATE Qt6::Widgets Qt6::Svg Psd)
-    if(WIN32)
-        target_link_libraries(soleview-display-bench PRIVATE windowscodecs gdiplus)
-    endif()
-    if(LIBRAW_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::LIBRAW)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_LIBRAW=1)
-    endif()
-    if(LIBHEIF_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::LIBHEIF)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_LIBHEIF=1)
-    endif()
-    if(LIBWEBPDEMUX_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::LIBWEBPDEMUX)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_LIBWEBPDEMUX=1)
-    endif()
-    if(LIBOPENJP2_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::LIBOPENJP2)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_LIBOPENJP2=1)
-    endif()
-    if(LIBJXL_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::LIBJXL)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_LIBJXL=1)
-    endif()
-    if(OPENEXR_FOUND)
-        target_link_libraries(soleview-display-bench PRIVATE PkgConfig::OPENEXR)
-        target_compile_definitions(soleview-display-bench PRIVATE HAS_OPENEXR=1)
-    endif()
+    soleview_test_windows_imaging(soleview-display-bench)
+    soleview_link_codecs(soleview-display-bench ${SOLEVIEW_EXTRA_CODECS})
     soleview_reset_integrity_label(soleview-display-bench)
     soleview_enable_rar(soleview-display-bench)
 
