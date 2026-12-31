@@ -552,9 +552,7 @@ void ControlBar::leaveEvent(QEvent *)
 
 void ControlBar::focusInEvent(QFocusEvent *e)
 {
-    const bool byKeyboard = (e->reason() == Qt::TabFocusReason
-                             || e->reason() == Qt::BacktabFocusReason
-                             || e->reason() == Qt::ShortcutFocusReason);
+    const bool byKeyboard = isKeyboardFocus(e->reason());
     m_keyboardFocus = byKeyboard;
     m_focus = byKeyboard ? 0 : -1;
     if (byKeyboard) {
@@ -579,23 +577,8 @@ void ControlBar::focusOutEvent(QFocusEvent *e)
 
 bool ControlBar::event(QEvent *e)
 {
-    if (e->type() == QEvent::ShortcutOverride && m_keyboardFocus) {
-        auto *ke = static_cast<QKeyEvent *>(e);
-        switch (ke->key()) {
-        case Qt::Key_Left:
-        case Qt::Key_Right:
-        case Qt::Key_Up:
-        case Qt::Key_Down:
-        case Qt::Key_Space:
-        case Qt::Key_Return:
-        case Qt::Key_Enter:
-        case Qt::Key_Escape:
-            ke->accept();
-            return true;
-        default:
-            break;
-        }
-    }
+    if (m_keyboardFocus && acceptBarShortcut(e))
+        return true;
     return QWidget::event(e);
 }
 
@@ -652,10 +635,7 @@ void ControlBar::keyPressEvent(QKeyEvent *e)
 
 void ControlBar::keyReleaseEvent(QKeyEvent *e)
 {
-    if (m_keyboardFocus
-        && (e->key() == Qt::Key_Space || e->key() == Qt::Key_Return
-            || e->key() == Qt::Key_Enter)
-        && !e->isAutoRepeat()) {
+    if (m_keyboardFocus && isBarActivationKey(e->key()) && !e->isAutoRepeat()) {
         const int i = m_press;
         m_press = -1;
         m_feedback->setPressed(-1);

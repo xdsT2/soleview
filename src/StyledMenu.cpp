@@ -5,6 +5,7 @@
 #include "StyledMenu.h"
 
 #include "MenuIcons.h"
+#include "MenuMark.h"
 #include "MenuHints.h"
 #include "UiStyle.h"
 #include "HudShell.h"
@@ -57,26 +58,6 @@ bool hasFlag(const QAction *a, const char *key)
 {
     const QVariant v = a->property(key);
     return v.isValid() && v.toBool();
-}
-
-void drawCheck(QPainter &p, const QPointF &center, const QColor &c, bool radio)
-{
-    if (radio) {
-        p.setPen(Qt::NoPen);
-        p.setBrush(c);
-        p.drawEllipse(center, 2.6, 2.6);
-        return;
-    }
-    QPen pen(c, 1.6);
-    pen.setCapStyle(Qt::RoundCap);
-    pen.setJoinStyle(Qt::RoundJoin);
-    p.setPen(pen);
-    p.setBrush(Qt::NoBrush);
-    QPainterPath path;
-    path.moveTo(center.x() - 3.6, center.y() + 0.2);
-    path.lineTo(center.x() - 1.0, center.y() + 2.8);
-    path.lineTo(center.x() + 4.0, center.y() - 2.8);
-    p.drawPath(path);
 }
 
 void drawLock(QPainter &p, const QPointF &center, const QColor &c)
@@ -644,7 +625,7 @@ void StyledMenu::paintRows(QPainter &p)
                                             : shortcutRight - kCheckColW / 2.0;
             const bool radio = context ? hasFlag(a, kRadioProp)
                                        : a->actionGroup() && a->actionGroup()->isExclusive();
-            drawCheck(p, QPointF(markX, row.center().y()),
+            MenuMark::drawCheck(p, QPointF(markX, row.center().y()),
                       !enabled ? colDisabled : hot ? colOnHover : colCheck, radio);
         }
 

@@ -101,17 +101,6 @@ QFont overviewFont(int px, int weight = QFont::Normal)
     return f;
 }
 
-QString inferredBadge(const QString &path)
-{
-    const QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix == QLatin1String("psd") || suffix == QLatin1String("psb")) {
-        return QStringLiteral("PSD");
-    }
-    if (suffix == QLatin1String("exr") || suffix == QLatin1String("hdr")) {
-        return QStringLiteral("HDR");
-    }
-    return QString();
-}
 } // namespace
 
 OverviewPanel::OverviewPanel(ImageCache *cache, QWidget *parent)
@@ -206,42 +195,19 @@ void OverviewPanel::setCurrent(int index)
 
 void OverviewPanel::setBadge(int index, const QString &text)
 {
-    if (index < 0) {
-        return;
-    }
-    const QString clean = text.trimmed();
-    if (clean.isEmpty()) {
-        if (m_badges.remove(index) > 0) {
-            update();
-        }
-        return;
-    }
-    if (m_badges.value(index) == clean) {
-        return;
-    }
-    m_badges.insert(index, clean);
-    update();
+    if (m_badges.set(index, text))
+        update();
 }
 
 void OverviewPanel::setBadges(const QHash<int, QString> &badges)
 {
-    if (m_badges == badges) {
-        return;
-    }
-    m_badges = badges;
-    update();
+    if (m_badges.replace(badges))
+        update();
 }
 
 QString OverviewPanel::badgeFor(int index) const
 {
-    if (index < 0 || index >= m_files.size()) {
-        return QString();
-    }
-    const auto it = m_badges.constFind(index);
-    if (it != m_badges.constEnd() && !it.value().trimmed().isEmpty()) {
-        return it.value().trimmed();
-    }
-    return inferredBadge(m_files.at(index));
+    return m_badges.textFor(m_files, index);
 }
 
 // —— 分组状态（2026-11-22 派单）————————————————————————————
@@ -487,45 +453,28 @@ void OverviewPanel::rebuildLayout() const
     m_layout.contentH = n == 0 ? 0 : y + m.bottomReserve;
 }
 
-// 卡片放大一档：列数随之减少、卡片变大；已在最大档直接返回 false，不重排、不抖动。
 bool OverviewPanel::zoomStepIn()
 {
-    if (m_zoomStep >= zoomStepCount - 1) {
+    return changeZoomStep(1);
+}
+
+bool OverviewPanel::zoomStepOut()
+{
+    return changeZoomStep(-1);
+}
+
+bool OverviewPanel::changeZoomStep(int delta)
+{
+    const int next = m_zoomStep + delta;
+    if (next < 0 || next >= zoomStepCount)
         return false;
-    }
     // 缩放前记录选中格在视口里的纵向位置比例，布局重建后按同一比例回滚，
     // 尽量维持当前视口；原本可见的选中格继续保持可见。
     const int pos = currentPosition();
     const QRect before = pos >= 0 ? cellRect(pos) : QRect();
     const qreal rel = before.isNull() ? 0.0
                     : qBound(0.0, qreal(before.top()) / qMax(1, height()), 1.0);
-    ++m_zoomStep;
-    invalidateLayout();
-    m_scroll = qBound(0, m_scroll, maxScroll());
-    if (pos >= 0) {
-        const QRect after = cellRect(pos);
-        if (!after.isNull()) {
-            const int targetTop = qRound(rel * height());
-            m_scroll = qBound(0, m_scroll + after.top() - targetTop, maxScroll());
-        }
-        ensureVisiblePosition(pos);
-    }
-    update();
-    schedulePreviews();
-    return true;
-}
-
-// 卡片缩小一档：列数随之增多、卡片变小；已在最小档返回 false。
-bool OverviewPanel::zoomStepOut()
-{
-    if (m_zoomStep <= 0) {
-        return false;
-    }
-    const int pos = currentPosition();
-    const QRect before = pos >= 0 ? cellRect(pos) : QRect();
-    const qreal rel = before.isNull() ? 0.0
-                    : qBound(0.0, qreal(before.top()) / qMax(1, height()), 1.0);
-    --m_zoomStep;
+    m_zoomStep = next;
     invalidateLayout();
     m_scroll = qBound(0, m_scroll, maxScroll());
     if (pos >= 0) {

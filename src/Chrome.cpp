@@ -1231,11 +1231,33 @@ void TopBar::wheelEvent(QWheelEvent *e)
     QWidget::wheelEvent(e);
 }
 
+bool isKeyboardFocus(Qt::FocusReason reason)
+{
+    return reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
+        || reason == Qt::ShortcutFocusReason;
+}
+
+bool isBarActivationKey(int key)
+{
+    return key == Qt::Key_Space || key == Qt::Key_Return || key == Qt::Key_Enter;
+}
+
+bool acceptBarShortcut(QEvent *event)
+{
+    if (event->type() != QEvent::ShortcutOverride)
+        return false;
+    const int key = static_cast<QKeyEvent *>(event)->key();
+    if (isBarActivationKey(key) || key == Qt::Key_Escape
+        || key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down) {
+        event->accept();
+        return true;
+    }
+    return false;
+}
+
 void TopBar::focusInEvent(QFocusEvent *e)
 {
-    const bool byKeyboard = (e->reason() == Qt::TabFocusReason
-                             || e->reason() == Qt::BacktabFocusReason
-                             || e->reason() == Qt::ShortcutFocusReason);
+    const bool byKeyboard = isKeyboardFocus(e->reason());
     m_keyboardFocus = byKeyboard;
     m_focus = byKeyboard ? 0 : -1;
     if (byKeyboard) {
@@ -1258,23 +1280,8 @@ void TopBar::focusOutEvent(QFocusEvent *e)
 
 bool TopBar::event(QEvent *e)
 {
-    if (e->type() == QEvent::ShortcutOverride && m_keyboardFocus) {
-        auto *ke = static_cast<QKeyEvent *>(e);
-        switch (ke->key()) {
-        case Qt::Key_Left:
-        case Qt::Key_Right:
-        case Qt::Key_Up:
-        case Qt::Key_Down:
-        case Qt::Key_Space:
-        case Qt::Key_Return:
-        case Qt::Key_Enter:
-        case Qt::Key_Escape:
-            ke->accept();
-            return true;
-        default:
-            break;
-        }
-    }
+    if (m_keyboardFocus && acceptBarShortcut(e))
+        return true;
     return QWidget::event(e);
 }
 
@@ -1315,10 +1322,7 @@ void TopBar::keyPressEvent(QKeyEvent *e)
 
 void TopBar::keyReleaseEvent(QKeyEvent *e)
 {
-    if (m_keyboardFocus
-        && (e->key() == Qt::Key_Space || e->key() == Qt::Key_Return
-            || e->key() == Qt::Key_Enter)
-        && !e->isAutoRepeat()) {
+    if (m_keyboardFocus && isBarActivationKey(e->key()) && !e->isAutoRepeat()) {
         const int i = m_press;
         m_press = -1;
         m_feedback->setPressed(-1);

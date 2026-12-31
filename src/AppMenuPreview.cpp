@@ -13,6 +13,7 @@
 #include <QTimer>
 
 #include "MenuIcons.h"
+#include "MenuMark.h"
 #include "UiStyle.h"
 
 // 查看器右键菜单 · 设置页常驻一级预览 + 浮动二级（实装派单 2026-11-16）。
@@ -47,26 +48,6 @@ QColor colHover()        { return QColor(UiStyle::menuHover()); }
 QColor menuSurface()
 {
     return UiStyle::apple::menuBgColor();
-}
-
-void drawCheck(QPainter &p, const QPointF &center, const QColor &c, bool radio)
-{
-    if (radio) {
-        p.setPen(Qt::NoPen);
-        p.setBrush(c);
-        p.drawEllipse(center, 2.6, 2.6);
-        return;
-    }
-    QPen pen(c, 1.6);
-    pen.setCapStyle(Qt::RoundCap);
-    pen.setJoinStyle(Qt::RoundJoin);
-    p.setPen(pen);
-    p.setBrush(Qt::NoBrush);
-    QPainterPath path;
-    path.moveTo(center.x() - 3.6, center.y() + 0.2);
-    path.lineTo(center.x() - 1.0, center.y() + 2.8);
-    path.lineTo(center.x() + 4.0, center.y() - 2.8);
-    p.drawPath(path);
 }
 
 void drawRadioOff(QPainter &p, const QPointF &center)
@@ -207,9 +188,9 @@ void paintRows(QPainter &p, const QVector<RowT> &rows, const QVector<QRectF> &ro
         const QPointF markCenter(hasShortcut ? shortcutLeft - 8 : shortcutRight - 10,
                                  row.center().y());
         if (r.checked) {
-            drawCheck(p, markCenter, enabled ? colText() : colDisabled(), false);
+            MenuMark::drawCheck(p, markCenter, enabled ? colText() : colDisabled(), false);
         } else if (r.radioOn) {
-            drawCheck(p, markCenter, enabled ? colText() : colDisabled(), true);
+            MenuMark::drawCheck(p, markCenter, enabled ? colText() : colDisabled(), true);
         } else if (r.radioOff) {
             drawRadioOff(p, markCenter);
         }
