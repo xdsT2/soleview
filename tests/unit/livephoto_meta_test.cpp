@@ -286,6 +286,20 @@ int main(int argc, char **argv)
         CHECK(readFile(dest) == mp4);
     }
 
+    // 同时有两份定位信息时，优先使用有效的旧版偏移，不强制要求 MicroVideo 标志。
+    for (bool validOffset : {true, false}) {
+        const QString name = QStringLiteral("fallback.jpg");
+        const QByteArray xmp = QByteArray("<item MicroVideoOffset=\"")
+            + (validOffset ? QByteArray::number(mp4Size) : QByteArray("invalid"))
+            + "\"/>" + directoryXmp(mp4Size);
+        const QByteArray still = jpegWithXmp(jpeg, xmp);
+        CHECK(writeFile(dir, name, still + mp4));
+        const auto info = LivePhoto::probeFile(dir.filePath(name));
+        CHECK(info.live && info.videoOffset == still.size() && info.videoSize == mp4Size);
+        CHECK(info.flavor == (validOffset ? QLatin1String("google-legacy")
+                                         : QLatin1String("google-directory")));
+    }
+
     // 2) Google 新版：Container:Directory 的 MotionPhoto 条目 Item:Length。
     {
         const QString path = dir.filePath(QStringLiteral("google_dir.jpg"));
