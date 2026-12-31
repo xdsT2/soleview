@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ThumbnailBadges.h"
+
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -68,7 +70,7 @@ private:
     QTimer *m_fadeTimer = nullptr;           // 逐格淡入 / 描边交叉淡化期间推进重绘
     QElapsedTimer m_paintClock;
     QHash<int, qint64> m_tileFade;           // index → 异步缩略图淡入起始时刻
-    QHash<int, QString> m_badges;            // index → 角标文字（HDR / 实况 / PSD）
+    ThumbnailBadges m_badges;
     QStringList m_files;
     QVector<QSize> m_sizes;
     QVector<int> m_positions;

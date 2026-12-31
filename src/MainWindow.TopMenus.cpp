@@ -129,7 +129,6 @@ QMenu *MainWindow::buildBookmarkMenu()
     menu->addSeparator();
     QAction *clearAll = ViewerMenu::addMenuItem(menu, tr("删除所有书签"), QString(), [this]() {
         Config::instance().settings().setValue(QStringLiteral("favorites"), QStringList());
-        refreshLibraryMenus();
         m_toast->showMessage(tr("已删除所有书签"));
     });
     icon(clearAll, "trash");

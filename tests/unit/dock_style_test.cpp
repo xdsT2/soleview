@@ -4,11 +4,11 @@
 // #44：翻页两键相邻且统一排在进度区左侧（宽/中/窄三档都要断言）。
 // 离屏 QApplication，不依赖真实光标。
 #include "ControlBar.h"
+#include "DockLayoutProbe.h"
 #include "DockLayout.h"
 
 #include <QApplication>
 #include <QRect>
-#include <QRegularExpression>
 #include <QString>
 #include <QVector>
 
@@ -26,43 +26,7 @@ static int g_failures = 0;
 
 using Style = Chrome::ControlBar::Style;
 
-// 岛上条目枚举序（与 ControlBar::Action 一一对应）。
-enum IslandAction {
-    ActPrev = 11, ActSlider = 12, ActPageValue = 13,
-    ActNext = 14, ActLock = 15, ActMore = 16,
-};
-
-struct Item {
-    int act = 0;
-    QRect rect;
-};
-
-static bool hasHidden(const QVector<int> &ids, int id)
-{
-    return ids.contains(id);
-}
-
-static QVector<Item> parseItems(const QString &dump)
-{
-    QVector<Item> out;
-    static const QRegularExpression re(QStringLiteral(R"((\d+):(-?\d+),(-?\d+),(-?\d+),(-?\d+))"));
-    auto it = re.globalMatch(dump);
-    while (it.hasNext()) {
-        const auto m = it.next();
-        out.push_back({m.captured(1).toInt(),
-                       QRect(m.captured(2).toInt(), m.captured(3).toInt(),
-                             m.captured(4).toInt(), m.captured(5).toInt())});
-    }
-    return out;
-}
-
-static const Item *findItem(const QVector<Item> &items, int act)
-{
-    for (const Item &it : items) {
-        if (it.act == act) { return &it; }
-    }
-    return nullptr;
-}
+using namespace DockProbe;
 
 // 两枚翻页键相邻：左键右缘到右键左缘之间只留 1–8px 呼吸位。
 static void checkNavAdjacent(const QVector<Item> &items)
@@ -184,8 +148,8 @@ int main(int argc, char **argv)
         CHECK(bar.trackWidth() > 0);
         CHECK(bar.width() <= 1600);
         // 宽档全部动作上岛：滑条(9)、页码(10)都不在「更多」隐藏表里。
-        CHECK(!hasHidden(bar.hiddenActionIds(), 9));
-        CHECK(!hasHidden(bar.hiddenActionIds(), 10));
+        CHECK(!bar.hiddenActionIds().contains(9));
+        CHECK(!bar.hiddenActionIds().contains(10));
 
         // #44 宽档顺序：Prev → Next → 滑条 → 锁定。
         const QVector<Item> wideItems = parseItems(bar.layoutDump());
@@ -241,10 +205,10 @@ int main(int argc, char **argv)
             const auto *lock = findItem(items, ActLock);
             CHECK(next && more && slider && lock);
             CHECK(!findItem(items, ActPageValue));
-            CHECK(!hasHidden(bar.hiddenActionIds(), 9));
-            CHECK(!hasHidden(bar.hiddenActionIds(), 12));
-            CHECK(hasHidden(bar.hiddenActionIds(), 3));
-            CHECK(hasHidden(bar.hiddenActionIds(), 0) == !isMed);
+            CHECK(!bar.hiddenActionIds().contains(9));
+            CHECK(!bar.hiddenActionIds().contains(12));
+            CHECK(bar.hiddenActionIds().contains(3));
+            CHECK(bar.hiddenActionIds().contains(0) == !isMed);
             const int expectTrack = (c.style == Style::Capsule)
                 ? (isMed ? 164 : qMin(108, available - 152))
                 : 72;

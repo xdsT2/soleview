@@ -247,6 +247,7 @@ public:
     int maxBookmarks() const;         // 最大书签数（默认 50，clamp 10..100）
     bool autoBookmark() const;        // 打开图片时自动加入书签（默认 false）
     void addRecentFile(const QString &path);
+    void recordOpenedFile(const QString &path);   // 普通图片或压缩包的实际路径
 
     // 照片文件夹（H1-1）：1–20 个可配目标文件夹；兼容旧两格 config/etc/photo_folder_1/2。
     static constexpr int kMinPhotoFolders = 1;
@@ -298,7 +299,6 @@ private:
     // 旧键盘槽位键 → 命令 ID 键的一次性迁移（构造函数调用，幂等）。
     void migrateKeyboardToCommandIds();
 
-    QString m_configPath;
     QSettings m_settings;
     QStringList m_repairedCritical;
 };

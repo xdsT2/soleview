@@ -1,5 +1,7 @@
 #include "LivePhotoMetadata.h"
 
+#include "ImageBytes.h"
+#include "JpegXmp.h"
 #include "ZipArchive.h"
 
 #include <QDir>
@@ -19,79 +21,20 @@ constexpr qint64 kLivpProbeValidateBytes = 8LL * 1024 * 1024;
 // 拷贝分块：嵌入式切片与侧车都按块搬运，不整文件读进内存。
 constexpr qint64 kCopyChunk = 1024 * 1024;
 
-const char *kXmpSig = "http://ns.adobe.com/xap/1.0/";
-const int kXmpSigLen = 29;   // 含结尾 0x00
-
 // Samsung 动图照片的嵌入段标记：其后紧接 MP4。
 const char *kSamsungMarker = "MotionPhoto_Data";
-
-qint64 be32At(const QByteArray &b, int off)
-{
-    if (off < 0 || off + 4 > b.size())
-        return -1;
-    return (qint64(quint8(b.at(off))) << 24) | (qint64(quint8(b.at(off + 1))) << 16)
-           | (qint64(quint8(b.at(off + 2))) << 8) | qint64(quint8(b.at(off + 3)));
-}
 
 bool isValidFtypBytes(const QByteArray &bytes, qint64 pos)
 {
     if (pos < 0 || pos + 8 > bytes.size())
         return false;
     const int at = int(pos);
-    const qint64 size = be32At(bytes, at);
+    const quint32 size = ImageBytes::rd32(bytes, at, false);
     // box size 8..256：合法 ftyp 至少 8 字节，正常实现不超过 256（品牌表再长也不会
     // 到这个量级）。这个窗口足够宽，能容纳 isom/mp41/qt/… 各种品牌组合。
     if (size < 8 || size > 256)
         return false;
     return bytes.mid(at + 4, 4) == QByteArrayLiteral("ftyp");
-}
-
-// 顺序扫 JPEG 段，取第一份标准 XMP 包（与 PanoMetadata 同一口径，只按段长 seek，
-// 不整文件读）。非 JPEG（没有 FFD8 头）直接返回空。
-QByteArray readJpegXmp(QFile &f)
-{
-    if (f.size() < 4)
-        return {};
-    f.seek(0);
-    const QByteArray head = f.read(2);
-    if (head.size() != 2 || head.at(0) != '\xFF' || head.at(1) != '\xD8')
-        return {};
-
-    qint64 pos = 2;
-    const qint64 size = f.size();
-    while (pos + 4 < size) {
-        f.seek(pos);
-        const QByteArray mk = f.read(2);
-        if (mk.size() != 2 || static_cast<quint8>(mk.at(0)) != 0xFF)
-            return {};
-        const quint8 marker = static_cast<quint8>(mk.at(1));
-        if (marker == 0xFF) {   // 填充字节
-            pos += 1;
-            continue;
-        }
-        if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
-            pos += 2;
-            continue;
-        }
-        if (marker == 0xDA || marker == 0xD9)   // 图像数据 / 文件尾：XMP 只会更早
-            return {};
-        const QByteArray lenBytes = f.read(2);
-        if (lenBytes.size() != 2)
-            return {};
-        const int segLen = (static_cast<int>(static_cast<quint8>(lenBytes.at(0))) << 8)
-                           | static_cast<int>(static_cast<quint8>(lenBytes.at(1)));
-        if (segLen < 2)
-            return {};
-        if (marker == 0xE1 && segLen >= 2 + kXmpSigLen + 4) {
-            const QByteArray payload = f.read(segLen - 2);
-            if (payload.size() == segLen - 2
-                && payload.startsWith(QByteArray(kXmpSig, kXmpSigLen))) {
-                return payload.mid(kXmpSigLen);
-            }
-        }
-        pos += 2 + segLen;
-    }
-    return {};
 }
 
 // XMP 属性取值：允许任意命名空间前缀（GPano:/GCamera:/Item:/Container: 或干脆裸名），
@@ -160,13 +103,6 @@ qint64 motionPhotoLengthFromXmp(const QByteArray &xml)
         from = sem + 1;
     }
     return -1;
-}
-
-bool flagEnabled(const QString &value)
-{
-    const QString v = value.trimmed().toLower();
-    return v == QLatin1String("1") || v == QLatin1String("true")
-           || v == QLatin1String("yes");
 }
 
 // 在 [lo,hi] 内查找合法 ftyp box，返回其绝对起点；找不到返回 -1。
@@ -472,62 +408,51 @@ Info probeFile(const QString &path)
         return out;
     }
 
+    const auto embedded = [&out, fileSize](qint64 offset, const QString &flavor,
+                                           const QString &detail) {
+        out.kind = Kind::AndroidMotionPhoto;
+        out.source = Source::EmbeddedSlice;
+        out.videoOffset = offset;
+        out.videoSize = fileSize - offset;
+        out.flavor = flavor;
+        out.detail = detail;
+        out.live = true;
+    };
+
     if (jpegLike) {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) {
             out.detail = QStringLiteral("无法打开文件");
             return out;
         }
-        const QByteArray xmp = readJpegXmp(f);
+        const QByteArray xmp = JpegXmp::readPacket(f);
         if (!xmp.isEmpty()) {
-            // ① Google 旧版：MicroVideo 标记 + MicroVideoOffset（自文件尾回溯）。
-            const bool legacyFlag = flagEnabled(xmpAttr(xmp, "MicroVideo"));
-            const QString offsetText = xmpAttr(xmp, "MicroVideoOffset");
-            bool offsetOk = false;
-            const qint64 backOffset = offsetText.toLongLong(&offsetOk);
-            if ((legacyFlag || offsetOk) && offsetOk && backOffset > 0
-                && backOffset <= fileSize - 8) {
-                const qint64 nominal = fileSize - backOffset;
-                const qint64 located = locateFtyp(f, nominal, fileSize);
-                if (located >= 0) {
-                    out.kind = Kind::AndroidMotionPhoto;
-                    out.source = Source::EmbeddedSlice;
-                    out.videoOffset = located;
-                    out.videoSize = fileSize - located;
-                    out.flavor = QStringLiteral("google-legacy");
-                    out.detail = QStringLiteral("XMP MicroVideoOffset=%1（自文件尾），"
-                                                "ftyp 起点 %2")
-                                     .arg(backOffset)
-                                     .arg(located);
-                    out.live = true;
-                    f.close();
-                    return out;
-                }
-                // 名义偏移找不到 ftyp：继续看新版 Directory，最后才判负。
+            // 两种 Google 元数据均从文件尾回溯，必须定位到实际的 ftyp。
+            const auto locateFromEnd = [&](qint64 length) -> qint64 {
+                if (length <= 0 || length > fileSize - 8)
+                    return -1;
+                return locateFtyp(f, fileSize - length, fileSize);
+            };
+            // ① 有效偏移不强制要求 MicroVideo 标志；无效时继续查 Directory。
+            bool ok = false;
+            const qint64 backOffset = xmpAttr(xmp, "MicroVideoOffset").toLongLong(&ok);
+            const qint64 legacy = ok ? locateFromEnd(backOffset) : -1;
+            if (legacy >= 0) {
+                embedded(legacy, QStringLiteral("google-legacy"),
+                         QStringLiteral("XMP MicroVideoOffset=%1（自文件尾），ftyp 起点 %2")
+                             .arg(backOffset).arg(legacy));
+                return out;
             }
-
-            // ② Google 新版：Container:Directory 的 MotionPhoto 条目 Item:Length。
-            const qint64 dirLength = motionPhotoLengthFromXmp(xmp);
-            if (dirLength > 0 && dirLength <= fileSize - 8) {
-                const qint64 nominal = fileSize - dirLength;
-                const qint64 located = locateFtyp(f, nominal, fileSize);
-                if (located >= 0) {
-                    out.kind = Kind::AndroidMotionPhoto;
-                    out.source = Source::EmbeddedSlice;
-                    out.videoOffset = located;
-                    out.videoSize = fileSize - located;
-                    out.flavor = QStringLiteral("google-directory");
-                    out.detail = QStringLiteral("XMP Container:Directory MotionPhoto "
-                                                "Length=%1（自文件尾），ftyp 起点 %2")
-                                     .arg(dirLength)
-                                     .arg(located);
-                    out.live = true;
-                    f.close();
-                    return out;
-                }
+            // ② Container:Directory 中的 MotionPhoto 条目。
+            const qint64 length = motionPhotoLengthFromXmp(xmp);
+            const qint64 located = locateFromEnd(length);
+            if (located >= 0) {
+                embedded(located, QStringLiteral("google-directory"),
+                         QStringLiteral("XMP Container:Directory MotionPhoto Length=%1（自文件尾），"
+                                        "ftyp 起点 %2").arg(length).arg(located));
+                return out;
             }
         }
-        f.close();
     }
 
     // ③ Samsung：尾部 MotionPhoto_Data 标记，其后即嵌入式 MP4。
@@ -563,16 +488,9 @@ Info probeFile(const QString &path)
             const qint64 nominal = lastAt + marker.size();
             const qint64 located = locateFtyp(f, nominal, fileSize);
             if (located >= 0) {
-                out.kind = Kind::AndroidMotionPhoto;
-                out.source = Source::EmbeddedSlice;
-                out.videoOffset = located;
-                out.videoSize = fileSize - located;
-                out.flavor = QStringLiteral("samsung");
-                out.detail = QStringLiteral("Samsung MotionPhoto_Data @%1，ftyp 起点 %2")
-                                 .arg(lastAt)
-                                 .arg(located);
-                out.live = true;
-                f.close();
+                embedded(located, QStringLiteral("samsung"),
+                         QStringLiteral("Samsung MotionPhoto_Data @%1，ftyp 起点 %2")
+                             .arg(lastAt).arg(located));
                 return out;
             }
             out.detail = QStringLiteral("找到 MotionPhoto_Data 标记，但其后没有合法 ftyp box");

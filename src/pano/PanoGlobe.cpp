@@ -157,7 +157,6 @@ void PanoGlobe::renderFrame(double scale)
     const int H = qMax(1, static_cast<int>(std::lround(height() * dpr * scale)));
     if (m_frame.size() != QSize(W, H) || m_frame.format() != QImage::Format_RGB32)
         m_frame = QImage(W, H, QImage::Format_RGB32);
-    m_frameScale = scale;
 
     const int sw = m_src.width();
     const int sh = m_src.height();

@@ -1,213 +1,41 @@
-// MainWindow 的 probe/dump 实现（从 MainWindow.cpp 原样搬出，纯移动）。
-// 只服务 --smoke / 环境变量探针；正常看图路径不依赖这些函数。
-
+// 主窗口异步探测和状态取证。金字塔、全景和实况探测也参与正常看图。
 #include "MainWindow.h"
-#include "LivePlayback.h"
 
-#include "ArchiveKinds.h"
-#include "CommandCatalog.h"
-#include "CompareWindow.h"
+#include "ArchiveStore.h"
+#include "Chrome.h"
+#include "Config.h"
 #include "DecodeLimits.h"
 #include "DecodeService.h"
-#include "DirWatchPolicy.h"
-#include "DockLayout.h"
-#include "DialogShell.h"
-#include "FlipProbe.h"
-#include "ChromeLayoutMath.h"
-#include "ImagePerf.h"
-#include "LanguageRuntime.h"
-#include "NetworkIo.h"
-#include "PerfProbe.h"
-#include "PhotoFolderPanel.h"
-#include "RenameDialog.h"
-#include "ThemeProbe.h"
-#include "UiFont.h"
-#include "UncDirectoryWatcher.h"
-
-#include <QFutureWatcher>
-#include <QtConcurrent/QtConcurrentRun>
-
-#include <QAction>
-#include <QActionGroup>
-#include <QApplication>
-#include <QCheckBox>
-#include <QClipboard>
-#include <QCloseEvent>
-#include <QColor>
-#include <QColorSpace>
-#include <QContextMenuEvent>
-#include <QCursor>
-#include <QDateTime>
-#include <QDesktopServices>
-#include <QThread>
-#include <QDragEnterEvent>
-#include <QDragMoveEvent>
-#include <QDropEvent>
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QDir>
-#include <QEventLoop>
-#include <QEasingCurve>
-#include <QFile>
-#include <QFileDialog>
-#include <QFileInfo>
-#include <QCoreApplication>
-#include <QGraphicsOpacityEffect>
-#include <QHBoxLayout>
-#include <QImage>
-#include <QImageReader>
-#include <QInputDialog>
-#include <QKeyEvent>
-#include <QLabel>
-#include <QListWidget>
-#include <QMenu>
-#include <QMessageBox>
-#include <QMimeData>
-#include <QMouseEvent>
-#include <QPainter>
-#include <QSettings>
-#include <QPixmap>
-#include <QComboBox>
-#include <QDoubleSpinBox>
-#include <QPrintDialog>
-#include <QPrinter>
-#include "PrintLayout.h"
-#include "PrintRender.h"
-#include "PrintPreviewDialog.h"
-#include "ExifParser.h"
-#include <QProcess>
-#include <QStandardPaths>
-#include <QPropertyAnimation>
-#include <QPushButton>
-#include <QRandomGenerator>
-#include <QScrollArea>
-#include <QScrollBar>
-#include <QSlider>
-#include <QStackedWidget>
-#include <QSet>
-#include <QScreen>
-#include <QScopedValueRollback>
-#include <QWindow>
-#include <QStyleHints>
-#include <cmath>
-#include <QResizeEvent>
-#include <QShowEvent>
-#include <QTextStream>
-#include <QFontInfo>
-#include <QGlyphRun>
-#include <QTextLayout>
-#include <QTimer>
-#include <QToolTip>
-#include <QTransform>
-#include <QUrl>
-#include <QVBoxLayout>
-#include <QWheelEvent>
-
-#include "BatchConvertDialog.h"
-#include "Chrome.h"
-#include "HdrPanel.h"
-#include "HudShell.h"
-#include "CtxMenu.h"
-#include "StyledMenu.h"
-#include "MenuIcons.h"
-#include "AppIcon.h"
-
-#include <functional>
-#include "Config.h"
-#include "MemoryBudgetLedger.h"
-#include "PerfBudget.h"
 #include "DirectoryLoader.h"
-#include "PathNormalize.h"
-#include "FrameNavigator.h"
-#include "GammaDialog.h"
-#include "HeifLoader.h"
+#include "HdrExrDecode.h"
 #include "ImageCache.h"
 #include "ImageCanvas.h"
-#include "AsyncTrash.h"
+#include "LivePhotoChip.h"
+#include "LivePhotoMetadata.h"
+#include "LivePlayback.h"
+#include "PanoChip.h"
+#include "PanoMetadata.h"
+#include "PathNormalize.h"
 #include "PyramidEngine.h"
 #include "RegionProvider.h"
-#include "TileBuilder.h"
 #include "TileRowPump.h"
-#include "TileStore.h"
-#include "TileStoreSource.h"
-#include "WholeImageGuard.h"
-#include "MenuCatalog.h"
-#include "PsdLoader.h"
-#include "SvgLoader.h"
-#include "ExtraImageLoader.h"
-#include "LayerPanel.h"
-#include "ImageEffects.h"
-#include "MetadataPanel.h"
-#include "DisplayFrame.h"
-#include "RawImageLoader.h"
-#include "RotateLossless.h"
-#include "SaveMetadata.h"
-#include "SettingsDialog.h"
-#include "Theme.h"
-#include "ThumbnailBrowser.h"
-#include "OverviewPanel.h"
-#include "OpenPicker.h"
-#include "ArchiveStore.h"   // 压缩包（ZIP/CBZ）虚拟目录：打开/标题/包内解码
-#include "ZipArchive.h"
-#include "Wallpaper.h"
-// 360° 全景（派单 2026-11-20）：识别在主程序、渲染在独立组件进程。
-#include "PanoChip.h"
-#include "PanoExtension.h"
-#include "PanoMetadata.h"
-#include "LivePhotoChip.h"
-#include "LivePhotoExtension.h"
-#include "LivePhotoMetadata.h"
-#include "HdrExrDecode.h"
+#include "UiStyle.h"
 
-// 版本号由 CMakeLists 的 project(VERSION ...) 注入（见 SOLEVIEW_VERSION），
-// 这里只做兜底，避免脱离 CMake 直接编译时报未定义。
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
-#endif
+#include <QAction>
+#include <QCoreApplication>
+#include <QCursor>
+#include <QFileInfo>
+#include <QFutureWatcher>
+#include <QGraphicsOpacityEffect>
+#include <QLabel>
+#include <QMenu>
+#include <QScrollBar>
+#include <QSet>
+#include <QTimer>
+#include <QToolTip>
 
-#ifdef Q_OS_WIN
-#ifndef NOMINMAX
-#define NOMINMAX   // Qt 的 os_defines.h 已经定义过，避免重定义告警
-#endif
-#include <windows.h>
-#include <imm.h>
-#include <shlobj.h>
-#include <psapi.h>   // GetProcessMemoryInfo：archreport 的内存峰值取证
-namespace {
-inline short xFromLparam(long v) { return static_cast<short>(LOWORD(v)); }
-inline short yFromLparam(long v) { return static_cast<short>(HIWORD(v)); }
-// #67 性能页资源占用：进程工作集与 CPU 时间（100ns）。读失败返回 -1，界面显示「—」。
-inline qint64 processRssBytes()
-{
-    PROCESS_MEMORY_COUNTERS pmc{};
-    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
-        return static_cast<qint64>(pmc.WorkingSetSize);
-    }
-    return -1;
-}
-inline qint64 processCpuTime100ns()
-{
-    FILETIME created{}, exited{}, kernel{}, user{};
-    if (GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
-        const auto ft = [](const FILETIME &f) {
-            return (static_cast<qint64>(f.dwHighDateTime) << 32)
-                   | static_cast<qint64>(f.dwLowDateTime);
-        };
-        return ft(kernel) + ft(user);
-    }
-    return -1;
-}
-}
-#else
-namespace {
-inline qint64 processRssBytes() { return -1; }
-inline qint64 processCpuTime100ns() { return -1; }
-}
-#endif
+#include <functional>
+#include <memory>
 
 // 热区判定统一从这里取「鼠标在窗口内的位置」。默认就是真实光标；
 // --smoke hover:x:y 会灌入一个合成坐标，让滞回/防闪烁能被复现地验证

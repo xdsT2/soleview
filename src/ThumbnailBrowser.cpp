@@ -32,17 +32,6 @@ constexpr int kTileFadeMs = 80;       // 异步加载完成的单张淡入
 constexpr int kRingSwapMs = 100;      // 选中描边交叉淡化
 constexpr int kCenterMs = 180;        // 切图自动居中（快速减速、无回弹）
 
-QString inferredBadge(const QString &path)
-{
-    const QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix == QLatin1String("psd") || suffix == QLatin1String("psb")) {
-        return QStringLiteral("PSD");
-    }
-    if (suffix == QLatin1String("exr") || suffix == QLatin1String("hdr")) {
-        return QStringLiteral("HDR");
-    }
-    return QString();
-}
 }
 
 ThumbnailBrowser::ThumbnailBrowser(ImageCache *cache, QWidget *parent)
@@ -142,42 +131,19 @@ void ThumbnailBrowser::setCurrent(int index)
 
 void ThumbnailBrowser::setBadge(int index, const QString &text)
 {
-    if (index < 0) {
-        return;
-    }
-    const QString clean = text.trimmed();
-    if (clean.isEmpty()) {
-        if (m_badges.remove(index) > 0) {
-            update();
-        }
-        return;
-    }
-    if (m_badges.value(index) == clean) {
-        return;
-    }
-    m_badges.insert(index, clean);
-    update();
+    if (m_badges.set(index, text))
+        update();
 }
 
 void ThumbnailBrowser::setBadges(const QHash<int, QString> &badges)
 {
-    if (m_badges == badges) {
-        return;
-    }
-    m_badges = badges;
-    update();
+    if (m_badges.replace(badges))
+        update();
 }
 
 QString ThumbnailBrowser::badgeFor(int index) const
 {
-    if (index < 0 || index >= m_files.size()) {
-        return QString();
-    }
-    const auto it = m_badges.constFind(index);
-    if (it != m_badges.constEnd() && !it.value().trimmed().isEmpty()) {
-        return it.value().trimmed();
-    }
-    return inferredBadge(m_files.at(index));
+    return m_badges.textFor(m_files, index);
 }
 
 void ThumbnailBrowser::setExpanded(bool expanded)

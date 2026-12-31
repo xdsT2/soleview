@@ -10,6 +10,7 @@
 #include <QImageWriter>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QtEndian>
 
 #include <cstdio>
 #include <cstdlib>
@@ -78,6 +79,29 @@ static QString writeBytes(const QTemporaryDir &dir, const QString &name, const Q
     f.write(bytes);
     f.close();
     return path;
+}
+
+// 仅构造方向改写所需的 HEIF 元数据。第 2 个 irot 属于缩略图，必须原样保留。
+static QByteArray heifBox(const QByteArray &type, const QByteArray &body)
+{
+    QByteArray box(4, 0);
+    qToBigEndian<quint32>(quint32(body.size() + 8), box.data());
+    return box + type + body;
+}
+
+static QByteArray makeHeif(bool wide, const QByteArray &binding, char rotation)
+{
+    const QByteArray properties = heifBox("irot", QByteArray(1, rotation))
+        + heifBox("irot", QByteArray(1, 2)) + heifBox("imir", QByteArray(1, 0))
+        + heifBox("irot", QByteArray(1, rotation));
+    const QByteArray primary = QByteArray::fromHex(wide ? "01000000 00000009" : "00000000 0009");
+    // 两种 ipma 版本，分别以 8 / 16 位索引绑定属性，含 essential 标记。
+    const QByteArray associations = QByteArray::fromHex(wide
+        ? "01000001 00000002 00000001 01 8002 00000009"
+        : "00000000 00000002 0001 01 82 0009") + binding;
+    const QByteArray meta = QByteArray(4, 0) + heifBox("pitm", primary)
+        + heifBox("iprp", heifBox("ipco", properties) + heifBox("ipma", associations));
+    return heifBox("ftyp", "heic") + heifBox("meta", meta) + heifBox("mdat", "pixels");
 }
 
 int main(int argc, char **argv)
@@ -298,6 +322,27 @@ int main(int argc, char **argv)
                                       makeLeTiff(0xFFFF));
         CHECK(!p7.isEmpty());
         CHECK(RotateLossless::readOrientation(p7) == 0);
+    }
+
+    for (bool wide : {false, true}) {
+        const QByteArray links = QByteArray::fromHex(wide ? "02 8001 0004" : "02 81 04");
+        const QString path = writeBytes(dir, QStringLiteral("primary.heic"), makeHeif(wide, links, 1));
+        CHECK(RotateLossless::readOrientation(path) == 8);
+        CHECK(RotateLossless::writeOrientation(path, 6, err));
+        CHECK(RotateLossless::readOrientation(path) == 6);
+        QFile file(path);
+        CHECK(file.open(QIODevice::ReadOnly));
+        CHECK(file.readAll() == makeHeif(wide, links, 3));
+    }
+    {
+        const QString path = writeBytes(dir, QStringLiteral("mirror.heif"),
+                                        makeHeif(false, QByteArray::fromHex("02 01 03"), 1));
+        CHECK(RotateLossless::probe(path).reason == QStringLiteral("HEIF_MIRROR"));
+        CHECK(!RotateLossless::writeOrientation(path, 6, err));
+        const QString other = writeBytes(dir, QStringLiteral("missing.heif"),
+                                         makeHeif(false, QByteArray(1, 0), 1));
+        CHECK(RotateLossless::probe(other).reason == QStringLiteral("HEIF_NO_IROT"));
+        CHECK(RotateLossless::readOrientation(other) == 0);
     }
 
     return g_failures == 0 ? 0 : 1;

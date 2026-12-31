@@ -4,6 +4,7 @@
 #include "Config.h"
 #include "DecodeLimits.h"
 #include "ExtraImageLoader.h"
+#include "ImageBytes.h"
 #include "ImageProbe.h"
 #include "PathNormalize.h"
 #include "PsdLoader.h"
@@ -28,21 +29,8 @@ namespace {
 // 8 或 16bit / 大小端；其余（LZW、分平面、浮点、压缩）返回空交回 QImageReader。
 namespace TiffFast {
 
-quint16 rd16(const QByteArray &b, int p, bool le)
-{
-    if (p < 0 || p + 2 > b.size()) return 0;
-    return le ? (quint16(uchar(b.at(p))) | (quint16(uchar(b.at(p + 1))) << 8))
-              : (quint16(uchar(b.at(p))) << 8 | quint16(uchar(b.at(p + 1))));
-}
-
-quint32 rd32(const QByteArray &b, int p, bool le)
-{
-    if (p < 0 || p + 4 > b.size()) return 0;
-    return le ? (quint32(uchar(b.at(p))) | (quint32(uchar(b.at(p + 1))) << 8)
-                 | (quint32(uchar(b.at(p + 2))) << 16) | (quint32(uchar(b.at(p + 3))) << 24))
-              : (quint32(uchar(b.at(p))) << 24 | (quint32(uchar(b.at(p + 1))) << 16)
-                 | (quint32(uchar(b.at(p + 2))) << 8) | quint32(uchar(b.at(p + 3))));
-}
+using ImageBytes::rd16;
+using ImageBytes::rd32;
 
 struct Layout
 {

@@ -8,6 +8,7 @@
 #include "TileBuilder.h"
 #include "TileStore.h"
 #include "TileStoreSource.h"
+#include "TileStoreFixtures.h"
 #include "WholeImageGuard.h"
 
 #include <QColorSpace>
@@ -15,7 +16,6 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -28,7 +28,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
-#include <functional>
 #include <future>
 #include <memory>
 #include <thread>
@@ -119,28 +118,9 @@ struct HookReset
     ~HookReset() { TileBuilder::setTestHook({}); }
 };
 
-// #92：已落盘层改为后台异步读盘，测试统一用事件循环等回投，绝不赌时序。
-bool waitUntil(const std::function<bool()> &pred, int timeoutMs = 8000)
-{
-    QElapsedTimer clock;
-    clock.start();
-    while (!pred()) {
-        if (clock.elapsed() > timeoutMs) {
-            return false;
-        }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        QThread::msleep(1);
-    }
-    return true;
-}
-
-// 等本源的已落盘读盘队列排空（待读 + 在飞都为 0）。
-bool drainDiskReads(const std::shared_ptr<TileStoreSource> &src, int timeoutMs = 8000)
-{
-    return waitUntil([&]() {
-        return src->pendingDiskReads() == 0 && src->inflightDiskReads() == 0;
-    }, timeoutMs);
-}
+using TileFixture::corruptTile;
+using TileFixture::drainDiskReads;
+using TileFixture::waitUntil;
 
 // 取一块好块：未命中入队 → 等异步回投落进 LRU → 再取。
 // 只用于「读盘必然成功」的块；坏块必须用 drainDiskReads 逐轮显式计数。
@@ -569,29 +549,9 @@ int main(int argc, char **argv)
             CHECK(normal.pixelColor(7, 7) == QColor(200, 30, 40));
 
             // 篡改两个不同块的 payload：坏块按 miss 处理，绝不显示脏像素。
-            // #91-c：两块同处行带包 L0/0.svp，只改各自 blob 末尾两字节，互不影响（每块独立 CRC）。
-            const auto tamper = [](const TileStore::Key &k, int level, int tx, int ty) {
-                qint64 off = 0;
-                qint32 len = 0;
-                if (!TileStore::tileBlobRange(k, level, tx, ty, &off, &len) || len < 2) {
-                    return false;
-                }
-                QFile f(TileStore::bandPath(k, level, ty));
-                if (!f.open(QIODevice::ReadWrite)) {
-                    return false;
-                }
-                char c = 0;
-                f.seek(off + len - 2);
-                if (f.getChar(&c) != 1) {
-                    return false;
-                }
-                f.seek(off + len - 2);
-                const bool ok = f.putChar(char(c ^ 0x5A)) == 1;
-                f.close();
-                return ok;
-            };
-            CHECK(tamper(key, 0, 1, 0));
-            CHECK(tamper(key, 0, 2, 0));
+            // #91-c：两块同处行带包 L0/0.svp，只改各自 blob 的倒数第二个字节，互不影响（每块独立 CRC）。
+            CHECK(corruptTile(key, 0, 1, 0));
+            CHECK(corruptTile(key, 0, 2, 0));
             QString badErr;
             CHECK(TileStore::readTile(m, 0, 1, 0, &badErr).isNull());
             CHECK(!badErr.isEmpty());
@@ -845,29 +805,9 @@ int main(int argc, char **argv)
                              srcObj.get(), [&](const QString &, qint64, qint64, qint64) {
                                  ++corrupted;
                              });
-            // #91-c：跨层两块各在自己的行带包内写坏（只动该块 blob 末尾两字节）。
-            const auto corrupt = [](const TileStore::Key &key, int level, int tx, int ty) {
-                qint64 off = 0;
-                qint32 len = 0;
-                if (!TileStore::tileBlobRange(key, level, tx, ty, &off, &len) || len < 2) {
-                    return false;
-                }
-                QFile f(TileStore::bandPath(key, level, ty));
-                if (!f.open(QIODevice::ReadWrite)) {
-                    return false;
-                }
-                char c = 0;
-                f.seek(off + len - 2);
-                if (f.getChar(&c) != 1) {
-                    return false;
-                }
-                f.seek(off + len - 2);
-                const bool ok = f.putChar(char(c ^ 0x5A)) == 1;
-                f.close();
-                return ok;
-            };
-            CHECK(corrupt(k, 0, 0, 0));
-            CHECK(corrupt(k, 1, 0, 0));
+            // #91-c：跨层两块各在自己的行带包内写坏（只改该块 blob 的倒数第二个字节）。
+            CHECK(corruptTile(k, 0, 0, 0));
+            CHECK(corruptTile(k, 1, 0, 0));
             CHECK(srcObj->cachedTile(0, 0, 0).isNull());
             CHECK(drainDiskReads(srcObj));
             CHECK(corrupted == 0);

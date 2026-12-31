@@ -38,6 +38,10 @@ class QTimer;
 class QVBoxLayout;
 class QWidget;
 
+namespace ExtPackage {
+class Installer;
+}
+
 namespace Chrome {
 class Toast;
 }
@@ -324,14 +328,6 @@ private:
     // 关于页（2026-11-22）：产品信息卡片 + 链接卡片，全部为只读内容，
     // 不参与待保存项与「恢复默认」。
     void buildAboutPage(QWidget *page);
-    // 组件行实时状态（下载进度 / 已安装版本 / 失败原因）；连 PanoExt::Manager 的信号，
-    // 页面没建时直接返回（懒构建）。
-    void refreshExtensionsPage();
-    // 组件行动作：未安装→安装，安装中→取消，已安装→卸载，失败→重试。
-    void onExtensionsAction();
-    // 实况照片卡片（B1 / Issue #12）：与全景卡片同构的第二张卡。
-    void refreshLiveExtensionRow();
-    void onLiveExtensionsAction();
     // 查看器右键菜单页的应用内右键菜单可见性区（2026-11-14 全量配置修订）：
     // 打开与定位 / 常用动作 / 任务菜单 / 图像处理 / 文件操作 / 危险操作 / 应用
     // 七段 + 列表开头的「恢复默认菜单」。
@@ -632,18 +628,21 @@ private:
     // Windows 集成页「支持的格式」折叠体与展开按钮（默认收起）。
     QWidget *m_formatsFoldBody = nullptr;
     QPushButton *m_formatsToggleBtn = nullptr;
-    // —— 扩展页 · 360° 全景查看器组件行（派单 2026-11-20）——
-    QWidget *m_extRow = nullptr;
-    QLabel *m_extStatus = nullptr;        // 未安装 / 安装中 42% / 已安装 0.5.6 / 安装失败
-    QProgressBar *m_extProgress = nullptr; // 仅安装中显示
-    QPushButton *m_extAction = nullptr;    // 安装 / 取消 / 卸载 / 重试
-    QString m_extLastStatusText;           // 供外部深连高亮对照
-    // —— 扩展页 · 实况照片扩展卡片（B1 / Issue #12）——
-    QWidget *m_liveExtRow = nullptr;
-    QLabel *m_liveExtStatus = nullptr;
-    QProgressBar *m_liveExtProgress = nullptr;
-    QPushButton *m_liveExtAction = nullptr;
-    QString m_liveExtLastStatusText;
+    // 每行独立订阅自己的组件，供扩展页深连定位到对应按钮。
+    struct ExtensionRow {
+        QWidget *row = nullptr;
+        QLabel *status = nullptr;
+        QProgressBar *progress = nullptr;
+        QPushButton *action = nullptr;
+        ExtPackage::Installer *installer = nullptr;
+    };
+    ExtensionRow m_panoExtension;
+    ExtensionRow m_liveExtension;
+    void bindExtension(ExtensionRow &item, const SettingRowParts &parts,
+                       ExtPackage::Installer &installer, const QString &progressName,
+                       const QString &actionName, const char *uninstalled);
+    void refreshExtension(const ExtensionRow &item);
+    void runExtensionAction(const ExtensionRow &item, const char *uninstalled);
     int m_extPageIndex = -1;               // 扩展页下标（2026-11-22 起「关于」排在它后面）
     int m_aboutPageIndex = -1;             // 关于页下标（验收探针定位用）
     // 拆页后不再用字面量下标：键盘页（finishPageLayout 例外 / 冲突探针）与
@@ -659,7 +658,6 @@ private:
     // 页面右侧一级预览列 widget（常驻，不随页头按钮开关）。
     QWidget *m_appMenuPreview = nullptr;         // 预览表面（右侧常驻列）
     AppMenuRunState m_appMenuRunState;           // MainWindow 推送的运行态快照
-    std::function<void()> m_refreshAppMenuPreviewFn; // 内部刷新（含二级浮层对位）
     QPushButton *m_btnReset = nullptr;
     QPushButton *m_btnOk = nullptr;
 

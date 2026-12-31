@@ -37,29 +37,7 @@ QSlider#gammaSlider::handle:horizontal { width: 11px; height: 11px; margin: -4px
     setMinimumWidth(380);
     m_value = qBound(0.10, value, 3.00);
 
-    auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(0);
-
-    // —— 标题栏 43px（与批量转换同构）——
-    auto *titleBar = new QWidget(this);
-    titleBar->setObjectName(QStringLiteral("dlgTitleBar"));
-    titleBar->setFixedHeight(UiStyle::TitleBarH);
-    attachTitleBar(titleBar);
-    auto *tb = new QHBoxLayout(titleBar);
-    tb->setContentsMargins(18, 0, 14, 0);
-    tb->setSpacing(9);
-    auto *title = new QLabel(tr("Gamma 补偿"), titleBar);
-    title->setObjectName(QStringLiteral("dlgTitle"));
-    tb->addWidget(title);
-    tb->addStretch(1);
-    auto *closeBtn = new QPushButton(QStringLiteral("\u2715"), titleBar);
-    closeBtn->setObjectName(QStringLiteral("closeBtn"));
-    closeBtn->setFixedSize(32, 30);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    tb->addWidget(closeBtn);
-    root->addWidget(titleBar);
+    auto *root = buildTitledLayout();
 
     // —— 紧凑调节面板：说明一行，数值与滑杆同行同基线 ——
     auto *body = new QWidget(this);

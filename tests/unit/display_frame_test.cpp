@@ -2,6 +2,7 @@
 // （DisplayFrame::prepare）对同一输入必须逐字节一致。覆盖：内嵌非 sRGB ICC /
 // 高位深(16bit) / 带透明 / 无 profile 四类，两种选项组合（ICC 开关 × tone map 开关）。
 #include "DisplayFrame.h"
+#include "ExifFixtures.h"
 #include "ExtraImageLoader.h"
 #include "ToneMap.h"
 
@@ -138,71 +139,6 @@ QColorSpace loadAdobeRgb()
     return QColorSpace();
 }
 
-void wrLE16(QByteArray &b, quint16 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-}
-
-void wrLE32(QByteArray &b, quint32 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-    b.append(char((v >> 16) & 0xff));
-    b.append(char((v >> 24) & 0xff));
-}
-
-// 三段 IFD 的最小 TIFF（与 exif_parser_test 同一结构）：IFD0 → Exif IFD → Interop IFD。
-// colorSpace < 0 省略 0xA001；interop 为空省略 Interop IFD。
-QByteArray buildColorTiff(int colorSpace, const QByteArray &interop)
-{
-    const bool hasInterop = !interop.isEmpty();
-    const int exifEntries = (colorSpace >= 0 ? 1 : 0) + (hasInterop ? 1 : 0);
-    const int exifIfd = 26;
-    const int interopIfd = exifIfd + 2 + 12 * exifEntries + 4;
-
-    QByteArray tiff;
-    tiff.append("II", 2);
-    wrLE16(tiff, 42);
-    wrLE32(tiff, 8);
-
-    wrLE16(tiff, 1);
-    wrLE16(tiff, 0x8769);
-    wrLE16(tiff, 4);
-    wrLE32(tiff, 1);
-    wrLE32(tiff, quint32(exifIfd));
-    wrLE32(tiff, 0);
-
-    wrLE16(tiff, quint16(exifEntries));
-    if (colorSpace >= 0) {
-        wrLE16(tiff, 0xA001);
-        wrLE16(tiff, 3);
-        wrLE32(tiff, 1);
-        wrLE16(tiff, quint16(colorSpace));
-        tiff.append(char(0));
-        tiff.append(char(0));
-    }
-    if (hasInterop) {
-        wrLE16(tiff, 0xA005);
-        wrLE16(tiff, 4);
-        wrLE32(tiff, 1);
-        wrLE32(tiff, quint32(interopIfd));
-    }
-    wrLE32(tiff, 0);
-
-    if (hasInterop) {
-        wrLE16(tiff, 1);
-        wrLE16(tiff, 0x0001);
-        wrLE16(tiff, 2);
-        wrLE32(tiff, quint32(interop.size()));
-        QByteArray inlineVal = interop.left(4);
-        inlineVal.append(QByteArray(4 - inlineVal.size(), char(0)));
-        tiff.append(inlineVal);
-        wrLE32(tiff, 0);
-    }
-    return tiff;
-}
-
 void wrBE16(QByteArray &b, quint16 v)
 {
     b.append(char((v >> 8) & 0xff));   // JPEG 段长度是大端
@@ -219,7 +155,7 @@ bool injectExif(const QString &path, int colorSpace, const QByteArray &interop)
     f.close();
     if (jpeg.size() < 2 || uchar(jpeg.at(0)) != 0xFF || uchar(jpeg.at(1)) != 0xD8)
         return false;
-    const QByteArray tiff = buildColorTiff(colorSpace, interop);
+    const QByteArray tiff = Fixtures::buildColorTiff(colorSpace, interop);
     QByteArray app1;
     app1.append(char(0xFF));
     app1.append(char(0xE1));

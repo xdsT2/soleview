@@ -52,6 +52,11 @@ QPixmap skinFrame(const QString &name, int idx);
 // 口径与实际绘制各说一套。
 QStringList uiFontFamilies();
 
+// 标题栏与底栏只有在键盘聚焦时才接管导航键，其他快捷键仍交给窗口。
+bool acceptBarShortcut(QEvent *event);
+bool isKeyboardFocus(Qt::FocusReason reason);
+bool isBarActivationKey(int key);
+
 // ===========================================================================
 // 按钮状态（标题栏 / 命令栏 / 底部胶囊共用的唯一一份状态描述）
 // 说明：状态与插值量只参与**绘制**，绝不改动按钮 geometry、行高或胶囊尺寸。

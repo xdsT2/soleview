@@ -7,8 +7,7 @@
 #include "ExtraImageLoader.h"
 #include "LivePhotoMetadata.h"
 
-#include "PsdPch.h"
-#include "Psdminiz.h"
+#include "ZipFixtures.h"
 
 #include <QBuffer>
 #include <QColor>
@@ -156,86 +155,6 @@ QByteArray readFile(const QString &path)
     return f.readAll();
 }
 
-// —— 最小 store-only ZIP（.livp 用）：局部头 + 中央目录 + EOCD ——
-void wrLE16(QByteArray &b, quint16 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-}
-
-void wrLE32(QByteArray &b, quint32 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-    b.append(char((v >> 16) & 0xff));
-    b.append(char((v >> 24) & 0xff));
-}
-
-QByteArray buildStoreZip(const QVector<QPair<QString, QByteArray>> &entries)
-{
-    QByteArray body;
-    QVector<quint32> offsets;
-    for (const auto &e : entries) {
-        offsets.append(quint32(body.size()));
-        const QByteArray name = e.first.toUtf8();
-        const QByteArray &raw = e.second;
-        const quint32 crc = quint32(mz_crc32(MZ_CRC32_INIT,
-                                             reinterpret_cast<const unsigned char *>(
-                                                 raw.constData()),
-                                             size_t(raw.size())));
-        wrLE32(body, 0x04034b50);
-        wrLE16(body, 20);
-        wrLE16(body, 0);      // flags
-        wrLE16(body, 0);      // store
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE32(body, crc);
-        wrLE32(body, quint32(raw.size()));
-        wrLE32(body, quint32(raw.size()));
-        wrLE16(body, quint16(name.size()));
-        wrLE16(body, 0);
-        body.append(name);
-        body.append(raw);
-    }
-    const int cdStart = body.size();
-    for (int i = 0; i < entries.size(); ++i) {
-        const QByteArray name = entries.at(i).first.toUtf8();
-        const QByteArray &raw = entries.at(i).second;
-        const quint32 crc = quint32(mz_crc32(MZ_CRC32_INIT,
-                                             reinterpret_cast<const unsigned char *>(
-                                                 raw.constData()),
-                                             size_t(raw.size())));
-        wrLE32(body, 0x02014b50);
-        wrLE16(body, 20);
-        wrLE16(body, 20);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE32(body, crc);
-        wrLE32(body, quint32(raw.size()));
-        wrLE32(body, quint32(raw.size()));
-        wrLE16(body, quint16(name.size()));
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE32(body, 0);
-        wrLE32(body, offsets.at(i));
-        body.append(name);
-    }
-    const quint32 cdSize = quint32(body.size() - cdStart);
-    wrLE32(body, 0x06054b50);
-    wrLE16(body, 0);
-    wrLE16(body, 0);
-    wrLE16(body, quint16(entries.size()));
-    wrLE16(body, quint16(entries.size()));
-    wrLE32(body, cdSize);
-    wrLE32(body, quint32(cdStart));
-    wrLE16(body, 0);
-    return body;
-}
-
 } // namespace
 
 int main(int argc, char **argv)
@@ -284,6 +203,20 @@ int main(int argc, char **argv)
         QString error;
         CHECK(LivePhoto::extractVideoToFile(info, dest, &error));
         CHECK(readFile(dest) == mp4);
+    }
+
+    // 同时有两份定位信息时，优先使用有效的旧版偏移，不强制要求 MicroVideo 标志。
+    for (bool validOffset : {true, false}) {
+        const QString name = QStringLiteral("fallback.jpg");
+        const QByteArray xmp = QByteArray("<item MicroVideoOffset=\"")
+            + (validOffset ? QByteArray::number(mp4Size) : QByteArray("invalid"))
+            + "\"/>" + directoryXmp(mp4Size);
+        const QByteArray still = jpegWithXmp(jpeg, xmp);
+        CHECK(writeFile(dir, name, still + mp4));
+        const auto info = LivePhoto::probeFile(dir.filePath(name));
+        CHECK(info.live && info.videoOffset == still.size() && info.videoSize == mp4Size);
+        CHECK(info.flavor == (validOffset ? QLatin1String("google-legacy")
+                                         : QLatin1String("google-directory")));
     }
 
     // 2) Google 新版：Container:Directory 的 MotionPhoto 条目 Item:Length。
@@ -355,7 +288,7 @@ int main(int argc, char **argv)
 
     // 6) .livp 容器：静图 + 视频，探测 / 静图内存提取 / 主程序静图加载 / 视频导出。
     {
-        const QByteArray livp = buildStoreZip({
+        const QByteArray livp = Fixtures::buildZip({
             { QStringLiteral("IMG_0002.JPG"), jpeg },
             { QStringLiteral("IMG_0002.MOV"), mp4 },
             { QStringLiteral("metadata.json"), QByteArray("{}") },

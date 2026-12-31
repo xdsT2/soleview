@@ -1,7 +1,7 @@
 #include "ImageFacts.h"
+#include "ImageBytes.h"
 
 #include <QByteArray>
-#include <QtEndian>
 #include <QVector>
 
 namespace {
@@ -12,23 +12,8 @@ constexpr quint16 kTagDateTimeOriginal = 0x9003; // 原始拍摄时间（优先�
 constexpr quint16 kTagDateTimeDigitized = 0x9004;
 constexpr quint16 kTiffMagic = 42;
 
-quint16 rd16(const QByteArray &d, int off, bool le)
-{
-    if (off < 0 || off + 2 > d.size()) {
-        return 0;
-    }
-    const uchar *p = reinterpret_cast<const uchar *>(d.constData() + off);
-    return le ? qFromLittleEndian<quint16>(p) : qFromBigEndian<quint16>(p);
-}
-
-quint32 rd32(const QByteArray &d, int off, bool le)
-{
-    if (off < 0 || off + 4 > d.size()) {
-        return 0;
-    }
-    const uchar *p = reinterpret_cast<const uchar *>(d.constData() + off);
-    return le ? qFromLittleEndian<quint32>(p) : qFromBigEndian<quint32>(p);
-}
+using ImageBytes::rd16;
+using ImageBytes::rd32;
 
 // EXIF 日期是 "YYYY:MM:DD HH:MM:SS"；少部分写入方用 ISO 的 "YYYY-MM-DD"。
 // 只取日历日、不取时刻（分组按日历日），并挡掉 0000:00:00 这类占位值。

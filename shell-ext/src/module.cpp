@@ -67,8 +67,9 @@ const wchar_t* ThumbExt(size_t i) {
 
 namespace {
 
-// 进程内静态单例工厂：引用计数恒为 2（永不销毁），卸载由锁计数决定
-class QuikThumbClassFactory : public IClassFactory {
+// 两个 COM 类各自持有静态工厂。对象及服务锁共同决定 DLL 何时可以卸载。
+template<typename Handler>
+class ClassFactory final : public IClassFactory {
 public:
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
         if (!ppv) return E_POINTER;
@@ -95,54 +96,7 @@ public:
             if (!ppv) return E_POINTER;
             *ppv = nullptr;
             if (outer) return CLASS_E_NOAGGREGATION;
-            QuikThumbProvider* obj = new (std::nothrow) QuikThumbProvider();
-            if (!obj) return E_OUTOFMEMORY;
-            const HRESULT hr = obj->QueryInterface(riid, ppv);
-            obj->Release();
-            return hr;
-        } catch (...) {
-            return E_FAIL;
-        }
-    }
-    STDMETHODIMP LockServer(BOOL fLock) override {
-        if (fLock) {
-            DllAddLock();
-        } else {
-            DllReleaseLock();
-        }
-        return S_OK;
-    }
-};
-
-// 上下文菜单类工厂：与缩略图工厂同构（静态单例、引用计数恒为 2）
-class QuikCtxClassFactory : public IClassFactory {
-public:
-    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
-        if (!ppv) return E_POINTER;
-        *ppv = nullptr;
-        if (IsEqualIID(riid, IID_IUnknown) ||
-            IsEqualIID(riid, IID_IClassFactory)) {
-            *ppv = static_cast<IClassFactory*>(this);
-            AddRef();
-            return S_OK;
-        }
-        return E_NOINTERFACE;
-    }
-    STDMETHODIMP_(ULONG) AddRef() override {
-        DllAddLock();
-        return 2;
-    }
-    STDMETHODIMP_(ULONG) Release() override {
-        DllReleaseLock();
-        return 1;
-    }
-    STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid,
-                                void** ppv) override {
-        try {
-            if (!ppv) return E_POINTER;
-            *ppv = nullptr;
-            if (outer) return CLASS_E_NOAGGREGATION;
-            QuikContextMenu* obj = new (std::nothrow) QuikContextMenu();
+            auto* obj = new (std::nothrow) Handler();
             if (!obj) return E_OUTOFMEMORY;
             const HRESULT hr = obj->QueryInterface(riid, ppv);
             obj->Release();
@@ -412,11 +366,11 @@ QV_EXPORT DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
         if (!ppv) return E_POINTER;
         *ppv = nullptr;
         if (IsEqualCLSID(rclsid, CLSID_QuikThumbProvider)) {
-            static QuikThumbClassFactory factory;
+            static ClassFactory<QuikThumbProvider> factory;
             return factory.QueryInterface(riid, ppv);
         }
         if (IsEqualCLSID(rclsid, CLSID_QuikContextMenu)) {
-            static QuikCtxClassFactory factory;
+            static ClassFactory<QuikContextMenu> factory;
             return factory.QueryInterface(riid, ppv);
         }
         return CLASS_E_CLASSNOTAVAILABLE;

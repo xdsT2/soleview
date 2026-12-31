@@ -5,11 +5,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
-#include <QtEndian>
 #include <utility>
 
 #include "ArchiveStore.h"
 #include "DecodeService.h"
+#include "ImageBytes.h"
 
 namespace {
 
@@ -23,31 +23,8 @@ constexpr quint16 kTagThumbOffset = 0x0201;       // IFD1：JPEGInterchangeForma
 constexpr quint16 kTagThumbLength = 0x0202;       // IFD1：JPEGInterchangeFormatLength
 constexpr quint32 kTiffMagic = 42;
 
-quint16 rd16(const QByteArray &d, int off, bool le)
-{
-    if (off < 0 || off + 2 > d.size()) {
-        return 0;
-    }
-    const uchar *p = reinterpret_cast<const uchar *>(d.constData() + off);
-    return le ? qFromLittleEndian<quint16>(p) : qFromBigEndian<quint16>(p);
-}
-
-quint32 rd32(const QByteArray &d, int off, bool le)
-{
-    if (off < 0 || off + 4 > d.size()) {
-        return 0;
-    }
-    const uchar *p = reinterpret_cast<const uchar *>(d.constData() + off);
-    return le ? qFromLittleEndian<quint32>(p) : qFromBigEndian<quint32>(p);
-}
-
-quint32 be32(const QByteArray &d, int off)
-{
-    if (off < 0 || off + 4 > d.size()) {
-        return 0;
-    }
-    return qFromBigEndian<quint32>(reinterpret_cast<const uchar *>(d.constData() + off));
-}
+using ImageBytes::rd16;
+using ImageBytes::rd32;
 
 // 在 TIFF 块起点上取 IFD0 的 Orientation 与 IFD1 的内嵌缩略图存在性。
 // 头部窗口可能从中间截断（大 ICC / 大缩略图），所有偏移都按「窗口内可读」
@@ -184,7 +161,7 @@ void scanPng(const QByteArray &d, int *bitDepth, bool *hasAlpha,
     *hasAlpha = colorType == 4 || colorType == 6;   // 灰度+alpha / 真彩+alpha
     int pos = 8;
     while (pos + 8 <= d.size()) {
-        const quint32 len = be32(d, pos);
+        const quint32 len = rd32(d, pos, false);
         const QByteArray type = d.mid(pos + 4, 4);
         if (type == QByteArray("IDAT", 4) || type == QByteArray("IEND", 4)) {
             break;   // 像素数据之后不用看

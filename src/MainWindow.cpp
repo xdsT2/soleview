@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "AppVersion.h"
 #include "ArchiveKinds.h"
 #include "CommandCatalog.h"
 #include "DecodeLimits.h"
@@ -148,16 +149,6 @@
 #include "LivePlayback.h"
 #include "LivePhotoMetadata.h"
 #include "HdrExrDecode.h"
-
-// 版本号由 CMakeLists 的 project(VERSION ...) 注入（见 SOLEVIEW_VERSION），
-// 这里只做兜底，避免脱离 CMake 直接编译时报未定义。
-#ifndef SOLEVIEW_VERSION
-#ifdef QUIKVIEW_VERSION
-#define SOLEVIEW_VERSION QUIKVIEW_VERSION
-#else
-#define SOLEVIEW_VERSION "0.0.0"
-#endif
-#endif
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -1412,7 +1403,6 @@ void MainWindow::setTopChromeVisible(bool visible, bool animate)
     if (!m_topBar) {
         return;
     }
-    m_topVisible = visible;
     auto apply = [&](QWidget *widget, QGraphicsOpacityEffect *effect,
                      QPropertyAnimation *animation) {
         if (!widget || !effect || !animation) {
@@ -3276,18 +3266,8 @@ void MainWindow::continueOpenFile(const QString &canonical, bool transient)
 
     // 自动保存当前图片路径为书签/最近记录——与原路径同一时机（打开即记），
     // 只依赖明确选中的这一张，不依赖目录索引是否完成。
-    const bool autoFav = !transient && Config::instance().autoBookmark()
-                         && !canonical.isEmpty()
-                         && !Config::instance().favorites().contains(canonical);
-    if (autoFav) {
-        Config::instance().toggleFavorite(canonical);
-    }
-    if (!transient && Config::instance().rememberBrowsedFolders()) {
-        Config::instance().addRecentFile(canonical);
-        refreshLibraryMenus();
-    } else if (autoFav) {
-        refreshLibraryMenus();
-    }
+    if (!transient)
+        Config::instance().recordOpenedFile(canonical);
 
     // ② 目录索引后台化：扫描/排序/过滤放到线程池，结果带 gen 回到主线程。
     //    主线程此刻空闲，首图得以在扫描完成前就解码上屏。
@@ -3570,17 +3550,8 @@ void MainWindow::openArchive(const QString &archivePath, bool transient)
         jumpTo(first);
 
         // 书签/最近记录记「包」而不是包内条目：条目路径在下次启动时无法解析
-        const bool autoFav = !transient && Config::instance().autoBookmark()
-                             && !Config::instance().favorites().contains(canonical);
-        if (autoFav) {
-            Config::instance().toggleFavorite(canonical);
-        }
-        if (!transient && Config::instance().rememberBrowsedFolders()) {
-            Config::instance().addRecentFile(canonical);
-            refreshLibraryMenus();
-        } else if (autoFav) {
-            refreshLibraryMenus();
-        }
+        if (!transient)
+            Config::instance().recordOpenedFile(canonical);
     });
     // S2.5：归档索引收口到 DecodeService 共享工作池。归档是用户显式打开的前台导航，
     // 走 InteractiveFast 不受 Background 冻结阻塞（#62）。
@@ -5000,10 +4971,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         const bool wasMissing = m_displayedFileMissing;
         m_displayedFileMissing = false;
         m_dir->applyEntries(idx.entries, newIndex);
-        m_browser->setFiles(files, newIndex);
-        if (m_overview) {
-            m_overview->setFiles(files, newIndex);
-        }
+        syncFileViews(files, newIndex);
         m_displayedIndex = newIndex;
         if (m_control) {
             m_control->setPage(pageForIndex(newIndex), int(files.size()));
@@ -5025,8 +4993,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         // #53：用后台扫描带回的 found 判断，不在 GUI 线程对 UNC 再 QFileInfo::exists。
         if (files.isEmpty()) {
             m_dir->applyEntries(idx.entries, -1);
-            m_browser->setFiles(files, -1);
-            if (m_overview) m_overview->setFiles(files, -1);
+            syncFileViews(files, -1);
             m_displayedIndex = -1;
             if (m_control) m_control->setPage(0, 0);
             updatePageCounter();
@@ -5034,8 +5001,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
         }
         const int fallback = qBound(0, oldIndex, int(files.size()) - 1);
         m_dir->applyEntries(idx.entries, fallback);
-        m_browser->setFiles(files, fallback);
-        if (m_overview) m_overview->setFiles(files, fallback);
+        syncFileViews(files, fallback);
         m_displayedIndex = fallback;
         if (m_control) m_control->setPage(pageForIndex(fallback), int(files.size()));
         updatePageCounter();
@@ -5050,10 +5016,7 @@ void MainWindow::applyDirectoryRefresh(const DirectoryLoader::Index &idx,
     // 用 applyEntries 而不是 setFilesAndIndex：组表必须跟列表一起换。否则删除当前图
     // 之后 m_entries 仍留着已删文件，切「显示原始数据」会把死路径翻回列表。
     m_dir->applyEntries(idx.entries, fallback);
-    m_browser->setFiles(files, fallback);
-    if (m_overview) {
-        m_overview->setFiles(files, fallback);
-    }
+    syncFileViews(files, fallback);
     m_displayedIndex = fallback;
     if (m_control) {
         m_control->setPage(files.isEmpty() ? 0 : pageForIndex(fallback), int(files.size()));
@@ -5087,10 +5050,7 @@ void MainWindow::onToggleGroupShowRaw(bool on)
     m_dir->setShowRaw(on);
     const int i = m_dir->index();
     const QString target = m_dir->displayPathAt(i);
-    m_browser->setFiles(m_dir->files(), i);
-    if (m_overview) {
-        m_overview->setFiles(m_dir->files(), i);
-    }
+    syncFileViews(m_dir->files(), i);
     if (m_control && i >= 0) {
         m_control->setPage(pageForIndex(i), m_dir->count());
     }
@@ -5127,10 +5087,7 @@ void MainWindow::rebuildDirectoryForGrouping()
         }
         const bool ok = m_dir->applyIndex(idx);
         const int i = m_dir->index();
-        m_browser->setFiles(m_dir->files(), i);
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), i);
-        }
+        syncFileViews(m_dir->files(), i);
         if (!ok) {
             return;
         }
@@ -6974,62 +6931,42 @@ void MainWindow::onSort(int mode)
 {
     m_dir->setSort(mode);
     Config::instance().settings().setValue(QStringLiteral("config/sort_mode"), mode);
-    if (m_currentPath.isEmpty() || !m_dir->isValid()) {
-        return;
-    }
-    // 包内条目：排序作用在中央目录条目上（QCollator 数字模式的自然排序），
-    // 重排后仍停在当前这张（派单 §五.1）
-    if (ArchiveStore::isEntryPath(m_currentPath)) {
-        const auto idx = DirectoryLoader::buildIndexArchive(
-            ArchiveStore::archivePathOf(m_currentPath),
-            ArchiveStore::entryNameOf(m_currentPath), m_dir->sort(),
-            m_dir->sortDescending());
-        if (m_dir->applyIndex(idx)) {
-            m_browser->setFiles(m_dir->files(), m_dir->index());
-            if (m_overview) {
-                m_overview->setFiles(m_dir->files(), m_dir->index());
-            }
-            jumpTo(m_currentPath);
-        }
-        return;
-    }
-    if (m_dir->open(m_currentPath)) {
-        m_browser->setFiles(m_dir->files(), m_dir->index());
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), m_dir->index());
-        }
-        jumpTo(m_currentPath);
-    }
+    refreshSortedDirectory();
 }
 
 void MainWindow::onSortDescending(bool on)
 {
     m_dir->setSortDescending(on);
     Config::instance().settings().setValue(QStringLiteral("config/sort_desc"), on);
-    if (m_currentPath.isEmpty() || !m_dir->isValid()) {
+    refreshSortedDirectory();
+}
+
+void MainWindow::syncFileViews(const QStringList &files, int index)
+{
+    m_browser->setFiles(files, index);
+    if (m_overview)
+        m_overview->setFiles(files, index);
+}
+
+void MainWindow::refreshSortedDirectory()
+{
+    if (m_currentPath.isEmpty() || !m_dir->isValid())
         return;
-    }
+
+    // 重建目录时用当前图片作锚点。压缩包仍使用中央目录条目的自然排序。
     if (ArchiveStore::isEntryPath(m_currentPath)) {
         const auto idx = DirectoryLoader::buildIndexArchive(
             ArchiveStore::archivePathOf(m_currentPath),
             ArchiveStore::entryNameOf(m_currentPath), m_dir->sort(),
             m_dir->sortDescending());
-        if (m_dir->applyIndex(idx)) {
-            m_browser->setFiles(m_dir->files(), m_dir->index());
-            if (m_overview) {
-                m_overview->setFiles(m_dir->files(), m_dir->index());
-            }
-            jumpTo(m_currentPath);
-        }
+        if (!m_dir->applyIndex(idx))
+            return;
+    } else if (!m_dir->open(m_currentPath)) {
         return;
     }
-    if (m_dir->open(m_currentPath)) {
-        m_browser->setFiles(m_dir->files(), m_dir->index());
-        if (m_overview) {
-            m_overview->setFiles(m_dir->files(), m_dir->index());
-        }
-        jumpTo(m_currentPath);
-    }
+
+    syncFileViews(m_dir->files(), m_dir->index());
+    jumpTo(m_currentPath);
 }
 
 void MainWindow::setSlideshow(bool on)
@@ -7815,15 +7752,6 @@ void MainWindow::setInterpolationMode(const QString &mode)
     }
 }
 
-void MainWindow::resetEffect()
-{
-    m_originalImage = m_currentImage;
-    m_effect = 0;
-    if (actEffectNone) {
-        actEffectNone->setChecked(true);
-    }
-}
-
 // 锁定缩放（原版 TEXT_MSG_ZOOMFIX_ON/OFF）：开启后翻页不做适配，沿用同一比例。
 // 和「适合窗口」是互斥的两条路：锁定时改窗口尺寸也不会重算，符合「锁定」的直觉。
 void MainWindow::toggleZoomLock()
@@ -8048,7 +7976,7 @@ QListWidget#bookmarkList::item { padding: 7px 8px; border-radius: 4px; }
     QObject::connect(list, &QListWidget::itemSelectionChanged, &dlg, syncState);
 
     // 书签改动立即落盘：对话框关掉以后菜单里的「最近/书签」列表要跟着变。
-    auto persist = [this, list, syncState]() {
+    auto persist = [list, syncState]() {
         QStringList out;
         for (int i = 0; i < list->count(); ++i) {
             const QString p = list->item(i)->data(Qt::UserRole).toString();
@@ -8057,7 +7985,6 @@ QListWidget#bookmarkList::item { padding: 7px 8px; border-radius: 4px; }
             }
         }
         Config::instance().settings().setValue(QStringLiteral("favorites"), out);
-        refreshLibraryMenus();
         syncState();
     };
 
@@ -9279,10 +9206,9 @@ void MainWindow::onToggleFavorite()
     if (ArchiveStore::isEntryPath(favPath)) {
         favPath = ArchiveStore::archivePathOf(favPath);
     }
-    const int before = Config::instance().favorites().size();
-    const bool wasFav = Config::instance().favorites().contains(favPath);
+    const auto favorites = Config::instance().favorites();
+    const bool wasFav = favorites.contains(favPath);
     Config::instance().toggleFavorite(favPath);
-    refreshLibraryMenus();
     if (wasFav) {
         m_toast->showMessage(tr("已取消收藏"), Chrome::Toast::Tone::Info);
         return;
@@ -9290,7 +9216,7 @@ void MainWindow::onToggleFavorite()
     // 上限淘汰提示（键 config/bookmark/max_bookmarks，Config::maxBookmarks）：
     // 加入前已到上限 → 这一次必然挤掉最早的那条，如实告知而不是只说「已收藏」。
     const int cap = Config::instance().maxBookmarks();
-    if (before >= cap) {
+    if (favorites.size() >= cap) {
         m_toast->showMessage(tr("已收藏（书签已满 %1 个，最早的书签已移除）").arg(cap),
                              Chrome::Toast::Tone::Success);
     } else {
@@ -9313,24 +9239,6 @@ void MainWindow::onMouseAction(const QString &action)
     if (!triggerCommand(QString::fromLatin1(e->id))) {
         qWarning() << "[mouse] 命令未接线:" << QString::fromLatin1(e->id);
     }
-}
-
-void MainWindow::refreshLibraryMenus()
-{
-    auto fill = [this](QMenu *menu, const QStringList &list) {
-        if (!menu) return;
-        menu->clear();
-        if (list.isEmpty()) {
-            menu->addAction(tr("（空）"))->setEnabled(false);
-            return;
-        }
-        for (const QString &p : list) {
-            menu->addAction(QFileInfo(p).fileName(), this, [this, p]() {
-                openFile(p);
-            });
-        }
-    };
-    fill(m_favMenu, Config::instance().favorites());
 }
 
 void MainWindow::syncThemeActions()

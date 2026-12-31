@@ -1,6 +1,7 @@
 #include "PanoMetadata.h"
 
 #include "HdrExrDecode.h"
+#include "JpegXmp.h"
 
 #include <QCryptographicHash>
 #include <QFile>
@@ -16,9 +17,6 @@ namespace {
 
 // GPano 命名空间（Google 相片球面元数据）。
 const char *kGpanoNs = "http://ns.google.com/photos/1.0/panorama/";
-// XMP 标准包在 APP1 里的头（后面紧跟 XML 包）。
-const char *kXmpSig = "http://ns.adobe.com/xap/1.0/";
-const int kXmpSigLen = 29;   // 含结尾 0x00
 
 // 2:1 判定容差：1%。4K(4096×2048)/8K(8192×4096) 都正好命中。
 constexpr double kAspectTol = 0.01;
@@ -99,60 +97,6 @@ GpanoFields parseGpano(const QByteArray &xml)
     return out;
 }
 
-// 顺序扫 JPEG 段，取第一份标准 XMP 包。不做整文件读：8K 原图动辄十几 MB，
-// 识别走的是「打开图片」同一条热路径，只允许按段长 seek。
-QByteArray readXmpPacket(QFile &f)
-{
-    // JPEG 以 SOI 开头：FF D8。
-    if (f.size() < 4)
-        return {};
-    f.seek(0);
-    const QByteArray head = f.read(2);
-    if (head.size() != 2 || head.at(0) != '\xFF' || head.at(1) != '\xD8')
-        return {};
-
-    qint64 pos = 2;
-    const qint64 size = f.size();
-    while (pos + 4 < size) {
-        f.seek(pos);
-        const QByteArray mk = f.read(2);
-        if (mk.size() != 2 || static_cast<quint8>(mk.at(0)) != 0xFF)
-            return {};
-        const quint8 marker = static_cast<quint8>(mk.at(1));
-        // 填充字节 FF FF…：向后跳过。
-        if (marker == 0xFF) {
-            pos += 1;
-            continue;
-        }
-        // 无载荷标记。
-        if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
-            pos += 2;
-            continue;
-        }
-        // 图像数据开始：XMP 只可能在它之前。
-        if (marker == 0xDA || marker == 0xD9)
-            return {};
-        const QByteArray lenBytes = f.read(2);
-        if (lenBytes.size() != 2)
-            return {};
-        // 两个字节都必须按无符号取：0x02C2 这种长度低字节 ≥0x80，按 char 取会变成负数，
-        // 段长一错，后面所有段都跟着错位（实测就丢过 XMP）。
-        const int segLen = (static_cast<int>(static_cast<quint8>(lenBytes.at(0))) << 8)
-                           | static_cast<int>(static_cast<quint8>(lenBytes.at(1)));
-        if (segLen < 2)
-            return {};
-        if (marker == 0xE1 && segLen >= 2 + kXmpSigLen + 4) {
-            const QByteArray payload = f.read(segLen - 2);
-            if (payload.size() == segLen - 2
-                && payload.startsWith(QByteArray(kXmpSig, kXmpSigLen))) {
-                return payload.mid(kXmpSigLen);
-            }
-        }
-        pos += 2 + segLen;
-    }
-    return {};
-}
-
 double normalizeHeading(double deg)
 {
     double h = std::fmod(deg, 360.0);
@@ -225,7 +169,7 @@ Pano::Info Pano::probeFile(const QString &path)
         if (!f.open(QIODevice::ReadOnly)) {
             return makeNotFound(QStringLiteral("cannot open file"));
         }
-        g = parseGpano(readXmpPacket(f));
+        g = parseGpano(JpegXmp::readPacket(f));
         f.close();
     }
 

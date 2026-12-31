@@ -46,12 +46,26 @@ inline QString translationsDir()
     return QCoreApplication::applicationDirPath() + QStringLiteral("/translations");
 }
 
-// 随包发布的 8 种非源语言（zh_CN 是源语言，不需要 .qm）。
+// 顺序与设置页一致。源语言使用内置中文，不需要 .qm 文件。
+struct LanguageOption {
+    const char *code;
+    const char *name;
+};
+
+inline constexpr LanguageOption languages[] = {
+    {"zh_CN", "中文(简体)"}, {"zh_TW", "中文(繁體)"}, {"en_US", "English"},
+    {"ja_JP", "日本語"}, {"ko_KR", "한국어"}, {"fr_FR", "Français"},
+    {"de_DE", "Deutsch"}, {"es_ES", "Español"}, {"ru_RU", "Русский"},
+};
+
 inline QStringList translatedCodes()
 {
-    return { QStringLiteral("zh_TW"), QStringLiteral("en_US"), QStringLiteral("ja_JP"),
-             QStringLiteral("ko_KR"), QStringLiteral("fr_FR"), QStringLiteral("de_DE"),
-             QStringLiteral("es_ES"), QStringLiteral("ru_RU") };
+    QStringList codes;
+    for (const auto &option : languages) {
+        if (QLatin1String(option.code) != QLatin1String("zh_CN"))
+            codes.append(QString::fromLatin1(option.code));
+    }
+    return codes;
 }
 
 // 「跟随系统」的解析口径：系统语言在受支持集合内就用它，否则保持中文。
@@ -78,24 +92,10 @@ inline QString displayName(const QString &code)
     if (code == QLatin1String("system"))
         // 用与 populateLanguageCombo 相同的 context（QObject::tr），复用既有译文。
         return QCoreApplication::translate("QObject", "跟随系统");
-    if (code == QLatin1String("zh_CN"))
-        return QStringLiteral("中文(简体)");
-    if (code == QLatin1String("zh_TW"))
-        return QStringLiteral("中文(繁體)");
-    if (code == QLatin1String("en_US"))
-        return QStringLiteral("English");
-    if (code == QLatin1String("ja_JP"))
-        return QStringLiteral("日本語");
-    if (code == QLatin1String("ko_KR"))
-        return QStringLiteral("한국어");
-    if (code == QLatin1String("fr_FR"))
-        return QStringLiteral("Français");
-    if (code == QLatin1String("de_DE"))
-        return QStringLiteral("Deutsch");
-    if (code == QLatin1String("es_ES"))
-        return QStringLiteral("Español");
-    if (code == QLatin1String("ru_RU"))
-        return QStringLiteral("Русский");
+    for (const auto &option : languages) {
+        if (code == QLatin1String(option.code))
+            return QString::fromUtf8(option.name);
+    }
     return code;
 }
 
@@ -186,7 +186,6 @@ public:
     bool installAtStartup(const QString &code, QString *error = nullptr)
     {
         QCoreApplication::installTranslator(&m_tr);
-        m_installed = true;
         return apply(code, error, /*retranslate=*/false);
     }
 
@@ -230,7 +229,6 @@ public:
 
 private:
     RecordingTranslator m_tr;
-    bool m_installed = false;
     QString m_code = QStringLiteral("system");
     QString m_effective = QStringLiteral("zh_CN");
 };

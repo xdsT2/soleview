@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ThumbnailBadges.h"
+
 #include <QCache>
 #include <QDate>
 #include <QHash>
@@ -141,6 +143,7 @@ private:
     const Layout &layout() const;
     void rebuildLayout() const;
     void rebuildOrder();
+    bool changeZoomStep(int delta);
     void invalidateLayout() { m_layoutDirty = true; }
     int contentHeight() const;
     int maxScroll() const;
@@ -176,7 +179,7 @@ private:
     QVector<int> m_posOf;           // 文件下标 → 位置
     QVector<QString> m_groupTitles; // 与 m_groupCounts 一一对应
     QVector<int> m_groupCounts;
-    QHash<int, QString> m_badges;   // 文件下标 → 角标文字（HDR / 实况 / PSD）
+    ThumbnailBadges m_badges;
     mutable Layout m_layout;
     mutable bool m_layoutDirty = true;
     // 按目录下标存放，切换组或重新排序只改变 m_order，不挪动这些记录。

@@ -119,7 +119,6 @@ private:
     void activeToParent();              // ←：二级缩回 / 定位父分组
     void activateCurrent();             // Enter/Space：分组开二级，叶子定位
     void relocalize(const QString &id); // 定位：滚动大纲+（关二级）
-    QRect popupAnchorRect() const;      // 二级锚点（当前分组行的右侧）
 
     // —— 内部二级浮层（独立顶层座位，menuSurface 同款外观）——
     class Popup;
@@ -134,7 +133,6 @@ private:
     QFont m_labelFont;
     QFont m_shortcutFont;
     Geom m_geom;
-    bool m_needRebuild = true;
     std::function<void(const QString &)> m_localizeOutline;
 };
 
@@ -169,7 +167,6 @@ private:
     AppMenuPreview *m_owner;
     QVector<Row> m_rows;
     QString m_activeId;
-    QRect m_surface;      // 含圆角表面
     QVector<QRect> m_rowsRect;
     QFont m_labelFont, m_shortcutFont;
 };

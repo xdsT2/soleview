@@ -57,7 +57,6 @@ private:
 private:
     QImage m_src;                 // 源图（RGB32）
     QImage m_frame;               // 当前渲染结果
-    double m_frameScale = 1.0;    // 渲染分辨率比例（1.0 = 每屏幕像素一个采样）
     double m_heading = 0.0;
     double m_pitch = 0.0;
     double m_fov = 75.0;

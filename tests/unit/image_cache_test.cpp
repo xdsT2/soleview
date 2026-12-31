@@ -19,6 +19,7 @@
 #include "RawImageLoader.h"
 #include "TileRowPump.h"
 #include "OverviewProbeChecks.h"
+#include "FixtureBytes.h"
 
 #include <QApplication>
 #include <QBuffer>
@@ -195,6 +196,49 @@ int countPerfMarks(const QString &logPath, const QByteArray &stage)
     return n;
 }
 
+// 三种 TIFF 样本共用小端头和目录写法，不调用任何被测 TIFF 代码。
+struct TiffHeader {
+    static constexpr quint32 firstIfd = 8;
+    static constexpr quint32 rgbIfdSize = 2 + 10 * 12 + 4;
+    QByteArray bytes;
+
+    TiffHeader()
+    {
+        bytes.append("II", 2);
+        u16(42);
+        u32(firstIfd);
+    }
+
+    void u16(quint16 value) { Fixtures::wrLE16(bytes, value); }
+    void u32(quint32 value) { Fixtures::wrLE32(bytes, value); }
+    void shortTag(quint16 tag, quint16 value)
+    {
+        u16(tag); u16(3); u32(1); u16(value); u16(0);
+    }
+    void longTag(quint16 tag, quint32 value)
+    {
+        u16(tag); u16(4); u32(1); u32(value);
+    }
+
+    void rgbIfd(quint32 w, quint32 h, quint32 bits, quint32 pixels, quint32 next)
+    {
+        u16(10);
+        longTag(256, w);
+        longTag(257, h);
+        u16(258); u16(3); u32(3); u32(bits);  // BitsPerSample[3]
+        shortTag(259, 1);                    // 未压缩
+        shortTag(262, 2);                    // RGB
+        longTag(273, pixels);
+        shortTag(277, 3);
+        longTag(278, h);                     // 单条带
+        longTag(279, w * h * 3u);
+        shortTag(284, 1);                    // 连续排列
+        u32(next);
+    }
+
+    void rgbBits() { u16(8); u16(8); u16(8); }
+};
+
 // 手写一张只有头部、像素数据极少的 TIFF：声明 32768×32768（1-bit），
 // QImageReader::size() 能读出尺寸，但测试路径不会真的 read() 这张图。
 // 用来验证 DecodeLimits 在预解码前就把门限外的图拦下，不申请内存。
@@ -203,38 +247,20 @@ QString writeOversizeTiff(const QTemporaryDir &dir, const QString &name)
     const QString path = dir.filePath(name);
     QFile f(path);
     CHECK_MSG(f.open(QIODevice::WriteOnly), "超大 TIFF 素材保存失败");
-    auto u16 = [&f](quint16 v) {
-        const char b[2] = { char(v & 0xFF), char((v >> 8) & 0xFF) };
-        f.write(b, 2);
-    };
-    auto u32 = [&f](quint32 v) {
-        const char b[4] = { char(v & 0xFF), char((v >> 8) & 0xFF),
-                            char((v >> 16) & 0xFF), char((v >> 24) & 0xFF) };
-        f.write(b, 4);
-    };
-    auto shortTag = [&](quint16 tag, quint16 value) {
-        u16(tag); u16(3); u32(1); u16(value); u16(0);
-    };
-    auto longTag = [&](quint16 tag, quint32 value) {
-        u16(tag); u16(4); u32(1); u32(value);
-    };
-
-    const quint32 ifdOffset = 8;
-    const quint32 dataOffset = ifdOffset + 2 + 9 * 12 + 4;
-    f.write("II", 2);
-    u16(42);
-    u32(ifdOffset);
-    u16(9);
-    longTag(256, 32768);          // ImageWidth
-    longTag(257, 32768);          // ImageLength
-    shortTag(258, 1);             // BitsPerSample
-    shortTag(259, 1);             // Compression = none
-    shortTag(262, 1);             // BlackIsZero
-    longTag(273, dataOffset);     // StripOffsets
-    shortTag(277, 1);             // SamplesPerPixel
-    longTag(278, 1);              // RowsPerStrip
-    longTag(279, 4096);           // StripByteCounts
-    u32(0);                       // next IFD
+    TiffHeader header;
+    const quint32 dataOffset = TiffHeader::firstIfd + 2 + 9 * 12 + 4;
+    header.u16(9);
+    header.longTag(256, 32768);          // ImageWidth
+    header.longTag(257, 32768);          // ImageLength
+    header.shortTag(258, 1);             // BitsPerSample
+    header.shortTag(259, 1);             // Compression = none
+    header.shortTag(262, 1);             // BlackIsZero
+    header.longTag(273, dataOffset);     // StripOffsets
+    header.shortTag(277, 1);             // SamplesPerPixel
+    header.longTag(278, 1);              // RowsPerStrip
+    header.longTag(279, 4096);           // StripByteCounts
+    header.u32(0);                       // next IFD
+    f.write(header.bytes);
     f.write(QByteArray(4096, char(0xFF)));
     f.close();
     return path;
@@ -247,43 +273,14 @@ QString writeStripTiffRgb(const QTemporaryDir &dir, const QString &name, int w, 
     const QString path = dir.filePath(name);
     QFile f(path);
     CHECK_MSG(f.open(QIODevice::WriteOnly), "TIFF 素材保存失败");
-    auto u16 = [&f](quint16 v) {
-        const char b[2] = { char(v & 0xFF), char((v >> 8) & 0xFF) };
-        f.write(b, 2);
-    };
-    auto u32 = [&f](quint32 v) {
-        const char b[4] = { char(v & 0xFF), char((v >> 8) & 0xFF),
-                            char((v >> 16) & 0xFF), char((v >> 24) & 0xFF) };
-        f.write(b, 4);
-    };
-    auto shortTag = [&](quint16 tag, quint16 value) {
-        u16(tag); u16(3); u32(1); u16(value); u16(0);
-    };
-    auto longTag = [&](quint16 tag, quint32 value) {
-        u16(tag); u16(4); u32(1); u32(value);
-    };
+    TiffHeader header;
 
-    const quint32 ifdOffset = 8;
-    const quint32 bitsOffset = ifdOffset + 2 + 10 * 12 + 4;   // 10 entries
-    const quint32 pixelOffset = bitsOffset + 3 * 2;            // BitsPerSample[3]
+    const quint32 bitsOffset = TiffHeader::firstIfd + TiffHeader::rgbIfdSize;
+    const quint32 pixelOffset = bitsOffset + 6;
     const quint32 pixelBytes = quint32(w) * quint32(h) * 3u;
-
-    f.write("II", 2);
-    u16(42);
-    u32(ifdOffset);
-    u16(10);
-    longTag(256, quint32(w));         // ImageWidth
-    longTag(257, quint32(h));         // ImageLength
-    u16(258); u16(3); u32(3); u32(bitsOffset);   // BitsPerSample = {8,8,8}
-    shortTag(259, 1);                 // Compression = none
-    shortTag(262, 2);                 // Photometric = RGB
-    longTag(273, pixelOffset);        // StripOffsets
-    shortTag(277, 3);                 // SamplesPerPixel = 3
-    longTag(278, quint32(h));         // RowsPerStrip = height（单条带）
-    longTag(279, pixelBytes);         // StripByteCounts
-    shortTag(284, 1);                 // PlanarConfig = contiguous
-    u32(0);                           // next IFD
-    u16(8); u16(8); u16(8);           // BitsPerSample 数组
+    header.rgbIfd(w, h, bitsOffset, pixelOffset, 0);
+    header.rgbBits();
+    f.write(header.bytes);
     f.write(QByteArray(int(pixelBytes), char(0x40)));
     f.close();
     return path;
@@ -310,55 +307,21 @@ QString writeMultiPageTiff(const QTemporaryDir &dir, const QString &name)
     const QString path = dir.filePath(name);
     QFile f(path);
     CHECK_MSG(f.open(QIODevice::WriteOnly), "多页 TIFF 素材保存失败");
-    auto u16 = [&f](quint16 v) {
-        const char b[2] = { char(v & 0xFF), char((v >> 8) & 0xFF) };
-        f.write(b, 2);
-    };
-    auto u32 = [&f](quint32 v) {
-        const char b[4] = { char(v & 0xFF), char((v >> 8) & 0xFF),
-                            char((v >> 16) & 0xFF), char((v >> 24) & 0xFF) };
-        f.write(b, 4);
-    };
-    auto shortTag = [&](quint16 tag, quint16 value) {
-        u16(tag); u16(3); u32(1); u16(value); u16(0);
-    };
-    auto longTag = [&](quint16 tag, quint32 value) {
-        u16(tag); u16(4); u32(1); u32(value);
-    };
-
+    TiffHeader header;
     const int w0 = 160, h0 = 120, w1 = 200, h1 = 150;
-    const quint32 ifd0 = 8;
-    const quint32 ifd1 = ifd0 + 2 + 10 * 12 + 4;
-    const quint32 bits0 = ifd1 + 2 + 10 * 12 + 4;
+    const quint32 ifd1 = TiffHeader::firstIfd + TiffHeader::rgbIfdSize;
+    const quint32 bits0 = ifd1 + TiffHeader::rgbIfdSize;
     const quint32 bits1 = bits0 + 6;
     const quint32 px0 = bits1 + 6;
     const quint32 px0Bytes = quint32(w0 * h0 * 3);
     const quint32 px1 = px0 + px0Bytes;
     const quint32 px1Bytes = quint32(w1 * h1 * 3);
 
-    auto writeIfd = [&](int w, int h, quint32 bitsOff, quint32 pxOff,
-                        quint32 pxBytes, quint32 next) {
-        u16(10);
-        longTag(256, quint32(w));
-        longTag(257, quint32(h));
-        u16(258); u16(3); u32(3); u32(bitsOff);   // BitsPerSample[3]
-        shortTag(259, 1);                        // 未压缩
-        shortTag(262, 2);                        // RGB
-        longTag(273, pxOff);
-        shortTag(277, 3);
-        longTag(278, quint32(h));
-        longTag(279, pxBytes);
-        shortTag(284, 1);                        // contiguous
-        u32(next);
-    };
-
-    f.write("II", 2);
-    u16(42);
-    u32(ifd0);
-    writeIfd(w0, h0, bits0, px0, px0Bytes, ifd1);
-    writeIfd(w1, h1, bits1, px1, px1Bytes, 0);
-    u16(8); u16(8); u16(8);
-    u16(8); u16(8); u16(8);
+    header.rgbIfd(w0, h0, bits0, px0, ifd1);
+    header.rgbIfd(w1, h1, bits1, px1, 0);
+    header.rgbBits();
+    header.rgbBits();
+    f.write(header.bytes);
     f.write(QByteArray(int(px0Bytes), char(0x40)));
     f.write(QByteArray(int(px1Bytes), char(0x80)));
     f.write(QByteArray(2 * 1024 * 1024, char(0)));

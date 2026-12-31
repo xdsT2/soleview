@@ -3,8 +3,7 @@
 // deflate 复用 psd_sdk 内置 miniz 原语（与产品代码同一套），不新增第三方依赖。
 #include "ZipArchive.h"
 
-#include "PsdPch.h"
-#include "Psdminiz.h"
+#include "ZipFixtures.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -24,30 +23,8 @@ static int g_failures = 0;
 
 namespace {
 
-void wrLE16(QByteArray &b, quint16 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-}
-
-void wrLE32(QByteArray &b, quint32 v)
-{
-    b.append(char(v & 0xff));
-    b.append(char((v >> 8) & 0xff));
-    b.append(char((v >> 16) & 0xff));
-    b.append(char((v >> 24) & 0xff));
-}
-
-void rdLE16(const QByteArray &b, int off, quint16 &v)
-{
-    v = quint16(uchar(b[off])) | (quint16(uchar(b[off + 1])) << 8);
-}
-
-void rdLE32(const QByteArray &b, int off, quint32 &v)
-{
-    v = quint32(uchar(b[off])) | (quint32(uchar(b[off + 1])) << 8)
-        | (quint32(uchar(b[off + 2])) << 16) | (quint32(uchar(b[off + 3])) << 24);
-}
+using Fixtures::ZipEntry;
+using Fixtures::buildZip;
 
 void wrLE32At(QByteArray &b, int off, quint32 v)
 {
@@ -55,98 +32,6 @@ void wrLE32At(QByteArray &b, int off, quint32 v)
     b[off + 1] = char((v >> 8) & 0xff);
     b[off + 2] = char((v >> 16) & 0xff);
     b[off + 3] = char((v >> 24) & 0xff);
-}
-
-struct ZipEntry {
-    QString name;
-    quint16 method = 0;       // 0=store 8=deflate
-    quint16 flags = 0;
-    QByteArray raw;            // 未压缩原始字节
-    QByteArray payload;       // 包内字节（store=raw；deflate=裸 deflate 流）
-    quint32 crc = 0;
-};
-
-// 把原始字节压成裸 deflate 流（不带 zlib 头 / adler 尾，同 zip 口径）。
-// 说明：仓内 miniz 按 MINIZ_NO_ZLIB_APIS 编译，只留 tinfl 与 crc32 原语，没有
-// deflate 压缩器；这里用 Qt qCompress 出流。qCompress 布局为「4 字节原始长度(BE)
-// + zlib 流」，剥掉前 4 字节长度与 2 字节 zlib 头即裸 deflate；尾部 adler32
-// 不影响解压（read() 只按 compressedSize 读裸流）。
-bool rawDeflate(const QByteArray &in, QByteArray &out)
-{
-    const QByteArray zlibStream =
-        qCompress(reinterpret_cast<const uchar *>(in.constData()), in.size());
-    if (zlibStream.size() <= 6) return false;
-    out = zlibStream.mid(6);
-    return true;
-}
-
-// 组装一个最小合法 zip：局部头 + 数据 → 中央目录 → EOCD。
-QByteArray buildZip(QVector<ZipEntry> &entries)
-{
-    QByteArray body;
-    QVector<quint32> localOffsets;
-
-    for (ZipEntry &e : entries) {
-        e.crc = quint32(mz_crc32(MZ_CRC32_INIT,
-                                 reinterpret_cast<const unsigned char *>(e.raw.constData()),
-                                 size_t(e.raw.size())));
-        if (e.method == 8) {
-            if (!rawDeflate(e.raw, e.payload)) e.payload = e.raw;
-        } else {
-            e.payload = e.raw;
-        }
-        localOffsets.append(quint32(body.size()));
-
-        const QByteArray name = e.name.toUtf8();
-        wrLE32(body, 0x04034b50);
-        wrLE16(body, 20);                 // 解压所需版本
-        wrLE16(body, e.flags);
-        wrLE16(body, e.method);
-        wrLE16(body, 0);                  // mod time
-        wrLE16(body, 0);                  // mod date
-        wrLE32(body, e.crc);
-        wrLE32(body, quint32(e.payload.size()));
-        wrLE32(body, quint32(e.raw.size()));
-        wrLE16(body, quint16(name.size()));
-        wrLE16(body, 0);                  // extra len
-        body.append(name);
-        body.append(e.payload);
-    }
-
-    const int cdStart = body.size();
-    for (int i = 0; i < entries.size(); ++i) {
-        const ZipEntry &e = entries.at(i);
-        const QByteArray name = e.name.toUtf8();
-        wrLE32(body, 0x02014b50);
-        wrLE16(body, 20);                 // 制作版本
-        wrLE16(body, 20);                 // 解压所需版本
-        wrLE16(body, e.flags);
-        wrLE16(body, e.method);
-        wrLE16(body, 0);
-        wrLE16(body, 0);
-        wrLE32(body, e.crc);
-        wrLE32(body, quint32(e.payload.size()));
-        wrLE32(body, quint32(e.raw.size()));
-        wrLE16(body, quint16(name.size()));
-        wrLE16(body, 0);
-        wrLE16(body, 0);                  // 注释长度
-        wrLE16(body, 0);                  // 起始磁盘
-        wrLE16(body, 0);                  // 内部属性
-        wrLE32(body, 0);                  // 外部属性
-        wrLE32(body, localOffsets.at(i));
-        body.append(name);
-    }
-    const quint32 cdSize = quint32(body.size() - cdStart);
-
-    wrLE32(body, 0x06054b50);
-    wrLE16(body, 0);
-    wrLE16(body, 0);
-    wrLE16(body, quint16(entries.size()));
-    wrLE16(body, quint16(entries.size()));
-    wrLE32(body, cdSize);
-    wrLE32(body, quint32(cdStart));
-    wrLE16(body, 0);                  // 注释长度
-    return body;
 }
 
 bool writeBytes(const QTemporaryDir &dir, const QString &name, const QByteArray &bytes)
